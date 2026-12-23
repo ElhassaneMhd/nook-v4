@@ -1,0 +1,68 @@
+<p align="center">
+  <img src="docs/assets/readme/icon.png" width="128" alt="Nook app icon">
+</p>
+
+<h1 align="center">Nook</h1>
+
+<p align="center">
+  A Dynamic Island for the MacBook notch.<br>
+  Music, timers, calendar, files and live activity, right where the camera sits.
+</p>
+
+<p align="center">
+  <a href="#what-it-does">Features</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#privacy">Privacy</a> ·
+  <a href="#build-from-source">Build</a> ·
+  <a href="#license-and-credit">License</a>
+</p>
+
+## What it does
+
+Nook turns the dark area around the notch into a small, live surface. It stays out of the way until something is worth showing, and opens when you hover over it or click it.
+
+- **Now playing.** Artwork, controls, scrubbing, lyrics and the queue for the player you use.
+- **Timers.** Start a countdown from the island and watch it on the collapsed bar.
+- **Calendar.** Your next event, with a reminder before it starts.
+- **Files.** Drop files on the island to keep them close, then drag them out where you need them.
+- **Clipboard.** Searchable history, kept on your Mac.
+- **Live activity.** Downloads, long terminal commands and AI agent runs, with progress on the bar.
+- **System.** Battery, charging, connected devices, keep awake and display brightness.
+- **Quick tools.** Screenshots, screen recording, text recognition, a color picker, camera preview and a scratchpad.
+
+## Install
+
+Nook runs on macOS 14 or later on Apple Silicon. There is no published release yet, so build it from source for now.
+
+## Privacy
+
+Nook has no account, no analytics and no server of its own.
+
+- Clipboard history, files and settings stay on your Mac.
+- Screenshot and recording share links are switched off, because Nook runs no upload service.
+- Feedback opens a new issue on GitHub in your browser. Nothing is sent from inside the app.
+- Automatic updates are switched off until Nook has its own release feed.
+
+[docs/PRIVACY.md](docs/PRIVACY.md) and [docs/PERMISSIONS.md](docs/PERMISSIONS.md) explain each permission Nook asks for and why.
+
+## Build from source
+
+```bash
+git clone https://github.com/ElhassaneMhd/nook-v4.git
+cd nook-v4
+./build.sh            # builds build/stage/Nook.app
+./build.sh --dev      # Nook (Developer), which installs beside Nook
+./build.sh --test     # runs the full test suite
+```
+
+You need Xcode. Without a signing identity the app is signed ad hoc and tied to its bundle identifier, so macOS keeps your permissions across rebuilds. [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
+
+## When something misbehaves
+
+[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) covers the common fixes. Report bugs and ideas on the [issue tracker](https://github.com/ElhassaneMhd/nook-v4/issues).
+
+## License and credit
+
+Nook is built on the source code of [Vorssaint](https://github.com/vorssaint/vorssaint-utils), an open source Mac utility by Vorssaint. Nook keeps its notch island and goes its own way from there. It is a separate project, not affiliated with or endorsed by Vorssaint.
+
+The source is licensed under the [GPL 3.0 or later](LICENSE). The original code is copyright 2026 Vorssaint, and the copyright and license headers in each file are kept as they were. The Vorssaint name and logo are covered separately by its [trademark policy](TRADEMARKS.md). That is why Nook uses its own name, icon, bundle identifier, signing and update settings.

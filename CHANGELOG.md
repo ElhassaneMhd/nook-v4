@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [4.0.0] - 2026-12-23
+
+### Summary
+Nook 4 is a new notch island for the MacBook. Music, timers, calendar, files, clipboard and live activity sit around the camera, and the island opens when you hover over it or click it.
+
+### Added
+- Now playing with artwork, controls, scrubbing, lyrics and the queue.
+- Timers you start from the island and follow on the collapsed bar.
+- Your next calendar event, with a reminder before it starts.
+- A file shelf: drop files on the island and drag them out later.
+- Searchable clipboard history, kept on your Mac.
+- Live progress for downloads, long terminal commands and AI agent runs.
+- Battery, charging, connected devices, keep awake and display brightness.
+- Screenshots, screen recording, text recognition, a color picker, camera preview and a scratchpad.
