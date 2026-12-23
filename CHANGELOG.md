@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Halo: hold Option-H for a ring of island pages around the pointer, point at one and let go to open it. Tap the shortcut to keep the ring open and click a page. Choose the shortcut and up to eight pages in Island settings.
+
 ## [4.0.0] - 2026-12-23
 
 ### Summary

@@ -43,6 +43,8 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchSilhouette) private var silhouette = NotchSilhouette.capsule.rawValue
     @AppStorage(DefaultsKey.notchOpenOnHover) private var hover = false
     @AppStorage(DefaultsKey.notchShortcutEnabled) private var shortcutEnabled = false
+    @AppStorage(DefaultsKey.haloEnabled) private var haloEnabled = true
+    @AppStorage(DefaultsKey.haloModules) private var haloModules = ""
     @AppStorage(DefaultsKey.notchHideInFullscreen) private var hideInFullscreen = false
     @AppStorage(DefaultsKey.notchHoverInFullscreen) private var hoverInFullscreen = false
     @AppStorage(DefaultsKey.notchHideUntilHover) private var hideUntilHover = false
@@ -709,6 +711,7 @@ struct NotchSettings: View {
                             .padding(.leading, settingsRowTextInset)
                     }
                 }
+                haloRows
                 SettingsFeatureSwitchRow(symbol: "hand.draw", title: FeatureStrings.notchGestures(l10n.language).title,
                                          caption: gesturesEnabled ? FeatureStrings.notchGestures(l10n.language).hint : nil,
                                          isOn: $gesturesEnabled, feature: .notchGestures)
@@ -1046,6 +1049,39 @@ struct NotchSettings: View {
     }
 
     /// An option with its icon, one line and a switch, like every other page.
+    /// Halo: its switch, its shortcut and the pages on its ring.
+    @ViewBuilder
+    private var haloRows: some View {
+        let halo = FeatureStrings.halo(l10n.language)
+        switchRow("circle.dashed", halo.toggle, caption: haloEnabled ? halo.caption : nil, isOn: $haloEnabled)
+        if haloEnabled {
+            ShortcutPreferenceRow(role: .halo) {
+                NotchService.shared.syncWithPreferences()
+            }
+            .padding(.leading, settingsRowTextInset)
+            let chosen = HaloService.modules().map(\.rawValue)
+            SettingsRow(symbol: "circle.grid.cross", title: halo.pages, caption: halo.pagesHint) {
+                Menu {
+                    ForEach(NotchSupport.modules()) { module in
+                        Toggle(module.title(l10n.language), isOn: Binding(get: {
+                            chosen.contains(module.rawValue)
+                        }, set: { on in
+                            var next = chosen.filter { $0 != module.rawValue }
+                            if on { next.append(module.rawValue) }
+                            // The ring keeps at least one page and at most eight.
+                            guard !next.isEmpty, next.count <= HaloSupport.maximumItems else { return }
+                            haloModules = next.joined(separator: ",")
+                        }))
+                    }
+                } label: {
+                    Text("\(chosen.count)")
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+        }
+    }
+
     private func switchRow(_ symbol: String, _ title: String, caption: String? = nil, isOn: Binding<Bool>) -> some View {
         SettingsRow(symbol: symbol, title: title, caption: caption) {
             Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch)
