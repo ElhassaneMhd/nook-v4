@@ -34,7 +34,7 @@ struct NotchRGB: Equatable {
 /// every style so the island always meets the housing; the style colors the
 /// open island below the strip and the icons on the bar.
 enum NotchStyle: String, CaseIterable, Identifiable {
-    case dark, light, blossom, glass
+    case dark, light, glass
 
     var id: String { rawValue }
 
@@ -45,7 +45,7 @@ enum NotchStyle: String, CaseIterable, Identifiable {
     }
 
     /// Dark text on a pale island.
-    var isLight: Bool { self == .light || self == .blossom }
+    var isLight: Bool { self == .light }
 
     /// Whether the open island is painted in `surface` rather than left to
     /// its black or its glass.
@@ -54,17 +54,11 @@ enum NotchStyle: String, CaseIterable, Identifiable {
     /// Whether the open island turns to glass.
     var usesGlass: Bool { self == .glass }
 
-    /// The black laid evenly over Glass's open island below the camera strip,
-    /// light enough for the desktop to show through and dark enough for
-    /// white text. Other styles keep the island's own dark glass gradient.
-    var glassDimming: Double? { self == .glass ? 0.38 : nil }
-
     var strip: NotchRGB { NotchRGB(0, 0, 0) }
 
     var barAccent: NotchRGB {
         switch self {
         case .dark, .light: return NotchRGB(1, 1, 1)
-        case .blossom: return NotchRGB(hex: 0xFFACD0)
         case .glass: return NotchRGB(hex: 0xD6ECFF)
         }
     }
@@ -73,7 +67,6 @@ enum NotchStyle: String, CaseIterable, Identifiable {
         switch self {
         case .dark, .glass: return NotchRGB(0, 0, 0)
         case .light: return NotchRGB(hex: 0xF7F7F9)
-        case .blossom: return NotchRGB(hex: 0xFFC7DF)
         }
     }
 
@@ -81,7 +74,6 @@ enum NotchStyle: String, CaseIterable, Identifiable {
         switch self {
         case .dark, .glass: return NotchRGB(1, 1, 1)
         case .light: return NotchRGB(hex: 0x1C1C1F)
-        case .blossom: return NotchRGB(hex: 0x4A1530)
         }
     }
 
@@ -89,7 +81,6 @@ enum NotchStyle: String, CaseIterable, Identifiable {
         switch self {
         case .dark: return NotchRGB(hex: 0x7CA8FF)
         case .light: return NotchRGB(hex: 0x2F5BEA)
-        case .blossom: return NotchRGB(hex: 0x9A1F5A)
         case .glass: return NotchRGB(hex: 0xB4DBFF)
         }
     }
@@ -99,7 +90,6 @@ enum NotchStyle: String, CaseIterable, Identifiable {
         switch self {
         case .dark: return "moon.fill"
         case .light: return "sun.max.fill"
-        case .blossom: return "camera.macro"
         case .glass: return "drop.fill"
         }
     }

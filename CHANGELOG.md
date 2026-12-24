@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
-- Island styles: Dark, Light, Blossom and Glass, in Island settings. The open island and Halo take the style, and the bar around the camera stays black with icons in the style's color.
+- Island styles: Dark, Light and Glass, in Island settings. The open island and Halo take the style, and the bar around the camera stays black with icons in the style's color.
 - Halo: hold Option-H for a ring of island pages around the pointer, point at one and let go to open it. Tap the shortcut to keep the ring open and click a page. Choose the shortcut and up to eight pages in Island settings.
 
 ## [4.0.0] - 2026-12-23

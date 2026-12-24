@@ -28,7 +28,7 @@ Nook turns the dark area around the notch into a small, live surface. It stays o
 - **Clipboard.** Searchable history, kept on your Mac.
 - **Live activity.** Downloads, long terminal commands and AI agent runs, with progress on the bar.
 - **System.** Battery, charging, connected devices, keep awake and display brightness.
-- **Styles.** Dark, Light, Blossom or Glass for the open island, while the bar around the camera stays black.
+- **Styles.** Dark, Light or Glass for the open island, while the bar around the camera stays black.
 - **Halo.** Hold Option-H for a ring of island pages around the pointer, point at one and let go to open it.
 - **Quick tools.** Screenshots, screen recording, text recognition, a color picker, camera preview and a scratchpad.
 

@@ -1051,7 +1051,7 @@ struct NotchSettings: View {
     }
 
     /// An option with its icon, one line and a switch, like every other page.
-    /// Dark, Light, Blossom and Glass for the open island.
+    /// Dark, Light and Glass for the open island.
     private var styleCard: some View {
         let strings = FeatureStrings.notchStyle(l10n.language)
         let current = NotchStyle.sanitized(islandStyle)

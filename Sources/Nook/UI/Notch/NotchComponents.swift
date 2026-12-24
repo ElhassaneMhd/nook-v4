@@ -649,7 +649,8 @@ struct NotchSurfaceBackground: View {
                     .environment(\.appearsActive, true)
                     .materialActiveAppearance(.active)
                     .overlay {
-                        LinearGradient(stops: glassStops, startPoint: .top, endPoint: .bottom)
+                        LinearGradient(stops: Self.shade(openness: presentation.openness, contrast: contrast),
+                                       startPoint: .top, endPoint: .bottom)
                             .frame(height: presentation.contourBottom)
                             .frame(maxHeight: .infinity, alignment: .top)
                             .mask(shape)
@@ -694,40 +695,13 @@ extension NotchSurfaceBackground {
         let strip = min(presentation.stripHeight / height, 1)
         let blend = min(strip + 14 / height, 1)
         let surface = Color(notch: style.surface)
-        ZStack {
-            LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: strip),
-                                   .init(color: surface, location: blend), .init(color: surface, location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-                .frame(height: height)
-                .frame(maxHeight: .infinity, alignment: .top)
-            if style == .blossom {
-                RadialGradient(colors: [Color(notch: NotchRGB(hex: 0xFF7EB3)).opacity(0.45), .clear],
-                               center: .bottomTrailing, startRadius: 0, endRadius: 360)
-                    .frame(height: height)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                RadialGradient(colors: [Color(notch: NotchRGB(hex: 0xFFE3EF)).opacity(0.7), .clear],
-                               center: .bottomLeading, startRadius: 0, endRadius: 260)
-                    .frame(height: height)
-                    .frame(maxHeight: .infinity, alignment: .top)
-            }
-        }
-        .mask(shape)
+        LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: strip),
+                               .init(color: surface, location: blend), .init(color: surface, location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+            .frame(height: height)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .mask(shape)
         .opacity(presentation.openness)
-    }
-
-    /// The dimming over the open glass: the island's dark gradient, or for
-    /// the Glass style an even tint that stays black over the camera strip.
-    var glassStops: [Gradient.Stop] {
-        guard let dimming = style.glassDimming else {
-            return Self.shade(openness: presentation.openness, contrast: contrast)
-        }
-        let floor = contrast == .increased ? max(dimming, 0.6) : dimming
-        let lip = 1 - presentation.openness * (1 - floor)
-        let height = max(presentation.contourBottom, 1)
-        let strip = min(presentation.stripHeight / height, 1)
-        let ramp = min(strip + 24 / height, 1)
-        return [.init(color: .black, location: 0), .init(color: .black, location: strip),
-                .init(color: .black.opacity(lip), location: ramp), .init(color: .black.opacity(lip), location: 1)]
     }
 
     /// Glass's bright rim along the island's lower edge, faint at the
@@ -737,9 +711,9 @@ extension NotchSurfaceBackground {
         return NotchBackdropShape(contour: presentation.contour)
             .stroke(LinearGradient(stops: [.init(color: .primary.opacity(0), location: 0),
                                            .init(color: .primary.opacity(0), location: min(presentation.stripHeight / height, 1)),
-                                           .init(color: .white.opacity(0.9), location: 1)],
+                                           .init(color: .primary.opacity(0.55), location: 1)],
                                    startPoint: .top, endPoint: .bottom),
-                    lineWidth: 1.5)
+                    lineWidth: 1.2)
             .frame(height: height)
             .frame(maxHeight: .infinity, alignment: .top)
             .opacity(presentation.openness)
