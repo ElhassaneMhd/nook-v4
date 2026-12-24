@@ -67,12 +67,12 @@ starts your login shell once per launch, the way Terminal does, which reads
 `~/.zprofile` and `~/.zshrc`. Because Nook starts it, a startup file that
 reads a protected folder asks for access in Nook's name.
 
-During that run `VORSSAINT_RESOLVING_ENVIRONMENT` is set to `1`. A startup file
+During that run `NOOK_RESOLVING_ENVIRONMENT` is set to `1`. A startup file
 can check it to skip work that only makes sense in a terminal window, such as
 starting a multiplexer or a slow prompt:
 
 ```sh
-[[ -n $VORSSAINT_RESOLVING_ENVIRONMENT ]] && return
+[[ -n $NOOK_RESOLVING_ENVIRONMENT ]] && return
 ```
 
 ## Keeping settings in your dotfiles
