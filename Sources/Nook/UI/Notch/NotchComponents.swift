@@ -351,6 +351,8 @@ struct NotchRail<Item: Identifiable, Content: View>: View {
     var scrollTarget: Item.ID? = nil
     @ViewBuilder let content: (Item) -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The row count the last scroll was planned with.
+    @State private var scrolledRows: Int?
 
     private var columns: Int { NotchLayout.railColumns(count: items.count, rows: rows) }
     private var starts: [Int] { Array(stride(from: 0, to: items.count, by: max(1, rows))) }
@@ -389,9 +391,12 @@ struct NotchRail<Item: Identifiable, Content: View>: View {
                 .onAppear {
                     if let targetColumn { proxy.scrollTo(targetColumn, anchor: .center) }
                 }
-                .onChange(of: targetColumn) { _, target in
+                .onChange(of: targetColumn) { previous, target in
                     guard let target else { return }
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                    let glides = !reduceMotion && NotchLayout.railScrollGlides(from: previous, to: target,
+                                                                               rows: rows, previousRows: scrolledRows)
+                    scrolledRows = rows
+                    withAnimation(glides ? .easeOut(duration: 0.16) : nil) {
                         proxy.scrollTo(target, anchor: .center)
                     }
                 }

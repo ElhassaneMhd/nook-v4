@@ -542,6 +542,18 @@ enum NotchLayout {
         return (width - CGFloat(columns) * itemWidth) / CGFloat(columns - 1)
     }
 
+    /// The most columns a rail glides across to reach a new selection.
+    static let railGlideColumns = 8
+
+    /// Whether a rail scrolls to `target` with an animation. A lazy rail
+    /// builds every column a glide passes, so only a nearby selection glides;
+    /// a distant one, a first one, or one after the row count changed moves
+    /// the content far away and jumps there instead. Both are column starts.
+    static func railScrollGlides(from previous: Int?, to target: Int, rows: Int, previousRows: Int?) -> Bool {
+        guard let previous, previousRows == nil || previousRows == rows else { return false }
+        return abs(target - previous) / max(1, rows) <= railGlideColumns
+    }
+
     /// A tool's title spans its cell, where a shortcut's label keeps a
     /// margin, so where the rail closes its gaps each title gives up half
     /// of the closed gap on either side: neighbouring titles stay as far

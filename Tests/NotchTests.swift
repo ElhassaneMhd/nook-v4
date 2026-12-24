@@ -822,6 +822,16 @@ enum NotchTests {
                                             spacing: spacing, least: NotchLayout.shortcutLeastSpacing, width: content.width)
         suite.expect(content.width == CGFloat(304) && rows == 2 && narrowGap == CGFloat(0),
                      "at the narrowest width eight tiles sit in two rows of four with their gaps closed")
+        // A rail glides to a nearby selection and jumps to a distant one, so a
+        // long scroll never builds the columns it would pass on the way.
+        suite.expect(NotchLayout.railScrollGlides(from: 10, to: 12, rows: 2, previousRows: 2),
+                     "moving the selection one column glides the rail")
+        suite.expect(!NotchLayout.railScrollGlides(from: 12, to: 900, rows: 2, previousRows: 2),
+                     "a distant selection jumps without gliding past the columns between")
+        suite.expect(!NotchLayout.railScrollGlides(from: 900, to: 901, rows: 1, previousRows: 2),
+                     "a change of row count moves the column far away, so the rail jumps")
+        suite.expect(!NotchLayout.railScrollGlides(from: nil, to: 4, rows: 2, previousRows: nil),
+                     "a first selection jumps into place")
         // The island and its Layout preview hand the rail the same least gap.
         for path in ["Sources/Nook/UI/Notch/NotchControlsView.swift", "Sources/Nook/UI/Settings/NotchLayoutEditor.swift"] {
             let source = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
