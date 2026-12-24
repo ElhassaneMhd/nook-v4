@@ -346,7 +346,9 @@ if (( TEST )); then
         Sources/Nook/Services/Notch/NotchGestureSupport.swift
         Sources/Nook/Services/Notch/NotchSectionPaging.swift
         Sources/Nook/Services/Notch/HaloRing.swift
+        Sources/Nook/Services/Notch/NotchStyle.swift
         Sources/Nook/Core/HaloStrings.swift
+        Sources/Nook/Core/NotchStyleStrings.swift
         Sources/Nook/Services/Notch/NotchSliderEditing.swift
         Sources/Nook/Services/Notch/NotchNotificationSupport.swift
         Sources/Nook/Services/Notch/NotchNotificationReaderCore.swift

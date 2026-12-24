@@ -907,6 +907,7 @@ enum DefaultsKey {
     static let notchCameraFitHeight = "notchCameraFitHeight"
     static let notchHapticFeedback = "notchHapticFeedback"
     static let notchTranslucentBackground = "notchTranslucentBackground"
+    static let notchStyle = "notchStyle" // NotchStyle.rawValue
     // Glass in place of the closed island's solid black, with its tint and blur.
     static let notchRestingGlass = "notchRestingGlass"
     static let notchRestingGlassTint = "notchRestingGlassTint"
@@ -1525,6 +1526,7 @@ enum Defaults {
         DefaultsKey.notchCameraFitHeight: 0.0,
         DefaultsKey.notchHapticFeedback: true,
         DefaultsKey.notchTranslucentBackground: false,
+        DefaultsKey.notchStyle: NotchStyle.fallback.rawValue,
         DefaultsKey.notchRestingGlass: false,
         DefaultsKey.notchRestingGlassTint: NotchRestingGlass.defaultTint,
         DefaultsKey.notchRestingGlassFrost: NotchRestingGlass.defaultFrost,
