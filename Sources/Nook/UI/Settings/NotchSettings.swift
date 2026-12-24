@@ -44,6 +44,7 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchOpenOnHover) private var hover = false
     @AppStorage(DefaultsKey.notchShortcutEnabled) private var shortcutEnabled = false
     @AppStorage(DefaultsKey.haloEnabled) private var haloEnabled = true
+    @AppStorage(DefaultsKey.notchStyle) private var islandStyle = NotchStyle.fallback.rawValue
     @AppStorage(DefaultsKey.haloModules) private var haloModules = ""
     @AppStorage(DefaultsKey.notchHideInFullscreen) private var hideInFullscreen = false
     @AppStorage(DefaultsKey.notchHoverInFullscreen) private var hoverInFullscreen = false
@@ -237,6 +238,7 @@ struct NotchSettings: View {
             NotchLayoutEditor(configuration: access, size: $size, width: $customWidth, height: $customHeight) {
                 selectedModule = .controls; tab = .content
             }
+            styleCard
             SettingsCard(title: text.size) {
                 HStack(spacing: 10) {
                     choice(text.compact, symbol: "rectangle.compress.vertical", selected: size == NotchSize.compact.rawValue) { size = NotchSize.compact.rawValue }
@@ -1049,6 +1051,23 @@ struct NotchSettings: View {
     }
 
     /// An option with its icon, one line and a switch, like every other page.
+    /// Dark, Light, Blossom and Glass for the open island.
+    private var styleCard: some View {
+        let strings = FeatureStrings.notchStyle(l10n.language)
+        let current = NotchStyle.sanitized(islandStyle)
+        return SettingsCard(title: strings.title) {
+            HStack(spacing: 10) {
+                ForEach(NotchStyle.allCases) { style in
+                    choice(strings.name(style, l10n.language), symbol: style.symbol, selected: current == style) {
+                        islandStyle = style.rawValue
+                    }
+                }
+            }
+            Text(strings.caption).font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     /// Halo: its switch, its shortcut and the pages on its ring.
     @ViewBuilder
     private var haloRows: some View {

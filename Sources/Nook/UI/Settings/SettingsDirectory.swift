@@ -257,7 +257,8 @@ enum SettingsDirectory {
         let batteryRest = state.hardware.battery && state.batteryRest
         let tintedBattery = batteryRest && state.on(DefaultsKey.notchLowBatteryTint)
         let islandTerms: [SettingsSearchTerms] = [
-            .init([notchEditor.layout, notch.size, notch.translucentBackground, notch.showOutline], notch: .layout),
+            .init([notchEditor.layout, FeatureStrings.notchStyle(language).title, notch.size, notch.translucentBackground,
+                   notch.showOutline], notch: .layout),
             .init([notch.restingGlass], notch: .layout),
             .init([notch.restingGlassTransparency, notch.restingGlassFrost], notch: .layout,
                   when: state.on(DefaultsKey.notchRestingGlass)),
