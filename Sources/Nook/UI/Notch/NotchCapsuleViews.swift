@@ -25,7 +25,7 @@ private struct NotchCapsuleRow<Content: View>: View {
             .padding(.leading, side + leading)
             .padding(.trailing, side + trailing)
             .frame(width: size.width, height: geometry.stripHeight)
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
     }
 }
 
@@ -35,13 +35,13 @@ private extension Text {
     }
 
     func capsuleDetail() -> some View {
-        font(Font(CapsuleLayout.detailFont as CTFont)).foregroundStyle(.white.opacity(0.62)).lineLimit(1)
+        font(Font(CapsuleLayout.detailFont as CTFont)).foregroundStyle(.primary.opacity(0.62)).lineLimit(1)
     }
 }
 
 private struct NotchCapsuleSymbol: View {
     let name: String
-    var tint: Color = .white
+    var tint: Color = .primary
 
     var body: some View {
         Image(systemName: name)
@@ -74,9 +74,9 @@ struct NotchCapsuleNoticeView: View {
     private var tint: Color {
         switch notice.event {
         // A warning reads as one in any agent's color; other AI notices wear it.
-        case .agents: return notice.symbol.hasPrefix("exclamationmark") ? .orange : notice.agent?.tint ?? .white
+        case .agents: return notice.symbol.hasPrefix("exclamationmark") ? .orange : notice.agent?.tint ?? .primary
         case .timer: return .orange
-        default: return .white
+        default: return .primary
         }
     }
 
@@ -128,7 +128,7 @@ struct NotchCapsuleNoticeView: View {
             mark
             // A timer's notice keeps the orange its strip wears.
             Text(notice.title).capsuleTitle().layoutPriority(1)
-                .foregroundStyle(notice.event == .timer ? Color.orange : .white)
+                .foregroundStyle(notice.event == .timer ? Color.orange : .primary)
             if !notice.detail.isEmpty {
                 Text(notice.detail).capsuleDetail()
                     .truncationMode(notice.event == .accessory ? .middle : .tail)
@@ -233,13 +233,13 @@ struct NotchCapsuleRestingView: View {
                                         radius: CapsuleLayout.artworkSide(geometry) / 2)
                     }
                     if music.playback?.isPlaying == true {
-                        NotchLiveEqualizerBars(bars: 3, barWidth: 2, height: 10, tint: music.artworkTint?.color ?? .white)
+                        NotchLiveEqualizerBars(bars: 3, barWidth: 2, height: 10, tint: music.artworkTint?.color ?? .primary)
                     }
                 case .none:
                     EmptyView()
                 }
             }
-            .foregroundStyle(.white.opacity(0.9))
+            .foregroundStyle(.primary.opacity(0.9))
         }
     }
 }
@@ -300,10 +300,10 @@ struct NotchCapsuleMusicStrip: View {
                                            bars: NotchLayout.compactMusicBarCount,
                                            barWidth: NotchLayout.compactMusicBarWidth,
                                            height: CapsuleLayout.barsHeight(geometry),
-                                           tint: tint?.color ?? .white)
+                                           tint: tint?.color ?? .primary)
                         .opacity(showsControl ? 0 : 1)
                     if showsControl {
-                        NotchMusicStripButton(playing: playing, tint: tint?.color ?? .white,
+                        NotchMusicStripButton(playing: playing, tint: tint?.color ?? .primary,
                                               height: CapsuleLayout.barsHeight(geometry))
                             .transition(.opacity)
                     }
@@ -465,7 +465,7 @@ struct NotchCapsuleAgentStrip: View {
                     let text = reading(at: date, live: live)
                     Text(text)
                         .font(Font(CapsuleLayout.readingFont as CTFont))
-                        .foregroundStyle(working.first?.tint ?? .white)
+                        .foregroundStyle(working.first?.tint ?? .primary)
                         .lineLimit(1).fixedSize()
                         // A reading that gains a digit, like an hour passing,
                         // widens the capsule; the service measures the same.
@@ -614,7 +614,7 @@ struct NotchCapsuleCalendarStrip: View {
                                     Self.clock(remaining, ongoing: countdown.ongoing)
                                     Text(NotchCalendarSupport.timeText(countdown, locale: l10n.language.formattingLocale()))
                                         .font(Font(CapsuleLayout.smallFont as CTFont))
-                                        .foregroundStyle(.white.opacity(0.55))
+                                        .foregroundStyle(.primary.opacity(0.55))
                                         .lineLimit(1).fixedSize()
                                 }
                                 Self.clock(remaining, ongoing: countdown.ongoing)
@@ -654,7 +654,7 @@ struct NotchCapsuleCalendarStrip: View {
     private static func dot(_ event: NotchCalendarEvent) -> some View {
         Circle().fill(event.color.color)
             .frame(width: CapsuleLayout.calendarDotSide, height: CapsuleLayout.calendarDotSide)
-            .overlay { Circle().strokeBorder(.white.opacity(0.5), lineWidth: 0.5) }
+            .overlay { Circle().strokeBorder(.primary.opacity(0.5), lineWidth: 0.5) }
     }
 
     /// Time left in an event under way takes the agenda's "happening now"
@@ -663,7 +663,7 @@ struct NotchCapsuleCalendarStrip: View {
         Text(remaining)
             .font(Font(CapsuleLayout.readingFont as CTFont))
             .lineLimit(1).fixedSize()
-            .foregroundStyle(ongoing ? Color.mint : Color.white)
+            .foregroundStyle(ongoing ? Color.mint : Color.primary)
             .modifier(NotchRollingDigits(value: remaining, countsDown: true, everySecond: false))
     }
 }

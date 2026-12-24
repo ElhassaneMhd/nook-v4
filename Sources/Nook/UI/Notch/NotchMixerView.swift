@@ -54,7 +54,7 @@ struct NotchMixerView: View {
                         NotchMicrophoneFader(height: faderHeight, editingVolumeID: $editingVolumeID)
                             .frame(width: Self.masterWidth)
                     }
-                    Rectangle().fill(.white.opacity(0.12)).frame(width: 1)
+                    Rectangle().fill(.primary.opacity(0.12)).frame(width: 1)
                         .accessibilityHidden(true)
                     desk.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -139,9 +139,9 @@ struct NotchMixerView: View {
     private var permission: some View {
         HStack(spacing: 14) {
             Image(systemName: "waveform.badge.exclamationmark").font(.system(size: 24, weight: .light))
-                .foregroundStyle(.white.opacity(0.65))
+                .foregroundStyle(.primary.opacity(0.65))
                 .frame(width: 56, height: 56)
-                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 8) {
                 Text(l10n.s.mixerPermissionBody).font(.system(size: 12)).foregroundStyle(.secondary)
@@ -231,7 +231,7 @@ private struct NotchMasterFader: View {
             Button {
                 if let muted = mixer.systemOutputMuted { adjustOutput(muted: !muted) }
             } label: {
-                NotchFaderSpeaker(volume: level, maximum: 1, muted: muted, tint: .white)
+                NotchFaderSpeaker(volume: level, maximum: 1, muted: muted, tint: .primary)
                     .font(.system(size: 15, weight: .medium))
                     .frame(width: 32, height: 32)
                     .contentShape(Circle())
@@ -274,7 +274,7 @@ private struct NotchMicrophoneFader: View {
             // plain icon the options row shows.
             if AppFeature.micMute.isAvailable {
                 Button(action: micMute.toggle) {
-                    icon(micMute.controlSymbol).foregroundStyle(micMute.isMuted ? Color.red : Color.white)
+                    icon(micMute.controlSymbol).foregroundStyle(micMute.isMuted ? Color.red : Color.primary)
                 }
                 .buttonStyle(NotchButtonStyle(cornerRadius: 14))
                 .accessibilityLabel(micMute.isMuted ? l10n.s.micUnmuteName : l10n.s.micMuteName)
@@ -407,7 +407,7 @@ private struct NotchMixerOptions: View {
                     }
                     microphone
                 }
-                Divider().overlay(.white.opacity(0.12))
+                Divider().overlay(.primary.opacity(0.12))
                 MixerOptionsControls()
             }
             .padding(.trailing, 4)
@@ -441,7 +441,7 @@ private struct NotchMixerOptions: View {
                     Button(action: micMute.toggle) {
                         Image(systemName: micMute.controlSymbol)
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(micMute.isMuted ? Color.red : Color.white)
+                            .foregroundStyle(micMute.isMuted ? Color.red : Color.primary)
                             .frame(width: 18, height: 18)
                             .contentShape(Rectangle())
                     }
@@ -548,7 +548,7 @@ private struct NotchAppFader: View {
             } else {
                 NotchLevelSlider(value: Binding(get: { app.volume }, set: { mixer.setVolume($0, for: app) }),
                                  label: app.name, range: 0...AppVolumeMixer.maxVolume,
-                                 tint: boosting ? .orange : .white, vertical: true, trackThickness: 28, marker: 1,
+                                 tint: boosting ? .orange : .primary, vertical: true, trackThickness: 28, marker: 1,
                                  valueLabel: "\(percent)%")
                     .frame(width: 40, height: NotchMixerFaderLayout.trackHeight(in: height))
                 NotchEditablePercent(percent: percent, maximum: Int(AppVolumeMixer.maxVolume * 100),
@@ -615,7 +615,7 @@ private struct NotchAppFader: View {
             if routed {
                 Image(systemName: app.outputDeviceUnavailable ? "exclamationmark.triangle.fill" : "arrow.triangle.branch")
                     .font(.system(size: 7, weight: .bold))
-                    .foregroundStyle(app.outputDeviceUnavailable ? Color.orange : Color.white)
+                    .foregroundStyle(app.outputDeviceUnavailable ? Color.orange : Color.primary)
                     .frame(width: 12, height: 12)
                     .background(.black, in: Circle())
                     .offset(x: -2, y: 1)
@@ -629,7 +629,7 @@ private struct NotchAppFader: View {
         Menu { actions } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(.primary.opacity(0.7))
                 .frame(width: 24, height: 28)
                 .contentShape(Rectangle())
         }

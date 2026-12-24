@@ -69,7 +69,9 @@ struct NotchQuickAccessView: View {
     @ObservedObject private var awake = KeepAwakeManager.shared
     @ObservedObject private var microphone = MicMuteService.shared
     @ObservedObject private var recorder = ScreenRecorderService.shared
-    @AppStorage(DefaultsKey.notchLiquidGlassEnabled) private var glass = false
+    @AppStorage(DefaultsKey.notchLiquidGlassEnabled) private var glassOption = false
+    @AppStorage(DefaultsKey.notchStyle) private var styleRaw = NotchStyle.fallback.rawValue
+    private var glass: Bool { glassOption || NotchStyle.sanitized(styleRaw).usesGlass }
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 

@@ -131,10 +131,10 @@ struct NotchMusicStrip: View {
                                    bars: NotchLayout.compactMusicBarCount,
                                    barWidth: NotchLayout.compactMusicBarWidth,
                                    height: geometry.compactMusicBarHeight,
-                                   tint: tint?.color ?? .white)
+                                   tint: tint?.color ?? .primary)
                 .opacity(showsControl ? 0 : 1)
             if showsControl {
-                NotchMusicStripButton(playing: playing, tint: tint?.color ?? .white,
+                NotchMusicStripButton(playing: playing, tint: tint?.color ?? .primary,
                                       height: geometry.compactMusicBarHeight)
                     .transition(.opacity)
             }
@@ -153,7 +153,7 @@ struct NotchMusicStrip: View {
             if showsArtist, let artist {
                 Text(artist)
                     .font(Font(Layout.artistFont as CTFont))
-                    .foregroundStyle(.white.opacity(0.62))
+                    .foregroundStyle(.primary.opacity(0.62))
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
@@ -171,7 +171,7 @@ struct NotchMusicStrip: View {
             if showsArtist, let artist {
                 Text(artist)
                     .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.62))
+                    .foregroundStyle(.primary.opacity(0.62))
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
@@ -257,7 +257,7 @@ struct NotchMusicCover: View {
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .circular))
         .overlay {
             RoundedRectangle(cornerRadius: radius, style: .circular)
-                .strokeBorder(.white.opacity(0.14), lineWidth: 0.5)
+                .strokeBorder(.primary.opacity(0.14), lineWidth: 0.5)
         }
     }
 }

@@ -173,7 +173,7 @@ struct NotchAgentsView: View {
 
 private struct NotchAgentChip: View {
     let text: String
-    var tint: Color = .white
+    var tint: Color = .primary
 
     var body: some View {
         Text(text)
@@ -222,7 +222,7 @@ private struct NotchAgentLimitReading: View {
     private var heading: some View {
         Text(title)
             .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(.white.opacity(0.85))
+            .foregroundStyle(.primary.opacity(0.85))
             .lineLimit(1)
     }
 
@@ -366,7 +366,7 @@ private struct NotchAgentLimitsCard: View {
         return VStack(alignment: .leading, spacing: 2) {
             NotchAgentLimitReading(title: label(window),
                                   share: NotchAgentSupport.limitShare(window, display: display, text: text),
-                                  countdown: reset, tint: tint == provider.tint ? Color.white : tint)
+                                  countdown: reset, tint: tint == provider.tint ? Color.primary : tint)
             NotchAgentMeter(value: fraction, pace: pace.map { remaining ? 1 - $0.elapsed : $0.elapsed },
                             tint: tint, height: 4)
         }
@@ -415,7 +415,7 @@ private struct NotchAgentLimitsCard: View {
                 HStack(spacing: 5) {
                     Text(text.session)
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(.primary.opacity(0.85))
                     Label(countdown(to: block.end), systemImage: "arrow.clockwise")
                         .labelStyle(NotchAgentInlineLabel())
                         .font(.system(size: 9.5))
@@ -442,7 +442,7 @@ private struct NotchAgentLimitsCard: View {
                     HStack(spacing: 5) {
                         Text(text.period(.today))
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(.primary.opacity(0.85))
                         Spacer(minLength: 2)
                         Text(amount)
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
@@ -582,7 +582,7 @@ private struct NotchAgentSpendCard: View {
             let room = max(0, proxy.size.width - gap * CGFloat(max(0, shown - 1)) - 4 * CGFloat(shown))
             HStack(spacing: gap) {
                 if total <= 0 {
-                    Capsule().fill(.white.opacity(0.13))
+                    Capsule().fill(.primary.opacity(0.13))
                 } else {
                     ForEach(providers.indices, id: \.self) { index in
                         if parts[index] > 0 {
@@ -791,7 +791,7 @@ private struct NotchAgentShareCard: View {
 
     private func row(_ share: AgentShare, peak: Double) -> some View {
         let weight = share.totals.weight(byCost: byCost)
-        let tint = share.provider?.tint ?? .white
+        let tint = share.provider?.tint ?? .primary
         let tokens = AgentFormat.tokens(share.totals.tokens.total)
         let amount = AgentFormat.cost(share.totals)
         let reading = text.costDescription([share.name, text.tokens(tokens), amount].joined(separator: " · "),
@@ -1014,7 +1014,7 @@ private struct NotchAgentResetsCard: View {
                 Text(message)
                     .font(.system(size: 10.5, weight: emphasized ? .medium : .regular))
                     .foregroundStyle(tint.map { AnyShapeStyle($0) }
-                                     ?? (emphasized ? AnyShapeStyle(.white.opacity(0.9)) : AnyShapeStyle(.secondary)))
+                                     ?? (emphasized ? AnyShapeStyle(.primary.opacity(0.9)) : AnyShapeStyle(.secondary)))
                     .lineLimit(2)
                     .minimumScaleFactor(0.85)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1055,7 +1055,7 @@ private struct NotchAgentResetsCard: View {
     private func line(_ message: String, symbol: String? = nil, tint: Color = .secondary) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             if let symbol { Image(systemName: symbol).foregroundStyle(tint) }
-            Text(message).foregroundStyle(symbol == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.white.opacity(0.9)))
+            Text(message).foregroundStyle(symbol == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary.opacity(0.9)))
         }
         .font(.system(size: 10.5, weight: .medium))
         .lineLimit(2)
@@ -1072,10 +1072,10 @@ private struct NotchAgentResetsCard: View {
                 Text(title).lineLimit(1).minimumScaleFactor(0.8)
             }
             .font(.system(size: 10.5, weight: .semibold))
-            .foregroundStyle(prominent ? AnyShapeStyle(tint) : AnyShapeStyle(.white.opacity(0.85)))
+            .foregroundStyle(prominent ? AnyShapeStyle(tint) : AnyShapeStyle(.primary.opacity(0.85)))
             .padding(.horizontal, 9)
             .frame(height: 20)
-            .background(prominent ? tint.opacity(0.2) : .white.opacity(0.1), in: Capsule(style: .continuous))
+            .background(prominent ? tint.opacity(0.2) : .primary.opacity(0.1), in: Capsule(style: .continuous))
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(NotchButtonStyle(cornerRadius: 10))

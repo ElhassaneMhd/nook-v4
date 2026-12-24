@@ -173,7 +173,7 @@ struct NotchAudioControls: View {
         } label: {
             Image(systemName: mixer.systemOutputMuted == true ? "speaker.slash.fill" : "speaker.wave.2.fill")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(mixer.systemOutputMuted == true ? Color.red : Color.white)
+                .foregroundStyle(mixer.systemOutputMuted == true ? Color.red : Color.primary)
                 .contentTransition(.symbolEffect(.replace))
                 .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: mixer.systemOutputMuted)
                 .frame(width: 18, height: 18)
@@ -391,7 +391,7 @@ enum NotchTileAccent {
 
     var fill: Color {
         switch self {
-        case .selection: return .white
+        case .selection: return .primary
         case .alert: return .red
         case .awake: return .yellow
         case .timer: return .orange
@@ -400,8 +400,9 @@ enum NotchTileAccent {
 
     var glyph: Color {
         switch self {
-        case .selection, .awake, .timer: return .black
-        case .alert: return .white
+        case .selection: return .notchInverse
+        case .awake, .timer: return .black
+        case .alert: return .primary
         }
     }
 }
@@ -430,10 +431,10 @@ struct NotchActionTile: View {
             // level across the row and leave room for a reading above the title.
             VStack(spacing: 4) {
                 Image(systemName: symbol).font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(active ? accent.glyph : .white.opacity(0.85))
+                    .foregroundStyle(active ? accent.glyph : .primary.opacity(0.85))
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 40, height: 40)
-                    .background(active ? accent.fill : Color.white.opacity(0.075), in: Circle())
+                    .background(active ? accent.fill : Color.primary.opacity(0.075), in: Circle())
                     .animation(reduceMotion ? nil : .smooth(duration: 0.26), value: symbol)
                 label
                     .frame(maxWidth: .infinity)
@@ -458,7 +459,7 @@ struct NotchActionTile: View {
                 // smaller optical size spaces its letters wider, so scaling
                 // alone would still cut it off.
                 Text(reading).font(.system(size: 11, weight: .semibold)).monospacedDigit()
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .allowsTightening(true)
                     .minimumScaleFactor(0.7)
                     .modifier(NotchRollingDigits(value: reading, countsDown: readingCountsDown))
@@ -487,7 +488,7 @@ struct NotchActionTile: View {
                 // The capture row shares its width evenly across the tools.
                 .frame(minWidth: 0, maxWidth: .infinity)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .lineLimit(2).multilineTextAlignment(.center)
             .minimumScaleFactor(0.85)
             .fixedSize(horizontal: false, vertical: true)
@@ -530,7 +531,7 @@ struct NotchActionTile: View {
 
     private func readingTitle(_ text: String) -> some View {
         Text(text).font(.system(size: 11, weight: .medium))
-            .foregroundStyle(.white.opacity(0.7))
+            .foregroundStyle(.primary.opacity(0.7))
     }
 }
 

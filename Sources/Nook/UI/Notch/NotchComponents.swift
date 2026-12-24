@@ -23,7 +23,7 @@ struct NotchButtonStyle: ButtonStyle {
         let highlighted = configuration.label
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(.white.opacity(active && highlights ? 0.09 : 0))
+                    .fill(.primary.opacity(active && highlights ? 0.09 : 0))
                     .allowsHitTesting(false)
             }
         hitArea(highlighted)
@@ -57,7 +57,7 @@ struct NotchLiveEqualizerBars: View {
     var bars = 4
     var barWidth: CGFloat = 2.5
     var height: CGFloat = 14
-    var tint: Color = .white
+    var tint: Color = .primary
     @ObservedObject private var audio = NotchAudioLevelService.shared
 
     var body: some View {
@@ -71,13 +71,13 @@ struct NotchLiveEqualizerBars: View {
 struct NotchMeter: View {
     let value: Double
     var height: CGFloat = 5
-    var tint: Color = .white
+    var tint: Color = .primary
 
     var body: some View {
         let fraction = value.isFinite ? min(1, max(0, value)) : 0
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule(style: .continuous).fill(.white.opacity(0.14))
+                Capsule(style: .continuous).fill(.primary.opacity(0.14))
                 Capsule(style: .continuous)
                     .fill(tint.opacity(0.9))
                     .frame(width: max(fraction > 0 ? height : 0, proxy.size.width * fraction))
@@ -164,11 +164,11 @@ struct NotchIconButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(selected ? .white : .white.opacity(0.55))
+                .foregroundStyle(selected ? Color.primary : Color.primary.opacity(0.55))
                 .contentTransition(.symbolEffect(.replace))
                 .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: symbol)
                 .frame(width: 28, height: 28)
-                .background(.white.opacity(selected ? 0.12 : 0),
+                .background(.primary.opacity(selected ? 0.12 : 0),
                             in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
@@ -260,9 +260,9 @@ struct NotchEmptyView<Actions: View>: View {
     private var glyph: some View {
         Image(systemName: symbol)
             .font(.system(size: 26, weight: .light))
-            .foregroundStyle(.white.opacity(0.65))
+            .foregroundStyle(.primary.opacity(0.65))
             .frame(width: 56, height: 56)
-            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .accessibilityHidden(true)
     }
 
@@ -291,11 +291,11 @@ struct NotchPillButton: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 12, weight: prominent ? .semibold : .medium))
-                .foregroundStyle(.white.opacity(prominent ? 1 : 0.7))
+                .foregroundStyle(.primary.opacity(prominent ? 1 : 0.7))
                 .lineLimit(1)
                 .padding(.horizontal, 14)
                 .frame(height: 28)
-                .background(.white.opacity(prominent ? 0.14 : 0), in: Capsule())
+                .background(.primary.opacity(prominent ? 0.14 : 0), in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(NotchButtonStyle(cornerRadius: 14))
@@ -321,7 +321,7 @@ struct NotchArtwork: View {
                 Color.black.overlay {
                     Image(systemName: "music.note")
                         .font(.system(size: size * 0.3, weight: .light))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(.primary.opacity(0.45))
                 }
             }
         }
@@ -329,7 +329,7 @@ struct NotchArtwork: View {
         .clipShape(RoundedRectangle(cornerRadius: size * 0.19, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: size * 0.19, style: .continuous)
-                .strokeBorder(.white.opacity(0.12), lineWidth: 0.5)
+                .strokeBorder(.primary.opacity(0.12), lineWidth: 0.5)
         }
         .accessibilityHidden(true)
     }
@@ -586,9 +586,12 @@ struct NotchWindowBackground: View {
     @ObservedObject var presentation: NotchBackdropPresentation
     @AppStorage(DefaultsKey.notchLiquidGlassEnabled) private var glass = false
     @AppStorage(DefaultsKey.notchTranslucentBackground) private var translucent = false
+    @AppStorage(DefaultsKey.notchStyle) private var styleRaw = NotchStyle.fallback.rawValue
 
     var body: some View {
-        NotchSurfaceBackground(presentation: presentation, glass: glass, translucent: translucent)
+        let style = NotchStyle.sanitized(styleRaw)
+        NotchSurfaceBackground(presentation: presentation, glass: glass || style.usesGlass,
+                               translucent: translucent || style.usesGlass, style: style)
     }
 }
 
@@ -597,6 +600,7 @@ struct NotchSurfaceBackground: View {
     @ObservedObject var presentation: NotchBackdropPresentation
     let glass: Bool
     var translucent = false
+    var style: NotchStyle = .dark
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -656,6 +660,12 @@ struct NotchSurfaceBackground: View {
             if showsTranslucent, presentation.restingBlack < 1 {
                 translucentOrBlack
             }
+            if style.paintsSurface, presentation.usesGlass, !presentation.contour.isEmpty {
+                styledSurface
+            }
+            if style.usesGlass, showsGlass || showsTranslucent, presentation.restingBlack < 1 {
+                glassRim
+            }
         }
         .environment(\.colorScheme, .dark)
         .allowsHitTesting(false)
@@ -676,6 +686,47 @@ struct NotchSurfaceBackground: View {
 }
 
 extension NotchSurfaceBackground {
+    /// A pale style's island: black over the camera strip, so the open island
+    /// still meets the housing, then the style's color below it, rising with
+    /// the opening as the glass does.
+    @ViewBuilder var styledSurface: some View {
+        let shape = NotchBackdropShape(contour: presentation.contour)
+        let height = max(presentation.contourBottom, 1)
+        let strip = min(presentation.stripHeight / height, 1)
+        let blend = min(strip + 14 / height, 1)
+        let surface = Color(notch: style.surface)
+        ZStack {
+            LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: strip),
+                                   .init(color: surface, location: blend), .init(color: surface, location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: height)
+                .frame(maxHeight: .infinity, alignment: .top)
+            if style == .blossom {
+                RadialGradient(colors: [Color(notch: NotchRGB(hex: 0xFF8FC0)).opacity(0.22), .clear],
+                               center: .bottomTrailing, startRadius: 0, endRadius: 320)
+                    .frame(height: height)
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
+        }
+        .mask(shape)
+        .opacity(presentation.openness)
+    }
+
+    /// Glass's bright rim along the island's lower edge, faint at the
+    /// camera strip so the open island still meets the housing.
+    var glassRim: some View {
+        let height = max(presentation.contourBottom, 1)
+        return NotchBackdropShape(contour: presentation.contour)
+            .stroke(LinearGradient(stops: [.init(color: .primary.opacity(0), location: 0),
+                                           .init(color: .primary.opacity(0), location: min(presentation.stripHeight / height, 1)),
+                                           .init(color: .primary.opacity(0.55), location: 1)],
+                                   startPoint: .top, endPoint: .bottom),
+                    lineWidth: 1.2)
+            .frame(height: height)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .opacity(presentation.openness)
+    }
+
     /// What the island rests in: black, or with resting glass on, the
     /// system's behind-window blur under a black tint, both adjustable.
     @ViewBuilder var restingSurface: some View {
@@ -787,7 +838,9 @@ struct NotchControlSurface: ViewModifier {
     let cornerRadius: CGFloat
     var selected = false
     var interactive = true
-    @AppStorage(DefaultsKey.notchLiquidGlassEnabled) private var glass = false
+    @AppStorage(DefaultsKey.notchLiquidGlassEnabled) private var glassOption = false
+    @AppStorage(DefaultsKey.notchStyle) private var styleRaw = NotchStyle.fallback.rawValue
+    private var glass: Bool { glassOption || NotchStyle.sanitized(styleRaw).usesGlass }
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.notchGlassSurface) private var glassSurface
@@ -797,26 +850,26 @@ struct NotchControlSurface: ViewModifier {
         Group {
             if glassSurface {
                 content
-                    .background(.white.opacity(selected ? 0.11 : 0.045), in: shape)
+                    .background(.primary.opacity(selected ? 0.11 : 0.045), in: shape)
                     .overlay {
-                        shape.strokeBorder(.white.opacity(selected ? 0.16 : 0.065), lineWidth: 0.5)
+                        shape.strokeBorder(.primary.opacity(selected ? 0.16 : 0.065), lineWidth: 0.5)
                             .allowsHitTesting(false)
                     }
             } else {
 #if compiler(>=6.2)
                 if #available(macOS 26, *), glass, !reduceTransparency {
-                    content.background(.white.opacity(selected ? 0.12 : 0.065), in: shape)
+                    content.background(.primary.opacity(selected ? 0.12 : 0.065), in: shape)
                         .glassEffect(.regular.interactive(interactive), in: shape)
                 } else {
-                    content.background(.white.opacity(selected ? 0.12 : 0.065), in: shape)
+                    content.background(.primary.opacity(selected ? 0.12 : 0.065), in: shape)
                 }
 #else
-                content.background(.white.opacity(selected ? 0.12 : 0.065), in: shape)
+                content.background(.primary.opacity(selected ? 0.12 : 0.065), in: shape)
 #endif
             }
         }
         .overlay {
-            shape.strokeBorder(.white.opacity(contrast == .increased ? 0.5 : 0), lineWidth: 0.75)
+            shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.5 : 0), lineWidth: 0.75)
                 .allowsHitTesting(false)
         }
     }
@@ -866,7 +919,7 @@ struct NotchBandBackButton: View {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(.primary.opacity(0.55))
                 Text(title)
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
@@ -892,13 +945,13 @@ struct NotchBandMenuLabel: View {
     var body: some View {
         HStack(spacing: 4) {
             if let symbol {
-                Image(systemName: symbol).foregroundStyle(.white.opacity(0.55))
+                Image(systemName: symbol).foregroundStyle(.primary.opacity(0.55))
             }
             Text(title).lineLimit(1).truncationMode(truncation)
             Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
         }
         .font(.system(size: 12, weight: .medium))
-        .foregroundStyle(.white.opacity(0.85))
+        .foregroundStyle(.primary.opacity(0.85))
         .padding(.horizontal, 7)
         .frame(height: 28)
         .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))

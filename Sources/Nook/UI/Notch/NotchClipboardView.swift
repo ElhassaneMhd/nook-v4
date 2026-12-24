@@ -368,8 +368,8 @@ struct NotchClipboardView: View {
             }
             .overlay {
                 ZStack {
-                    if lifted { shape.strokeBorder(.white.opacity(0.14), lineWidth: 0.5) }
-                    shape.strokeBorder(.white.opacity(highlightedID == entry.id ? 0.34 : 0), lineWidth: 1)
+                    if lifted { shape.strokeBorder(.primary.opacity(0.14), lineWidth: 0.5) }
+                    shape.strokeBorder(.primary.opacity(highlightedID == entry.id ? 0.34 : 0), lineWidth: 1)
                 }
                 .allowsHitTesting(false)
             }
@@ -514,7 +514,7 @@ struct NotchClipboardView: View {
         .modifier(NotchControlSurface(cornerRadius: 14))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(.white.opacity(searching ? 0.34 : 0), lineWidth: 1)
+                .strokeBorder(.primary.opacity(searching ? 0.34 : 0), lineWidth: 1)
                 .allowsHitTesting(false)
         }
         .animation(.easeOut(duration: 0.15), value: searching)
