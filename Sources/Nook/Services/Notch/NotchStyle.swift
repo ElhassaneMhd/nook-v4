@@ -54,6 +54,11 @@ enum NotchStyle: String, CaseIterable, Identifiable {
     /// Whether the open island turns to glass.
     var usesGlass: Bool { self == .glass }
 
+    /// The black laid evenly over Glass's open island below the camera strip,
+    /// light enough for the desktop to show through and dark enough for
+    /// white text. Other styles keep the island's own dark glass gradient.
+    var glassDimming: Double? { self == .glass ? 0.38 : nil }
+
     var strip: NotchRGB { NotchRGB(0, 0, 0) }
 
     var barAccent: NotchRGB {
@@ -68,7 +73,7 @@ enum NotchStyle: String, CaseIterable, Identifiable {
         switch self {
         case .dark, .glass: return NotchRGB(0, 0, 0)
         case .light: return NotchRGB(hex: 0xF7F7F9)
-        case .blossom: return NotchRGB(hex: 0xFFEFF5)
+        case .blossom: return NotchRGB(hex: 0xFFC7DF)
         }
     }
 
@@ -84,7 +89,7 @@ enum NotchStyle: String, CaseIterable, Identifiable {
         switch self {
         case .dark: return NotchRGB(hex: 0x7CA8FF)
         case .light: return NotchRGB(hex: 0x2F5BEA)
-        case .blossom: return NotchRGB(hex: 0xA72864)
+        case .blossom: return NotchRGB(hex: 0x9A1F5A)
         case .glass: return NotchRGB(hex: 0xB4DBFF)
         }
     }

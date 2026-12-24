@@ -33,6 +33,14 @@ enum NotchStyleTests {
                      "Dark and Light use white bar icons")
         suite.expect(NotchStyle.blossom.barAccent != NotchRGB(1, 1, 1) && NotchStyle.glass.barAccent != NotchRGB(1, 1, 1),
                      "Blossom and Glass tint their bar icons")
+        let pink = NotchStyle.blossom.surface
+        suite.expect(max(pink.red, pink.green, pink.blue) - min(pink.red, pink.green, pink.blue) >= 0.18,
+                     "Blossom's island is clearly pink, not a white with a hint of pink")
+        suite.expect(NotchStyle.glass.glassDimming.map { $0 >= 0.3 && $0 <= 0.5 } == true,
+                     "Glass dims its open glass lightly, so the desktop shows through, yet keeps white text legible")
+        suite.expect(NotchStyle.dark.glassDimming == nil && NotchStyle.light.glassDimming == nil
+                        && NotchStyle.blossom.glassDimming == nil,
+                     "only Glass replaces the dark glass gradient")
         suite.expectClose(NotchRGB.contrast(NotchRGB(1, 1, 1), NotchRGB(0, 0, 0)), 21, "white on black is 21:1", tol: 0.01)
     }
 }
