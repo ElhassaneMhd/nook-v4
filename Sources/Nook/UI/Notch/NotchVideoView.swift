@@ -10,19 +10,55 @@ struct NotchVideoView: View {
     @ObservedObject private var l10n = L10n.shared
     private var text: NotchMediaPagesStrings { FeatureStrings.notchMediaPages(l10n.language) }
 
+    private var youTube: NotchYouTubeStrings { FeatureStrings.notchYouTube(l10n.language) }
+    @State private var link = ""
+    @State private var linkIsInvalid = false
+
     var body: some View {
+        // The container stays while its content changes, so these tell when the
+        // page itself comes and goes.
+        ZStack { content }
+            .onAppear(perform: video.pageAppeared)
+            .onDisappear(perform: video.pageDisappeared)
+    }
+
+    @ViewBuilder private var content: some View {
         if let failure = video.failure {
-            NotchEmptyView(symbol: "exclamationmark.triangle", message: failure) { openButton }
+            NotchEmptyView(symbol: "exclamationmark.triangle", message: failure) {
+                HStack(spacing: 8) {
+                    if video.refused {
+                        NotchPillButton(title: youTube.openInBrowser, prominent: true) { video.showInBrowser() }
+                    }
+                    NotchPillButton(title: text.openVideo, prominent: !video.refused, action: video.choose)
+                }
+            }
+        } else if let player = video.youTube {
+            NotchYouTubeSurface(webView: player.webView, isElsewhere: video.isFullScreen)
+                .id(ObjectIdentifier(player))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         } else if video.url != nil {
             NotchVideoSurface(player: video.player)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         } else {
-            NotchEmptyView(symbol: "play.rectangle", message: text.dropVideo) { openButton }
+            NotchEmptyView(symbol: "play.rectangle", message: linkIsInvalid ? youTube.linkInvalid : text.dropVideo) {
+                VStack(spacing: 10) {
+                    linkField
+                    NotchPillButton(title: text.openVideo, action: video.choose)
+                }
+            }
         }
     }
 
-    private var openButton: some View {
-        NotchPillButton(title: text.openVideo, prominent: true, action: video.choose)
+    private var linkField: some View {
+        TextField(youTube.linkPrompt, text: $link)
+            .textFieldStyle(.plain)
+            .font(.system(size: 12))
+            .onSubmit { linkIsInvalid = !video.open(link: link) }
+            .onChange(of: link) { linkIsInvalid = false }
+            .accessibilityLabel(youTube.linkPrompt)
+            .padding(.horizontal, 10)
+            .frame(width: 240, height: 28)
+            .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 }
 
@@ -43,6 +79,30 @@ struct NotchVideoButtons: View {
                                 action: video.stop)
             }
         }
+    }
+}
+
+/// Holds YouTube's player while the page shows it; in full screen the cover does.
+private struct NotchYouTubeSurface: NSViewRepresentable {
+    let webView: NSView
+    let isElsewhere: Bool
+
+    func makeNSView(context: Context) -> NSView {
+        let holder = NSView()
+        attach(to: holder)
+        return holder
+    }
+
+    func updateNSView(_ holder: NSView, context: Context) {
+        if webView.superview == nil { attach(to: holder) }
+    }
+
+    private func attach(to holder: NSView) {
+        guard !isElsewhere else { return }
+        webView.removeFromSuperview()
+        webView.frame = holder.bounds
+        webView.autoresizingMask = [.width, .height]
+        holder.addSubview(webView)
     }
 }
 

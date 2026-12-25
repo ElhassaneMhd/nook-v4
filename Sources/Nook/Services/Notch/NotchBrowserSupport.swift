@@ -58,8 +58,10 @@ enum NotchBrowserSupport {
         guard isWeb(url), let type = mimeType?.lowercased() else { return false }
         if videoTypes.contains(type) { return true }
         return ["application/octet-stream", "binary/octet-stream"].contains(type)
-            && videoExtensions.contains(url.pathExtension.lowercased())
+            && namesVideo(url)
     }
+
+    static func namesVideo(_ url: URL) -> Bool { videoExtensions.contains(url.pathExtension.lowercased()) }
 
     private static func search(_ text: String) -> URL? {
         var allowed = CharacterSet.alphanumerics

@@ -27,10 +27,17 @@ enum NotchVideoSupport {
         pageIsOpen || closedAt.map { (0..<30).contains(now.timeIntervalSince($0)) } == true
     }
 
-    /// The first video among the files being dragged.
+    /// The first video among the files being dragged, or a YouTube link.
     static func video(in pasteboard: NSPasteboard) -> URL? {
-        let files = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
-        return files?.first(where: accepts)
+        let urls = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL]
+        return urls?.first { accepts($0) || NotchYouTubeVideo($0) != nil }
+    }
+
+    /// What was typed or pasted, when it names a video.
+    static func link(from text: String) -> URL? {
+        guard let url = NotchBrowserSupport.url(for: text),
+              NotchYouTubeVideo(url) != nil || NotchBrowserSupport.namesVideo(url) else { return nil }
+        return url
     }
 
     /// The wider of the strip's two marks, with the timer's clearance from

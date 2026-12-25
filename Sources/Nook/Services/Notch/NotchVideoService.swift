@@ -6,7 +6,8 @@ import AVKit
 import Combine
 
 /// Plays one video for the island. The player outlives the Video page, so the
-/// sound goes on when the island closes or shows another page.
+/// sound goes on when the island closes or shows another page. YouTube plays
+/// in its own player, which it allows only in view, so that one pauses then.
 final class NotchVideoService: ObservableObject {
     static let shared = NotchVideoService()
 
@@ -15,7 +16,12 @@ final class NotchVideoService: ObservableObject {
     @Published private(set) var failure: String?
     @Published private(set) var isFullScreen = false
 
+    @Published private(set) var youTube: NotchYouTubePlayer?
+    /// YouTube keeps this video to its own site.
+    @Published private(set) var refused = false
+
     let player = AVPlayer()
+    private var pageIsShown = false
     private var subscriptions = Set<AnyCancellable>()
     private var itemStatus: AnyCancellable?
     private var chooser: NSOpenPanel?
@@ -38,7 +44,7 @@ final class NotchVideoService: ObservableObject {
             }.store(in: &subscriptions)
         }
         player.publisher(for: \.timeControlStatus).receive(on: DispatchQueue.main).sink { [weak self] status in
-            guard let self else { return }
+            guard let self, self.youTube == nil else { return }
             let playing = status != .paused && self.url != nil && self.failure == nil
             if self.isPlaying != playing { self.isPlaying = playing }
         }.store(in: &subscriptions)
@@ -49,8 +55,10 @@ final class NotchVideoService: ObservableObject {
     }
 
     func open(_ url: URL, cookies: [HTTPCookie] = []) {
+        closeYouTube()
         failure = nil
         self.url = url
+        if let video = NotchYouTubeVideo(url) { openYouTube(video); return }
         let item = AVPlayerItem(asset: AVURLAsset(url: url, options: [AVURLAssetHTTPCookiesKey: cookies]))
         itemStatus = item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self, weak item] status in
             guard let self, status == .failed, let item, self.player.currentItem === item else { return }
@@ -63,10 +71,81 @@ final class NotchVideoService: ObservableObject {
         player.play()
     }
 
+    /// Plays what was typed or pasted, or says it names no video.
+    func open(link text: String) -> Bool {
+        guard let url = NotchVideoSupport.link(from: text) else { return false }
+        open(url)
+        return true
+    }
+
+    private func openYouTube(_ video: NotchYouTubeVideo) {
+        itemStatus = nil
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        isPlaying = false
+        youTube = NotchYouTubePlayer(video) { [weak self] event in
+            guard let self, self.youTube != nil else { return }
+            switch event {
+            case .playing(let playing):
+                // One that starts after its page has gone waits for it.
+                if playing, !self.isInView { self.youTube?.pause(); return }
+                if self.isPlaying != playing { self.isPlaying = playing }
+            case .refused:
+                self.fail(FeatureStrings.notchYouTube(L10n.shared.language).blocked)
+                self.refused = true
+            case .offline:
+                self.fail(URLError(.notConnectedToInternet).localizedDescription)
+            case .link(let url):
+                self.showInBrowser(url)
+            }
+        }
+    }
+
+    private func fail(_ message: String) {
+        leaveFullScreen()
+        closeYouTube()
+        isPlaying = false
+        failure = message
+    }
+
+    private func closeYouTube() {
+        refused = false
+        guard let closing = youTube else { return }
+        youTube = nil
+        closing.close()
+    }
+
+    /// The video's own site, in the island's browser or, with that page off,
+    /// the Mac's.
+    func showInBrowser(_ target: URL? = nil) {
+        guard let target = target ?? url else { return }
+        leaveFullScreen(returning: false)
+        youTube?.pause()
+        guard NotchService.shared.modules.contains(.browser) else { NSWorkspace.shared.open(target); return }
+        NotchBrowserService.shared.load(target)
+        NotchService.shared.open(.browser, takeFocus: nil)
+    }
+
+    private var isInView: Bool { pageIsShown || isFullScreen }
+
+    func pageAppeared() { pageIsShown = true }
+
+    func pageDisappeared() {
+        pageIsShown = false
+        pauseOutOfView()
+    }
+
+    private func pauseOutOfView() {
+        guard let youTube, !isInView else { return }
+        youTube.pause()
+        isPlaying = false
+    }
+
     /// The island left the screen, as when the Mac locks. The video waits.
     func suspend() {
         leaveFullScreen(returning: false)
         player.pause()
+        youTube?.pause()
     }
 
     func stop() {
@@ -75,6 +154,7 @@ final class NotchVideoService: ObservableObject {
         itemStatus = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
+        closeYouTube()
         url = nil
         failure = nil
         isPlaying = false
@@ -110,9 +190,21 @@ final class NotchVideoService: ObservableObject {
     func enterFullScreen() {
         guard cover == nil, url != nil,
               let screen = NotchService.shared.presentationWindow?.screen ?? NSScreen.main else { return }
-        let cover = NotchVideoCover(screen: screen, player: player) { [weak self] in self?.leaveFullScreen() }
-        self.cover = cover
+        let picture: NSView
+        if let youTube {
+            youTube.webView.removeFromSuperview()
+            picture = youTube.webView
+        } else {
+            let view = AVPlayerView()
+            view.player = player
+            view.controlsStyle = .floating
+            view.updatesNowPlayingInfoCenter = false
+            picture = view
+        }
+        // Set first, so the page gives the picture up instead of taking it back.
         isFullScreen = true
+        let cover = NotchVideoCover(screen: screen, picture: picture) { [weak self] in self?.leaveFullScreen() }
+        self.cover = cover
         NSApp.activate(ignoringOtherApps: true)
         cover.makeKeyAndOrderFront(nil)
     }
@@ -122,7 +214,7 @@ final class NotchVideoService: ObservableObject {
         self.cover = nil
         cover.dismiss()
         isFullScreen = false
-        if returning { NotchService.shared.open(.video, feedback: false) }
+        if returning { NotchService.shared.open(.video, feedback: false) } else { pauseOutOfView() }
     }
 }
 
@@ -130,12 +222,13 @@ final class NotchVideoService: ObservableObject {
 /// windows, full-screen ones included, so the cover stands one level higher.
 private final class NotchVideoCover: NSPanel {
     private let leave: () -> Void
-    private let playerView = AVPlayerView()
+    private let picture: NSView
     private let closeButton = NSButton()
     private var hideWork: DispatchWorkItem?
 
-    init(screen: NSScreen, player: AVPlayer, leave: @escaping () -> Void) {
+    init(screen: NSScreen, picture: NSView, leave: @escaping () -> Void) {
         self.leave = leave
+        self.picture = picture
         super.init(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         level = NSWindow.Level(rawValue: NotchPanel.normalLevel.rawValue + 1)
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
@@ -146,12 +239,9 @@ private final class NotchVideoCover: NSPanel {
         setFrame(screen.frame, display: false)
 
         let content = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
-        playerView.player = player
-        playerView.controlsStyle = .floating
-        playerView.updatesNowPlayingInfoCenter = false
-        playerView.frame = content.bounds
-        playerView.autoresizingMask = [.width, .height]
-        content.addSubview(playerView)
+        picture.frame = content.bounds
+        picture.autoresizingMask = [.width, .height]
+        content.addSubview(picture)
 
         let title = Strings.localized(L10n.shared.language).menuClose
         closeButton.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: title)?
@@ -166,7 +256,7 @@ private final class NotchVideoCover: NSPanel {
         closeButton.autoresizingMask = [.minXMargin, .minYMargin]
         content.addSubview(closeButton)
         contentView = content
-        initialFirstResponder = playerView
+        initialFirstResponder = picture
         revealClose()
     }
 
@@ -184,7 +274,8 @@ private final class NotchVideoCover: NSPanel {
 
     func dismiss() {
         hideWork?.cancel(); hideWork = nil
-        playerView.player = nil
+        (picture as? AVPlayerView)?.player = nil
+        picture.removeFromSuperview()
         orderOut(nil)
     }
 

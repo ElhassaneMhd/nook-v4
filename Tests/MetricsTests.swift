@@ -129,6 +129,7 @@ struct MetricsTests {
             ("notch-media-pages", { NotchMediaPagesTests.run(suite) }),
             ("notch-browser", { NotchBrowserSupportTests.run(suite) }),
             ("notch-video", { NotchVideoSupportTests.run(suite) }),
+            ("notch-youtube", { NotchYouTubeTests.run(suite) }),
             ("now-playing-adapter-names", { NowPlayingAdapterNameTests.run(suite) }),
             ("notch", {
                 NotchTests.run(suite)
