@@ -429,7 +429,7 @@ private struct NotchCapsuleCompanionMark: View {
                     NotchCapsuleCalendarStrip.clockMark(countdown, now: context.date)
                 }
             }
-        case .timer, .keepAwake, .watch:
+        case .timer, .keepAwake, .watch, .video:
             EmptyView()
         }
     }
@@ -758,6 +758,30 @@ struct NotchCapsuleKeepAwakeStrip: View {
         .accessibilityValue(NotchKeepAwakeStrip.status(end: end, language: l10n.language))
         .accessibilityHint(FeatureStrings.notch(l10n.language).open)
         .accessibilityIdentifier("notch.keepAwake")
+    }
+}
+
+/// A playing video: its mark and the sound's.
+struct NotchCapsuleVideoStrip: View {
+    @ObservedObject var service: NotchService
+    let size: CGSize
+    var displayGeometry: NotchGeometry? = nil
+    @ObservedObject private var l10n = L10n.shared
+
+    var body: some View {
+        NotchCapsuleRow(size: size, geometry: displayGeometry ?? service.geometry) {
+            HStack(spacing: CapsuleLayout.spacing) {
+                ForEach([NotchVideoSupport.symbol, NotchVideoSupport.soundSymbol], id: \.self) { name in
+                    Image(systemName: name)
+                        .font(.system(size: CapsuleLayout.symbolSize, weight: .medium))
+                        .capsuleCentred(name)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(NotchCompactActivity.video.title(l10n.language))
+        .accessibilityHint(FeatureStrings.notch(l10n.language).open)
+        .accessibilityIdentifier("notch.video")
     }
 }
 

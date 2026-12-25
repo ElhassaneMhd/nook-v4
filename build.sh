@@ -348,6 +348,8 @@ if (( TEST )); then
         Sources/Nook/Services/Notch/HaloRing.swift
         Sources/Nook/Services/Notch/NotchStyle.swift
         Sources/Nook/Services/Notch/NotchPinControl.swift
+        Sources/Nook/Services/Notch/NotchBrowserSupport.swift
+        Sources/Nook/Services/Notch/NotchVideoSupport.swift
         Sources/Nook/Core/HaloStrings.swift
         Sources/Nook/Core/NotchStyleStrings.swift
         Sources/Nook/Core/NotchMediaPagesStrings.swift

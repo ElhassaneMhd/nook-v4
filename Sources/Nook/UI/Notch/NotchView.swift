@@ -247,6 +247,7 @@ struct NotchView: View {
             case .agents: NotchCapsuleAgentStrip(service: service, size: size)
             case .calendar: NotchCapsuleCalendarStrip(service: service, size: size)
             case .music: NotchCapsuleMusicStrip(service: service, size: size, interactive: true)
+            case .video: NotchCapsuleVideoStrip(service: service, size: size)
             case .keepAwake: NotchCapsuleKeepAwakeStrip(service: service, size: size)
             }
         } else {
@@ -261,6 +262,7 @@ struct NotchView: View {
             case .agents: NotchAgentStrip(service: service, displayGeometry: geometry)
             case .calendar: NotchCalendarStrip(service: service, displayGeometry: geometry)
             case .music: NotchMusicStrip(service: service, displayGeometry: geometry, interactive: true)
+            case .video: NotchVideoStrip(service: service, displayGeometry: geometry)
             case .keepAwake: NotchKeepAwakeStrip(service: service, displayGeometry: geometry)
             }
         }
@@ -602,7 +604,9 @@ struct NotchView: View {
             case .agents: NotchAgentsView(size: pageSize)
             case .watch: NotchWatchView(size: pageSize)
             case .browser: NotchBrowserView()
-            case .video: NotchVideoView()
+            case .video:
+                NotchVideoView()
+                    .notchBand(trailing: { NotchVideoButtons() })
             }
         }
     }

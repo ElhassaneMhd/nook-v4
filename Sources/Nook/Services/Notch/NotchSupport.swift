@@ -854,7 +854,7 @@ enum NotchMusicStripLayout {
 }
 
 enum NotchCompactActivity: String, Identifiable {
-    case timer, watch, downloads, agents, calendar, music, keepAwake
+    case timer, watch, downloads, agents, calendar, music, video, keepAwake
 
     var id: String { rawValue }
 
@@ -866,6 +866,7 @@ enum NotchCompactActivity: String, Identifiable {
         case .agents: return FeatureStrings.notchAgents(language).title
         case .calendar: return FeatureStrings.notchCalendar(language).title
         case .music: return FeatureStrings.notch(language).music
+        case .video: return FeatureStrings.notchMediaPages(language).videoTitle
         case .keepAwake: return Strings.localized(language).keepAwakeTitle
         }
     }
@@ -879,12 +880,17 @@ enum NotchCompactActivity: String, Identifiable {
         case .agents: return .agents
         case .calendar: return .calendar
         case .music: return .music
+        case .video: return .video
         case .keepAwake: return .controls
         }
     }
 
     var symbol: String {
-        self == .keepAwake ? NotchControlItem.keepAwake.symbol : module.symbol
+        switch self {
+        case .keepAwake: return NotchControlItem.keepAwake.symbol
+        case .video: return NotchVideoSupport.symbol
+        default: return module.symbol
+        }
     }
 }
 
@@ -1236,6 +1242,13 @@ enum NotchCapsuleLayout {
     /// Screen capture controls folded while an area is chosen: the tool and a chevron.
     static func captureSurface(geometry: NotchGeometry) -> CGSize {
         surface(content: symbolWidth * 2 + spacing, maximum: Maximum.activity, geometry: geometry)
+    }
+
+    /// A playing video: its mark and the sound's, measured as drawn.
+    static func videoSurface(geometry: NotchGeometry) -> CGSize {
+        let marks = [NotchVideoSupport.symbol, NotchVideoSupport.soundSymbol]
+            .reduce(0) { $0 + NotchKeepAwakeSupport.symbolWidth($1, size: symbolSize) }
+        return surface(content: marks + spacing, maximum: Maximum.activity, geometry: geometry)
     }
 }
 
@@ -1835,10 +1848,11 @@ enum NotchSupport {
     /// music plays, and it only says that the Mac stays awake. A watch
     /// follows the timer: the person started both and is waiting on them.
     static func compactActivities(timer: Bool, watch: Bool = false, downloads: Bool, agents: Bool,
-                                  calendar: Bool, music: Bool, keepAwake: Bool = false) -> [NotchCompactActivity] {
+                                  calendar: Bool, music: Bool, video: Bool = false,
+                                  keepAwake: Bool = false) -> [NotchCompactActivity] {
         let candidates: [(Bool, NotchCompactActivity)] = [
             (timer, .timer), (watch, .watch), (downloads, .downloads), (agents, .agents),
-            (calendar, .calendar), (music, .music), (keepAwake, .keepAwake)
+            (calendar, .calendar), (music, .music), (video, .video), (keepAwake, .keepAwake)
         ]
         return candidates.compactMap { $0.0 ? $0.1 : nil }
     }

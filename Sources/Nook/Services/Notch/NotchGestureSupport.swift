@@ -3,6 +3,9 @@
 
 import AppKit
 
+/// A view that scrolls its own content without an NSScrollView, as a web page does.
+protocol NotchOwnsScrolling: AnyObject {}
+
 /// One decision per physical scroll sequence. No timer is needed for wheel
 /// devices without phases: the next event itself expires an old sequence.
 struct NotchGestureSupport {
@@ -33,7 +36,7 @@ struct NotchGestureSupport {
             if (current is NSControl && !(current is NotchActivationButton)) || current is NSTextView {
                 control = true
             }
-            if current is NSScrollView { scroll = true }
+            if current is NSScrollView || current is NotchOwnsScrolling { scroll = true }
             view = current.superview
         }
         return (control, scroll)

@@ -268,6 +268,7 @@ final class NotchService: ObservableObject {
             || (expanded && !showingSections && selected == .calendar && Permissions.shared.keepsCalendarPrompt)
             || (expanded && !showingSections && selected == .files && fileInteractionActive)
             || CameraPreviewService.shared.keepsNotchPermissionPrompt
+            || mediaPageHoldsSurface
             || (expanded && !showingSections && selected == .tools && (QuickLauncherService.shared.activeUtility != nil || QuickLauncherService.shared.isEditing))
     }
     private var showsCapturePreview: Bool {
@@ -597,6 +598,17 @@ final class NotchService: ObservableObject {
             && NotchDownloadService.shared.items.contains { $0.active && !$0.completed }
     }
 
+    /// Watching keeps the island open without touching the pin. Paused, or on
+    /// another page, it closes as usual and a video's sound goes on.
+    private var mediaPageHoldsSurface: Bool {
+        guard expanded, !showingSections, !showingAppPanel, !showingCommandBar, selectedMetric == nil else { return false }
+        switch selected {
+        case .video: return NotchVideoService.shared.holdsIsland
+        case .browser: return NotchBrowserService.shared.isPlaying
+        default: return false
+        }
+    }
+
     var hasMusicActivity: Bool {
         let playback = NotchMusicService.shared.playback
         // A song paused from the strip's button counts as playing while the pointer stays.
@@ -621,6 +633,8 @@ final class NotchService: ObservableObject {
         NotchKeepAwakeSupport.showsActivity() && KeepAwakeManager.shared.isActive
     }
 
+    var hasVideoActivity: Bool { modules.contains(.video) && NotchVideoService.shared.isPlaying }
+
     var compactActivity: NotchCompactActivity? {
         // A new song waiting for its notice is not drawn yet.
         activitySelection.current(available: awaitsTrackNotice ? compactActivities.filter { $0 != .music } : compactActivities)
@@ -629,7 +643,8 @@ final class NotchService: ObservableObject {
     var compactActivities: [NotchCompactActivity] {
         NotchSupport.compactActivities(timer: hasTimerActivity, watch: hasWatchActivity, downloads: hasDownloadActivity,
                                       agents: hasAgentActivity, calendar: hasCalendarActivity,
-                                      music: hasMusicActivity, keepAwake: hasKeepAwakeActivity)
+                                      music: hasMusicActivity, video: hasVideoActivity,
+                                      keepAwake: hasKeepAwakeActivity)
     }
 
     var showsCompactActivityPicker: Bool {
@@ -756,6 +771,7 @@ final class NotchService: ObservableObject {
             return geometry.compactCalendarGeometry(wing: wing, paired: companion != nil, showsJoin: showsJoin)
         // Its reading is a countdown like the timer's, so it takes the timer's wings.
         case .keepAwake: return geometry.compactTimerGeometry(showsDownloads: false, wing: keepAwakeStripWing(in: geometry))
+        case .video: return geometry.compactTimerGeometry(showsDownloads: false, wing: NotchVideoSupport.stripWing(in: geometry))
         default: return geometry
         }
     }
@@ -1215,6 +1231,7 @@ final class NotchService: ObservableObject {
                 NotchKeepAwakeSupport.compactText(until: $0, now: Date(), locale: Locale(identifier: language.rawValue))
             }
             return layout.keepAwakeSurface(reading: reading, geometry: geometry)
+        case .video: return layout.videoSurface(geometry: geometry)
         }
     }
 
@@ -1290,6 +1307,8 @@ final class NotchService: ObservableObject {
         guard screenIndex(in: NSScreen.screens) != nil else { withdrawFromMissingScreen(); return }
         refreshModules()
         homeControls = NotchSupport.controls()
+        if !modules.contains(.browser) { NotchBrowserService.shared.stop() }
+        if !modules.contains(.video) { NotchVideoService.shared.stop() }
         NotchDownloadService.shared.syncWithPreferences()
         NotchCalendarService.shared.syncWithPreferences()
         NotchNotificationService.shared.syncWithPreferences()
@@ -1382,6 +1401,8 @@ final class NotchService: ObservableObject {
         preferenceSyncWork?.cancel(); preferenceSyncWork = nil
         hotkey.unregister()
         HaloService.shared.stop()
+        NotchBrowserService.shared.stop()
+        NotchVideoService.shared.stop()
         if shortcutRegistrationFailed { shortcutRegistrationFailed = false }
         NotchLyricsService.shared.stop()
         NotchFileToolsService.shared.stop()
@@ -1408,6 +1429,8 @@ final class NotchService: ObservableObject {
     }
 
     private func tearDownPresentation() {
+        // Nothing is left on screen to show or stop what plays.
+        NotchVideoService.shared.suspend()
         cancelRelocation()
         screenRefreshWork?.cancel(); screenRefreshWork = nil
         stopAppFullscreenMonitoring()
@@ -2470,6 +2493,14 @@ final class NotchService: ObservableObject {
         collapse()
         if let windowHost { windowHost.whenSettled(action) }
         else { DispatchQueue.main.async(execute: action) }
+    }
+
+    /// A video dropped on its own page plays there; anywhere else it is a
+    /// file for the shelf, as ever.
+    private func droppedVideo(on pasteboard: NSPasteboard) -> URL? {
+        guard acceptsUserInteraction, captureControls == nil, expanded, selected == .video, modules.contains(.video),
+              !showingSections, !showingAppPanel, !showingCommandBar, selectedMetric == nil else { return nil }
+        return NotchVideoSupport.video(in: pasteboard)
     }
 
     func canAcceptFileDrop(_ pasteboard: NSPasteboard) -> Bool {
@@ -4290,14 +4321,26 @@ final class NotchService: ObservableObject {
             windowHost?.setHoverHandler { [weak self] in self?.hover($0) }
             panel?.title = FeatureStrings.notch(L10n.shared.language).title
         }
-        if modules.contains(.files), AppFeature.shelf.isAvailable {
+        let takesFiles = modules.contains(.files) && AppFeature.shelf.isAvailable
+        if takesFiles || modules.contains(.video) {
             windowHost?.setFileDropActions(NotchFileDropActions(
                 canAccept: { [weak self] pasteboard in
-                    self?.canAcceptFileDrop(pasteboard) == true && !ShelfService.shared.isInternalDragActive
+                    self?.droppedVideo(on: pasteboard) != nil
+                        || self?.canAcceptFileDrop(pasteboard) == true && !ShelfService.shared.isInternalDragActive
                         && ShelfService.shared.canAcceptPasteboard(pasteboard)
                 },
-                enter: { [weak self] in self?.beginFileDrop($0) },
-                accept: { [weak self] in self?.accept($0) == true },
+                enter: { [weak self] in
+                    if self?.droppedVideo(on: $0) == nil { self?.beginFileDrop($0) }
+                },
+                accept: { [weak self] pasteboard in
+                    guard let self else { return false }
+                    guard let video = self.droppedVideo(on: pasteboard) else { return self.accept(pasteboard) }
+                    self.heldDrag = false
+                    self.dragPlaceholder = false
+                    NotchVideoService.shared.open(video)
+                    self.open(.video)
+                    return true
+                },
                 exit: { [weak self] in
                     guard let self else { return }
                     self.endFileDrop()
@@ -4657,6 +4700,15 @@ final class NotchService: ObservableObject {
         }) { eventMonitors.append(token) }
     }
 
+    /// Playback starts or ends the hold on an open island, whose closing then
+    /// follows where the pointer already is, and moves the closed one's marks.
+    private func mediaPlaybackChanged() {
+        syncMenuSpaceMonitoring()
+        objectWillChange.send()
+        refreshPresentation()
+        if expanded { hover(windowHost?.containsHover(NSEvent.mouseLocation) == true) }
+    }
+
     /// A screenshot preview closes through its controller, which keeps it
     /// while a share link is still being made.
     private func clickedElsewhere() {
@@ -4959,6 +5011,16 @@ final class NotchService: ObservableObject {
         KeepAwakeManager.shared.$isActive.removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.syncMascotKeepAwake() }
             .store(in: &subscriptions)
+        if modules.contains(.video) {
+            let video = NotchVideoService.shared
+            video.$isPlaying.combineLatest(video.$isFullScreen).removeDuplicates { $0 == $1 }.dropFirst()
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.mediaPlaybackChanged() }.store(in: &subscriptions)
+        }
+        if modules.contains(.browser) {
+            NotchBrowserService.shared.$isPlaying.removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.mediaPlaybackChanged() }.store(in: &subscriptions)
+        }
         if NotchKeepAwakeSupport.showsActivity() {
             // A session starting or ending, or its end moving, which can
             // change the reading and the wings it needs.

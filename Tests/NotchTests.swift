@@ -1909,10 +1909,10 @@ enum NotchTests {
     }
 
     private static func activitySelectionContracts(_ suite: TestSuite) {
-        for mask in 0..<64 {
+        for mask in 0..<128 {
             let available = NotchSupport.compactActivities(
                 timer: mask & 1 != 0, downloads: mask & 2 != 0, agents: mask & 4 != 0,
-                calendar: mask & 8 != 0, music: mask & 16 != 0, keepAwake: mask & 32 != 0)
+                calendar: mask & 8 != 0, music: mask & 16 != 0, video: mask & 64 != 0, keepAwake: mask & 32 != 0)
             var selection = NotchActivitySelection()
             suite.expect(selection.current(available: available) == available.first,
                          "available activities keep automatic priority until a choice is made")
@@ -2019,7 +2019,7 @@ enum NotchTests {
             }
         }
         for language in AppLanguage.allCases {
-            let activities: [NotchCompactActivity] = [.timer, .downloads, .agents, .calendar, .music, .keepAwake]
+            let activities: [NotchCompactActivity] = [.timer, .downloads, .agents, .calendar, .music, .video, .keepAwake]
             let font = NSFont.systemFont(ofSize: 12, weight: .medium)
             let width = activities.map {
                 ($0.title(language) as NSString).size(withAttributes: [.font: font]).width

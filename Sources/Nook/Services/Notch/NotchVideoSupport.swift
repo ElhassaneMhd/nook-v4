@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Elhassane Mehdioui
+
+import AppKit
+import AVFoundation
+import UniformTypeIdentifiers
+
+enum NotchVideoSupport {
+    /// The closed island's marks while a video plays: what it is, and that it is heard.
+    static let symbol = "play.rectangle.fill"
+    static let soundSymbol = "speaker.wave.2.fill"
+
+    /// The movie files this Mac's player opens. Other movies, such as MKV and
+    /// WebM, would leave a black page behind.
+    static let contentTypes: [UTType] = AVURLAsset.audiovisualTypes()
+        .compactMap { UTType($0.rawValue) }
+        .filter { $0.conforms(to: .movie) && !$0.identifier.hasPrefix("org.webmproject") }
+
+    static func accepts(_ url: URL) -> Bool {
+        guard url.isFileURL else { return NotchBrowserSupport.isVideoLink(url) }
+        guard let type = UTType(filenameExtension: url.pathExtension.lowercased()) else { return false }
+        return contentTypes.contains(type)
+    }
+
+    /// The first video among the files being dragged.
+    static func video(in pasteboard: NSPasteboard) -> URL? {
+        let files = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+        return files?.first(where: accepts)
+    }
+
+    /// The wider of the strip's two marks, with the timer's clearance from
+    /// the silhouette's curve and air beside the camera.
+    static func stripWing(in geometry: NotchGeometry) -> CGFloat {
+        let provisional = geometry.compactTimerGeometry(showsDownloads: false,
+                                                        wing: NotchTimerSupport.stripWingRange.lowerBound)
+        let size = NotchTimerSupport.stripIconSize(height: provisional.compactActivityContentHeight)
+        return max(NotchKeepAwakeSupport.symbolWidth(symbol, size: size),
+                   NotchKeepAwakeSupport.symbolWidth(soundSymbol, size: size))
+            + provisional.compactActivityEdgeInset(boxHeight: size, radius: size / 2)
+            + NotchTimerSupport.stripCameraGap
+    }
+}
