@@ -29,6 +29,9 @@ Nook turns the dark area around the notch into a small, live surface. It stays o
 - **Live activity.** Downloads, long terminal commands and AI agent runs, with progress on the bar.
 - **System.** Battery, charging, connected devices, keep awake and display brightness.
 - **Styles.** Dark, Light or Glass for the open island, while the bar around the camera stays black.
+- **Browser.** Look something up without leaving the island. It keeps its own logins, separate from Safari.
+- **Video.** Drop in a video or open a link, watch it in the island or full screen, and keep listening when it closes.
+- **Keep open.** Pin the island and it stays until you unpin it.
 - **Halo.** Hold Option-H for a ring of island pages around the pointer, point at one and let go to open it.
 - **Quick tools.** Screenshots, screen recording, text recognition, a color picker, camera preview and a scratchpad.
 
@@ -41,6 +44,7 @@ Nook runs on macOS 14 or later on Apple Silicon. There is no published release y
 Nook has no account, no analytics and no server of its own.
 
 - Clipboard history, files and settings stay on your Mac.
+- The Browser page connects to the sites you open, and searches go to DuckDuckGo. Its logins and cookies stay on your Mac.
 - Screenshot and recording share links are switched off, because Nook runs no upload service.
 - Feedback opens a new issue on GitHub in your browser. Nothing is sent from inside the app.
 - Automatic updates are switched off until Nook has its own release feed.
