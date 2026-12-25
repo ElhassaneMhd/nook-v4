@@ -16,8 +16,8 @@ struct NotchBrowserView: View {
         VStack(spacing: 8) {
             HStack(spacing: 2) {
                 NotchIconButton(symbol: "chevron.backward", title: text.back, action: browser.goBack)
-                    .disabled(!browser.canGoBack)
-                    .opacity(browser.canGoBack ? 1 : 0.4)
+                    .disabled(!browser.offersBack)
+                    .opacity(browser.offersBack ? 1 : 0.4)
                 NotchIconButton(symbol: "chevron.forward", title: text.forward, action: browser.goForward)
                     .disabled(!browser.canGoForward)
                     .opacity(browser.canGoForward ? 1 : 0.4)

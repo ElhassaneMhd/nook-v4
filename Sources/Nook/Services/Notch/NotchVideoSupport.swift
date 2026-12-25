@@ -17,9 +17,14 @@ enum NotchVideoSupport {
         .filter { $0.conforms(to: .movie) && !$0.identifier.hasPrefix("org.webmproject") }
 
     static func accepts(_ url: URL) -> Bool {
-        guard url.isFileURL else { return NotchBrowserSupport.isVideoLink(url) }
-        guard let type = UTType(filenameExtension: url.pathExtension.lowercased()) else { return false }
+        guard url.isFileURL, let type = UTType(filenameExtension: url.pathExtension.lowercased()) else { return false }
         return contentTypes.contains(type)
+    }
+
+    /// Picking a file up in Finder is a click away from the island, which
+    /// closes it. A drag that comes straight back still means the page.
+    static func takesDrop(pageIsOpen: Bool, closedAt: Date?, now: Date = Date()) -> Bool {
+        pageIsOpen || closedAt.map { (0..<30).contains(now.timeIntervalSince($0)) } == true
     }
 
     /// The first video among the files being dragged.

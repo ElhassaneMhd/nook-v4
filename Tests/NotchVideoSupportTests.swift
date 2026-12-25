@@ -10,9 +10,15 @@ enum NotchVideoSupportTests {
         suite.expect(file("a.mp4") && file("a.MOV") && file("a.m4v"), "the player takes the Mac's usual video files")
         suite.expect(!file("a.mkv") && !file("a.webm"), "files the Mac's player cannot open are refused, not shown black")
         suite.expect(!file("a.pdf") && !file("a.mp3") && !file("mp4"), "documents and songs are not videos")
-        func link(_ text: String) -> Bool { URL(string: text).map(NotchVideoSupport.accepts) ?? false }
-        suite.expect(link("https://x.org/a.mp4?t=1") && !link("https://x.org/a.html") && !link("ftp://x.org/a.mp4"),
-                     "links follow the browser's rule for videos")
+        let now = Date()
+        func takes(open: Bool, closed seconds: TimeInterval?) -> Bool {
+            NotchVideoSupport.takesDrop(pageIsOpen: open, closedAt: seconds.map { now.addingTimeInterval(-$0) }, now: now)
+        }
+        suite.expect(takes(open: true, closed: nil), "a video dropped on its page plays")
+        suite.expect(takes(open: false, closed: 4),
+                     "picking the file up in Finder closes the island, and the drop still returns to the Video page")
+        suite.expect(!takes(open: false, closed: 120) && !takes(open: false, closed: nil),
+                     "long after the page closed, a video is a file for the shelf again")
 
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }

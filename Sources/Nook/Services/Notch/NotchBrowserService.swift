@@ -26,8 +26,14 @@ final class NotchBrowserService: NSObject, ObservableObject {
 
     private(set) var webView: NotchWebView?
     private var observations = Set<AnyCancellable>()
+    /// Runs while the page is on screen.
     private var mediaTimer: Timer?
+    private var lastHeard = Date.distantPast
     private var requested: URL?
+
+    var offersBack: Bool {
+        canGoBack || failure != nil && webView?.url.map(NotchBrowserSupport.isWeb) == true
+    }
 
     static func isEnabled(in defaults: UserDefaults = .standard) -> Bool {
         defaults.bool(forKey: DefaultsKey.notchBrowserEnabled)
@@ -49,17 +55,26 @@ final class NotchBrowserService: NSObject, ObservableObject {
     /// Nothing on the bar would show or stop a page's sound, so it pauses.
     func pageDisappeared() {
         mediaTimer?.invalidate(); mediaTimer = nil
+        lastHeard = .distantPast
         if isPlaying { isPlaying = false }
         webView?.pauseAllMediaPlayback(completionHandler: nil)
     }
 
     func go(to input: String) {
         guard let url = NotchBrowserSupport.url(for: input) else { return }
-        if NotchBrowserSupport.isVideoLink(url), handOff(url) { return }
         load(url)
     }
 
-    func goBack() { failure = nil; webView?.goBack() }
+    func goBack() {
+        // The page before one that never arrived is still there, underneath.
+        if failure != nil, let current = webView?.url, NotchBrowserSupport.isWeb(current) {
+            failure = nil
+            url = current
+            return
+        }
+        failure = nil
+        webView?.goBack()
+    }
     func goForward() { failure = nil; webView?.goForward() }
 
     func reload() {
@@ -92,6 +107,12 @@ final class NotchBrowserService: NSObject, ObservableObject {
     private func makeWebView() -> NotchWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        // In a world of its own, where a page can neither see nor call it.
+        let content = configuration.userContentController
+        content.add(self, contentWorld: .defaultClient, name: NotchBrowserSupport.audibleMessage)
+        content.addUserScript(WKUserScript(source: NotchBrowserSupport.audibleMediaScript, injectionTime: .atDocumentStart,
+                                           forMainFrameOnly: false, in: .defaultClient))
         configuration.mediaTypesRequiringUserActionForPlayback = .audio
         let view = NotchWebView(frame: NSRect(x: 0, y: 0, width: 400, height: 400), configuration: configuration)
         view.customUserAgent = NotchBrowserSupport.mobileUserAgent
@@ -114,19 +135,20 @@ final class NotchBrowserService: NSObject, ObservableObject {
     }
 
     private func readMedia() {
-        guard let webView, webView.window != nil else { return }
-        webView.evaluateJavaScript(NotchBrowserSupport.audibleMediaScript) { [weak self] result, _ in
-            guard let self, self.mediaTimer != nil else { return }
-            let playing = result as? Bool ?? false
-            if self.isPlaying != playing { self.isPlaying = playing }
-        }
+        let playing = Date().timeIntervalSince(lastHeard) < 2.5
+        if isPlaying != playing { isPlaying = playing }
     }
 
     /// Gives a video file to the Video page, where that page is shown.
     private func handOff(_ url: URL) -> Bool {
-        guard NotchSupport.modules().contains(.video) else { return false }
-        NotchVideoService.shared.open(url)
-        NotchService.shared.open(.video, takeFocus: nil)
+        // Only for someone looking at the page: a site left behind a closed
+        // island must not open it or start a sound.
+        guard mediaTimer != nil, let webView, NotchSupport.modules().contains(.video) else { return false }
+        // The site may send the video only to who signed in there.
+        webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
+            NotchVideoService.shared.open(url, cookies: cookies)
+            NotchService.shared.open(.video, takeFocus: nil)
+        }
         return true
     }
 
@@ -136,6 +158,14 @@ final class NotchBrowserService: NSObject, ObservableObject {
         if error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled { return }
         if error.domain == "WebKitErrorDomain", error.code == 102 || error.code == 204 { return }
         failure = error.localizedDescription
+    }
+}
+
+extension NotchBrowserService: WKScriptMessageHandler {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard mediaTimer != nil else { return }
+        lastHeard = Date()
+        if !isPlaying { isPlaying = true }
     }
 }
 
@@ -150,7 +180,6 @@ extension NotchBrowserService: WKNavigationDelegate, WKUIDelegate {
             decisionHandler(.cancel)
             return
         }
-        if mainFrame, NotchBrowserSupport.isVideoLink(url), handOff(url) { decisionHandler(.cancel); return }
         if mainFrame { requested = url; failure = nil }
         decisionHandler(.allow)
     }
@@ -158,6 +187,11 @@ extension NotchBrowserService: WKNavigationDelegate, WKUIDelegate {
     /// The browser keeps no downloads: a file it cannot show stays where it is.
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if response.isForMainFrame, let url = response.response.url,
+           NotchBrowserSupport.isVideo(mimeType: response.response.mimeType, url: url), handOff(url) {
+            decisionHandler(.cancel)
+            return
+        }
         decisionHandler(response.canShowMIMEType ? .allow : .cancel)
     }
 

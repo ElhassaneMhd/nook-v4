@@ -25,12 +25,16 @@ enum NotchBrowserSupportTests {
             suite.expect(address(blocked)?.hasPrefix("https://duckduckgo.com/?q=") == true,
                          "\(blocked) is searched, never opened")
         }
-        func video(_ link: String) -> Bool { URL(string: link).map(NotchBrowserSupport.isVideoLink) ?? false }
-        suite.expect(video("https://x.org/a.mp4") && video("https://x.org/a.MOV?t=1") && video("https://x.org/a.m4v"),
-                     "a link to a video file is a video")
-        suite.expect(!video("https://x.org/a.webm"), "WebM stays in the browser, which can play it where the player cannot")
-        suite.expect(!video("https://x.org/a.html") && !video("https://x.org/mp4") && !video("file:///a.mp4"),
-                     "pages and local files are not video links")
+        func video(_ type: String?, _ link: String) -> Bool {
+            URL(string: link).map { NotchBrowserSupport.isVideo(mimeType: type, url: $0) } ?? false
+        }
+        suite.expect(video("video/mp4", "https://x.org/watch") && video("VIDEO/QuickTime", "https://x.org/a.mov"),
+                     "what the site sends as a video opens in the player, whatever its address")
+        suite.expect(!video("text/html", "https://x.org/blob/main/demo.mp4"),
+                     "a page about a video, whose address ends like one, opens as a page")
+        suite.expect(!video("video/webm", "https://x.org/a.webm"), "WebM stays in the browser, which can play it where the player cannot")
+        suite.expect(video("application/octet-stream", "https://x.org/a.MP4?t=1") && !video("application/octet-stream", "https://x.org/a.zip")
+                        && !video(nil, "https://x.org/a.html"), "an unnamed file is a video only when its address says so")
         let page = OwnScrolling(frame: .zero)
         let inner = NSView(frame: .zero)
         page.addSubview(inner)

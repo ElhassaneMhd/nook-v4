@@ -113,6 +113,7 @@ enum NotchMusicVisibilityTests {
         var heldDrag = false
         var pinned = false
         var clipboardPinnedOnly = false
+        var videoPageClosedAt: Date?
         var openedByHover = false
         var sectionQuery = ""
         var highlightedSection: NotchModule?

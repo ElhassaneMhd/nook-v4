@@ -201,6 +201,7 @@ final class NotchService: ObservableObject {
     private var captureControlsSubscription: AnyCancellable?
     private var captureControlsWork: DispatchWorkItem?
     private var heldDrag = false
+    private var videoPageClosedAt: Date?
     /// Closes the island once a shelf tile dragged out of it stays out.
     private var shelfDragExitWork: DispatchWorkItem?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
@@ -1308,7 +1309,7 @@ final class NotchService: ObservableObject {
         refreshModules()
         homeControls = NotchSupport.controls()
         if !modules.contains(.browser) { NotchBrowserService.shared.stop() }
-        if !modules.contains(.video) { NotchVideoService.shared.stop() }
+        if !modules.contains(.video), NotchVideoService.isLoaded { NotchVideoService.shared.stop() }
         NotchDownloadService.shared.syncWithPreferences()
         NotchCalendarService.shared.syncWithPreferences()
         NotchNotificationService.shared.syncWithPreferences()
@@ -1402,7 +1403,7 @@ final class NotchService: ObservableObject {
         hotkey.unregister()
         HaloService.shared.stop()
         NotchBrowserService.shared.stop()
-        NotchVideoService.shared.stop()
+        if NotchVideoService.isLoaded { NotchVideoService.shared.stop() }
         if shortcutRegistrationFailed { shortcutRegistrationFailed = false }
         NotchLyricsService.shared.stop()
         NotchFileToolsService.shared.stop()
@@ -1430,7 +1431,8 @@ final class NotchService: ObservableObject {
 
     private func tearDownPresentation() {
         // Nothing is left on screen to show or stop what plays.
-        NotchVideoService.shared.suspend()
+        if NotchVideoService.isLoaded { NotchVideoService.shared.suspend() }
+        NotchBrowserService.shared.pageDisappeared()
         cancelRelocation()
         screenRefreshWork?.cancel(); screenRefreshWork = nil
         stopAppFullscreenMonitoring()
@@ -1661,6 +1663,7 @@ final class NotchService: ObservableObject {
         let closeCapture = detachCaptureIfClosingOnCollapse()
         let closesCommandBar = showingCommandBar
         hoverState.close(pointerInside: windowHost?.containsHover(NSEvent.mouseLocation) == true)
+        if expanded { videoPageClosedAt = selected == .video ? Date() : nil }
         pinned = false
         clipboardPinnedOnly = false
         hoverWork?.cancel(); hoverWork = nil
@@ -2498,8 +2501,9 @@ final class NotchService: ObservableObject {
     /// A video dropped on its own page plays there; anywhere else it is a
     /// file for the shelf, as ever.
     private func droppedVideo(on pasteboard: NSPasteboard) -> URL? {
-        guard acceptsUserInteraction, captureControls == nil, expanded, selected == .video, modules.contains(.video),
-              !showingSections, !showingAppPanel, !showingCommandBar, selectedMetric == nil else { return nil }
+        guard acceptsUserInteraction, captureControls == nil, selected == .video, modules.contains(.video),
+              !showingSections, !showingAppPanel, !showingCommandBar, selectedMetric == nil,
+              NotchVideoSupport.takesDrop(pageIsOpen: expanded, closedAt: videoPageClosedAt) else { return nil }
         return NotchVideoSupport.video(in: pasteboard)
     }
 
@@ -4330,7 +4334,9 @@ final class NotchService: ObservableObject {
                         && ShelfService.shared.canAcceptPasteboard(pasteboard)
                 },
                 enter: { [weak self] in
-                    if self?.droppedVideo(on: $0) == nil { self?.beginFileDrop($0) }
+                    guard let self else { return }
+                    if self.droppedVideo(on: $0) == nil { self.beginFileDrop($0) }
+                    else if !self.expanded { self.open(.video, takeFocus: false) }
                 },
                 accept: { [weak self] pasteboard in
                     guard let self else { return false }
@@ -4706,7 +4712,11 @@ final class NotchService: ObservableObject {
         syncMenuSpaceMonitoring()
         objectWillChange.send()
         refreshPresentation()
-        if expanded { hover(windowHost?.containsHover(NSEvent.mouseLocation) == true) }
+        guard expanded else { return }
+        // The pointer may have left while the hold ignored it, so its exit
+        // counts now.
+        let inside = windowHost?.containsHover(NSEvent.mouseLocation) == true
+        hover(inside, afterIslandDrag: !inside)
     }
 
     /// A screenshot preview closes through its controller, which keeps it

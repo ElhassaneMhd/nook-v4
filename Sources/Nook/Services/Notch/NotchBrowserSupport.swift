@@ -9,12 +9,22 @@ enum NotchBrowserSupport {
         + "(KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
 
     /// What the player opens. WebM is left to the browser, which can play it.
+    private static let videoTypes: Set<String> = ["video/mp4", "video/quicktime", "video/x-m4v"]
     private static let videoExtensions: Set<String> = ["mp4", "m4v", "mov"]
 
-    /// Whether a page is playing something a person can hear. Muted videos do
-    /// not count: many pages start one by themselves.
-    static let audibleMediaScript = "[...document.querySelectorAll('video,audio')]"
-        + ".some(m => !m.paused && !m.ended && !m.muted && m.volume > 0)"
+    static let audibleMessage = "audible"
+    /// Every frame, embedded players included, says once a second that it is
+    /// playing something a person can hear. Silence needs no message, so a
+    /// frame that goes away is never left counted. Muted videos do not count:
+    /// many pages start one by themselves.
+    static let audibleMediaScript = """
+        setInterval(() => {
+          if ([...document.querySelectorAll('video,audio')]
+                .some(m => !m.paused && !m.ended && !m.muted && m.volume > 0)) {
+            webkit.messageHandlers.audible.postMessage(1);
+          }
+        }, 1000);
+        """
 
     /// Where the field leads: an address as typed, a bare domain over https,
     /// a local server over http, and anything else to a search.
@@ -42,8 +52,13 @@ enum NotchBrowserSupport {
 
     static func isWeb(_ url: URL) -> Bool { ["http", "https"].contains(url.scheme?.lowercased() ?? "") }
 
-    static func isVideoLink(_ url: URL) -> Bool {
-        isWeb(url) && videoExtensions.contains(url.pathExtension.lowercased())
+    /// Decided by what the site sends, since pages about a video often have an
+    /// address that ends like one. A file sent without a type goes by its name.
+    static func isVideo(mimeType: String?, url: URL) -> Bool {
+        guard isWeb(url), let type = mimeType?.lowercased() else { return false }
+        if videoTypes.contains(type) { return true }
+        return ["application/octet-stream", "binary/octet-stream"].contains(type)
+            && videoExtensions.contains(url.pathExtension.lowercased())
     }
 
     private static func search(_ text: String) -> URL? {

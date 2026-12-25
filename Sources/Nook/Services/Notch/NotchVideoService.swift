@@ -24,7 +24,19 @@ final class NotchVideoService: ObservableObject {
     /// The page keeps the island open for as long as someone watches it.
     var holdsIsland: Bool { isPlaying || isFullScreen || chooser != nil }
 
+    /// Whether anything has used the player yet. Switching the page off must
+    /// not be what creates it.
+    private(set) static var isLoaded = false
+
     private init() {
+        Self.isLoaded = true
+        for name in [NSApplication.didChangeScreenParametersNotification, NSApplication.didResignActiveNotification] {
+            NotificationCenter.default.publisher(for: name).sink { [weak self] _ in
+                // Another app or another set of displays: the cover would hide
+                // the first and no longer fit the second. The sound goes on.
+                self?.leaveFullScreen(returning: false)
+            }.store(in: &subscriptions)
+        }
         player.publisher(for: \.timeControlStatus).receive(on: DispatchQueue.main).sink { [weak self] status in
             guard let self else { return }
             let playing = status != .paused && self.url != nil && self.failure == nil
@@ -36,10 +48,10 @@ final class NotchVideoService: ObservableObject {
         defaults.bool(forKey: DefaultsKey.notchVideoEnabled)
     }
 
-    func open(_ url: URL) {
+    func open(_ url: URL, cookies: [HTTPCookie] = []) {
         failure = nil
         self.url = url
-        let item = AVPlayerItem(url: url)
+        let item = AVPlayerItem(asset: AVURLAsset(url: url, options: [AVURLAssetHTTPCookiesKey: cookies]))
         itemStatus = item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self, weak item] status in
             guard let self, status == .failed, let item, self.player.currentItem === item else { return }
             self.player.pause()
@@ -154,6 +166,7 @@ private final class NotchVideoCover: NSPanel {
         closeButton.autoresizingMask = [.minXMargin, .minYMargin]
         content.addSubview(closeButton)
         contentView = content
+        initialFirstResponder = playerView
         revealClose()
     }
 
@@ -163,7 +176,6 @@ private final class NotchVideoCover: NSPanel {
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .keyDown where event.keyCode == 53: leave(); return
-        case .leftMouseDown where event.clickCount == 2: leave(); return
         case .mouseMoved, .leftMouseDragged: revealClose()
         default: break
         }
