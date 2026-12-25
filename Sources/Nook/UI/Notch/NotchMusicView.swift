@@ -22,7 +22,7 @@ struct NotchMusicView: View {
     private var text: RadialMenuFeatureStrings { FeatureStrings.radialMenu(l10n.language) }
     /// The cover's own colour, used for the moving parts that belong to this
     /// track. Neutral covers keep them white.
-    private var accent: Color { service.artworkTint?.color ?? .white }
+    private var accent: Color { service.artworkTint?.color ?? .primary }
     private var showsLyrics: Bool { lyricsEnabled && AppFeature.notchLyrics.isAvailable }
     private var showsQueue: Bool { queueEnabled && AppFeature.notchQueue.isAvailable }
     private var showsVolume: Bool { showVolume && AppFeature.mixer.isAvailable }
@@ -295,7 +295,7 @@ struct NotchMusicView: View {
                 // Quiet beside the song, as the timeline's times are. The
                 // bars rest flat while paused, so the title keeps its width.
                 NotchLiveEqualizerBars(isPlaying: playback.isPlaying, bars: 4, barWidth: 2.5, height: 15,
-                                       tint: .white.opacity(0.5))
+                                       tint: .primary.opacity(0.5))
                 if band.besideCamera { sectionsButton }
             } corner: {
                 extraButtons
@@ -403,10 +403,10 @@ private struct NotchMusicSideButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(active ? tint : .white.opacity(isEnabled ? 0.55 : 0.3))
+                .foregroundStyle(active ? tint : .primary.opacity(isEnabled ? 0.55 : 0.3))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: plate, height: plate)
-                .background(.white.opacity(active ? 0.12 : 0), in: Circle())
+                .background(.primary.opacity(active ? 0.12 : 0), in: Circle())
                 .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: active)
                 .frame(width: height, height: height)
                 .contentShape(Circle())
@@ -462,7 +462,7 @@ private struct NotchMusicOutputButton: View {
         NotchMenuButton(title: l10n.s.mixerSystemOutputTitle, items: items, cornerRadius: 22) {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(.primary.opacity(0.55))
                 .frame(width: 44, height: 44)
                 .contentShape(Circle())
         }
@@ -497,7 +497,7 @@ struct NotchMusicIdleTransport: View {
         Button { NotchPreferredPlayer.open() } label: {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .frame(width: height, height: height)
                 .contentShape(Circle())
         }
@@ -581,7 +581,7 @@ private struct NotchMusicTransport: View {
         } label: {
             Image(systemName: showsPlaying ? "pause.fill" : "play.fill")
                 .font(.system(size: compact ? 22 : slot == nil ? 26 : 28, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .contentTransition(.symbolEffect(.replace))
                 .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: showsPlaying)
                 .frame(width: height, height: height)
@@ -611,7 +611,7 @@ private struct NotchMusicTransport: View {
         Button { service.send(command, context: playback.commandContext) } label: {
             Image(systemName: symbol)
                 .font(.system(size: compact ? 16 : 19, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .frame(width: height, height: height)
                 .contentShape(Circle())
         }
@@ -625,7 +625,7 @@ private struct NotchMusicTransport: View {
 struct NotchMusicTimeline: View {
     let playback: NotchPlayback
     @ObservedObject var service: NotchMusicService
-    var tint: Color = .white
+    var tint: Color = .primary
     /// The island's player sets the times beside the bar, as a phone's
     /// island does, which leaves its short row room for the artist.
     var timesBeside = false

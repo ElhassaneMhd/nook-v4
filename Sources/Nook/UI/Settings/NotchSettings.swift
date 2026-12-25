@@ -27,6 +27,8 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchCalendarWeekNumbers) private var calendarWeekNumbers = false
     @AppStorage(DefaultsKey.notchAgentsEnabled) private var agentsEnabled = false
     @AppStorage(DefaultsKey.notchWatchEnabled) private var watchEnabled = true
+    @AppStorage(DefaultsKey.notchBrowserEnabled) private var browserEnabled = true
+    @AppStorage(DefaultsKey.notchVideoEnabled) private var videoEnabled = true
     @AppStorage(DefaultsKey.notchLyricsEnabled) private var lyricsEnabled = true
     @AppStorage(DefaultsKey.notchLyricsOnline) private var lyricsOnline = false
     @AppStorage(DefaultsKey.notchBrowserCovers) private var browserCovers = false
@@ -43,6 +45,9 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchSilhouette) private var silhouette = NotchSilhouette.capsule.rawValue
     @AppStorage(DefaultsKey.notchOpenOnHover) private var hover = false
     @AppStorage(DefaultsKey.notchShortcutEnabled) private var shortcutEnabled = false
+    @AppStorage(DefaultsKey.haloEnabled) private var haloEnabled = true
+    @AppStorage(DefaultsKey.notchStyle) private var islandStyle = NotchStyle.fallback.rawValue
+    @AppStorage(DefaultsKey.haloModules) private var haloModules = ""
     @AppStorage(DefaultsKey.notchHideInFullscreen) private var hideInFullscreen = false
     @AppStorage(DefaultsKey.notchHoverInFullscreen) private var hoverInFullscreen = false
     @AppStorage(DefaultsKey.notchHideUntilHover) private var hideUntilHover = false
@@ -139,7 +144,7 @@ struct NotchSettings: View {
          String(microphone), String(battery), String(clipboard), String(clipboardWindow), clipboardCardSize,
          String(capture), String(trackChange), captureAction, String(showInCaptures),
          String(returnHome), homeModule, String(opensActivity), String(scratchpad),
-         String(agentsEnabled), String(watchEnabled), String(keepAwakeActivity), String(shortcutEnabled)]
+         String(agentsEnabled), String(watchEnabled), String(browserEnabled), String(videoEnabled), String(keepAwakeActivity), String(shortcutEnabled)]
     }
 
     private var access: Binding<NotchQuickAccessConfiguration> {
@@ -235,6 +240,7 @@ struct NotchSettings: View {
             NotchLayoutEditor(configuration: access, size: $size, width: $customWidth, height: $customHeight) {
                 selectedModule = .controls; tab = .content
             }
+            styleCard
             SettingsCard(title: text.size) {
                 HStack(spacing: 10) {
                     choice(text.compact, symbol: "rectangle.compress.vertical", selected: size == NotchSize.compact.rawValue) { size = NotchSize.compact.rawValue }
@@ -565,6 +571,12 @@ struct NotchSettings: View {
         case .watch:
             NotchWatchSettingsControls()
                 .toggleStyle(TrailingSwitchToggleStyle())
+        case .browser:
+            let media = FeatureStrings.notchMediaPages(l10n.language)
+            switchRow("globe", media.browserTitle, caption: media.browserCaption, isOn: $browserEnabled)
+        case .video:
+            let media = FeatureStrings.notchMediaPages(l10n.language)
+            switchRow("play.rectangle", media.videoTitle, caption: media.videoCaption, isOn: $videoEnabled)
         case .mixer, .system, .tools:
             EmptyView()
         }
@@ -709,6 +721,7 @@ struct NotchSettings: View {
                             .padding(.leading, settingsRowTextInset)
                     }
                 }
+                haloRows
                 SettingsFeatureSwitchRow(symbol: "hand.draw", title: FeatureStrings.notchGestures(l10n.language).title,
                                          caption: gesturesEnabled ? FeatureStrings.notchGestures(l10n.language).hint : nil,
                                          isOn: $gesturesEnabled, feature: .notchGestures)
@@ -899,7 +912,7 @@ struct NotchSettings: View {
     /// The one feature a page needs; Captures and System accept any of several.
     private func moduleFeature(_ module: NotchModule) -> AppFeature? {
         switch module {
-        case .controls, .music, .captures, .system: return nil
+        case .controls, .music, .captures, .system, .browser, .video: return nil
         case .mixer: return .mixer
         case .clipboard: return .clipboardHistory
         case .files: return .shelf
@@ -1046,6 +1059,56 @@ struct NotchSettings: View {
     }
 
     /// An option with its icon, one line and a switch, like every other page.
+    /// Dark, Light and Glass for the open island.
+    private var styleCard: some View {
+        let strings = FeatureStrings.notchStyle(l10n.language)
+        let current = NotchStyle.sanitized(islandStyle)
+        return SettingsCard(title: strings.title) {
+            HStack(spacing: 10) {
+                ForEach(NotchStyle.allCases) { style in
+                    choice(strings.name(style, l10n.language), symbol: style.symbol, selected: current == style) {
+                        islandStyle = style.rawValue
+                    }
+                }
+            }
+            Text(strings.caption).font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Halo: its switch, its shortcut and the pages on its ring.
+    @ViewBuilder
+    private var haloRows: some View {
+        let halo = FeatureStrings.halo(l10n.language)
+        switchRow("circle.dashed", halo.toggle, caption: haloEnabled ? halo.caption : nil, isOn: $haloEnabled)
+        if haloEnabled {
+            ShortcutPreferenceRow(role: .halo) {
+                NotchService.shared.syncWithPreferences()
+            }
+            .padding(.leading, settingsRowTextInset)
+            let chosen = HaloService.modules().map(\.rawValue)
+            SettingsRow(symbol: "circle.grid.cross", title: halo.pages, caption: halo.pagesHint) {
+                Menu {
+                    ForEach(NotchSupport.modules()) { module in
+                        Toggle(module.title(l10n.language), isOn: Binding(get: {
+                            chosen.contains(module.rawValue)
+                        }, set: { on in
+                            var next = chosen.filter { $0 != module.rawValue }
+                            if on { next.append(module.rawValue) }
+                            // The ring keeps at least one page and at most eight.
+                            guard !next.isEmpty, next.count <= HaloSupport.maximumItems else { return }
+                            haloModules = next.joined(separator: ",")
+                        }))
+                    }
+                } label: {
+                    Text("\(chosen.count)")
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+        }
+    }
+
     private func switchRow(_ symbol: String, _ title: String, caption: String? = nil, isOn: Binding<Bool>) -> some View {
         SettingsRow(symbol: symbol, title: title, caption: caption) {
             Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch)
@@ -1102,6 +1165,7 @@ struct NotchSettings: View {
             (module != .timer || timerEnabled) && (module != .camera || cameraEnabled)
                 && (module != .calendar || calendarEnabled) && (module != .notifications || notificationsEnabled)
                 && (module != .agents || agentsEnabled) && (module != .watch || watchEnabled)
+                && (module != .browser || browserEnabled) && (module != .video || videoEnabled)
                 && !hidden.split(separator: ",").contains(Substring(module.rawValue))
         } set: { shown in
             if module == .timer { timerEnabled = shown }
@@ -1110,6 +1174,8 @@ struct NotchSettings: View {
             if module == .notifications { notificationsEnabled = shown }
             if module == .agents { agentsEnabled = shown }
             if module == .watch { watchEnabled = shown }
+            if module == .browser { browserEnabled = shown }
+            if module == .video { videoEnabled = shown }
             var values = Set(hidden.split(separator: ",").map(String.init))
             if shown { values.remove(module.rawValue) } else { values.insert(module.rawValue) }
             hidden = values.sorted().joined(separator: ",")

@@ -95,6 +95,7 @@ enum NotchMusicVisibilityTests {
         var downloadName: String?
         var hasAgentActivity = false
         var hasKeepAwakeActivity = false
+        var hasVideoActivity = false
         var awaitsTrackNotice = false
         var timerStripWing: CGFloat = 44
         func timerStripWing(for companion: NotchCompactActivity?, in geometry: NotchGeometry) -> CGFloat { timerStripWing }
@@ -112,6 +113,7 @@ enum NotchMusicVisibilityTests {
         var heldDrag = false
         var pinned = false
         var clipboardPinnedOnly = false
+        var videoPageClosedAt: Date?
         var openedByHover = false
         var sectionQuery = ""
         var highlightedSection: NotchModule?

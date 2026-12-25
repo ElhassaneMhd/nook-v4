@@ -7,7 +7,7 @@ import Foundation
 import CoreGraphics
 
 enum NotchModule: String, CaseIterable, Identifiable {
-    case controls, mixer, music, clipboard, captures, files, system, tools, calendar, notifications, timer, camera, downloads, scratchpad, agents, watch
+    case controls, mixer, music, clipboard, captures, files, system, tools, calendar, notifications, timer, camera, downloads, scratchpad, agents, watch, browser, video
     var id: String { rawValue }
 
     var symbol: String {
@@ -31,6 +31,8 @@ enum NotchModule: String, CaseIterable, Identifiable {
         case .scratchpad: return "note.text"
         case .agents: return "sparkles"
         case .watch: return "eye"
+        case .browser: return "globe"
+        case .video: return "play.rectangle"
         }
     }
 
@@ -53,12 +55,14 @@ enum NotchModule: String, CaseIterable, Identifiable {
         case .scratchpad: return "p"
         case .agents: return "g"
         case .watch: return "o"
+        case .browser: return "e"
+        case .video: return "y"
         }
     }
 
     func isAvailable(in defaults: UserDefaults = .standard) -> Bool {
         switch self {
-        case .controls, .music: return true
+        case .controls, .music, .browser, .video: return true
         case .timer: return AppFeature.notchTimer.isAvailable(in: defaults)
         case .camera: return AppFeature.cameraPreview.isAvailable(in: defaults)
         case .downloads: return AppFeature.notchDownloads.isAvailable(in: defaults)
@@ -542,6 +546,18 @@ enum NotchLayout {
         return (width - CGFloat(columns) * itemWidth) / CGFloat(columns - 1)
     }
 
+    /// The most columns a rail glides across to reach a new selection.
+    static let railGlideColumns = 8
+
+    /// Whether a rail scrolls to `target` with an animation. A lazy rail
+    /// builds every column a glide passes, so only a nearby selection glides;
+    /// a distant one, a first one, or one after the row count changed moves
+    /// the content far away and jumps there instead. Both are column starts.
+    static func railScrollGlides(from previous: Int?, to target: Int, rows: Int, previousRows: Int?) -> Bool {
+        guard let previous, previousRows == nil || previousRows == rows else { return false }
+        return abs(target - previous) / max(1, rows) <= railGlideColumns
+    }
+
     /// A tool's title spans its cell, where a shortcut's label keeps a
     /// margin, so where the rail closes its gaps each title gives up half
     /// of the closed gap on either side: neighbouring titles stay as far
@@ -838,7 +854,7 @@ enum NotchMusicStripLayout {
 }
 
 enum NotchCompactActivity: String, Identifiable {
-    case timer, watch, downloads, agents, calendar, music, keepAwake
+    case timer, watch, downloads, agents, calendar, music, video, keepAwake
 
     var id: String { rawValue }
 
@@ -850,6 +866,7 @@ enum NotchCompactActivity: String, Identifiable {
         case .agents: return FeatureStrings.notchAgents(language).title
         case .calendar: return FeatureStrings.notchCalendar(language).title
         case .music: return FeatureStrings.notch(language).music
+        case .video: return FeatureStrings.notchMediaPages(language).videoTitle
         case .keepAwake: return Strings.localized(language).keepAwakeTitle
         }
     }
@@ -863,12 +880,17 @@ enum NotchCompactActivity: String, Identifiable {
         case .agents: return .agents
         case .calendar: return .calendar
         case .music: return .music
+        case .video: return .video
         case .keepAwake: return .controls
         }
     }
 
     var symbol: String {
-        self == .keepAwake ? NotchControlItem.keepAwake.symbol : module.symbol
+        switch self {
+        case .keepAwake: return NotchControlItem.keepAwake.symbol
+        case .video: return NotchVideoSupport.symbol
+        default: return module.symbol
+        }
     }
 }
 
@@ -1220,6 +1242,13 @@ enum NotchCapsuleLayout {
     /// Screen capture controls folded while an area is chosen: the tool and a chevron.
     static func captureSurface(geometry: NotchGeometry) -> CGSize {
         surface(content: symbolWidth * 2 + spacing, maximum: Maximum.activity, geometry: geometry)
+    }
+
+    /// A playing video: its mark and the sound's, measured as drawn.
+    static func videoSurface(geometry: NotchGeometry) -> CGSize {
+        let marks = [NotchVideoSupport.symbol, NotchVideoSupport.soundSymbol]
+            .reduce(0) { $0 + NotchKeepAwakeSupport.symbolWidth($1, size: symbolSize) }
+        return surface(content: marks + spacing, maximum: Maximum.activity, geometry: geometry)
     }
 }
 
@@ -1819,10 +1848,11 @@ enum NotchSupport {
     /// music plays, and it only says that the Mac stays awake. A watch
     /// follows the timer: the person started both and is waiting on them.
     static func compactActivities(timer: Bool, watch: Bool = false, downloads: Bool, agents: Bool,
-                                  calendar: Bool, music: Bool, keepAwake: Bool = false) -> [NotchCompactActivity] {
+                                  calendar: Bool, music: Bool, video: Bool = false,
+                                  keepAwake: Bool = false) -> [NotchCompactActivity] {
         let candidates: [(Bool, NotchCompactActivity)] = [
             (timer, .timer), (watch, .watch), (downloads, .downloads), (agents, .agents),
-            (calendar, .calendar), (music, .music), (keepAwake, .keepAwake)
+            (calendar, .calendar), (music, .music), (video, .video), (keepAwake, .keepAwake)
         ]
         return candidates.compactMap { $0.0 ? $0.1 : nil }
     }
@@ -1886,6 +1916,8 @@ enum NotchSupport {
                 && ($0 != .notifications || defaults.bool(forKey: DefaultsKey.notchNotificationsEnabled))
                 && ($0 != .agents || defaults.bool(forKey: DefaultsKey.notchAgentsEnabled))
                 && ($0 != .watch || defaults.bool(forKey: DefaultsKey.notchWatchEnabled))
+                && ($0 != .browser || defaults.bool(forKey: DefaultsKey.notchBrowserEnabled))
+                && ($0 != .video || defaults.bool(forKey: DefaultsKey.notchVideoEnabled))
         }
     }
 
@@ -2837,7 +2869,7 @@ struct NotchGeometry: Equatable {
                 // Only the cards a person chose; a short set leaves a short island.
                 contentHeight = min(budget, agentsHeight.map { $0 > 0 ? $0 : NotchLayout.emptyHeight } ?? budget)
             // Lists and previews fill the chosen content budget.
-            case .mixer, .calendar, .clipboard, .captures, .files, .notifications, .downloads, .camera, .scratchpad, .watch:
+            case .mixer, .calendar, .clipboard, .captures, .files, .notifications, .downloads, .camera, .scratchpad, .watch, .browser, .video:
                 contentHeight = budget
             }
         }

@@ -14,7 +14,7 @@ struct NotchLevelSlider: NSViewRepresentable {
     @Binding var value: Double
     let label: String
     var range: ClosedRange<Double> = 0...1
-    var tint: Color = .white
+    var tint: Color = .primary
     var vertical = false
     /// A slimmer drawing can retain the native control's full hit area.
     var trackThickness: CGFloat?
@@ -226,7 +226,7 @@ private final class NotchLevelControl: NSSlider, SliderScrollTarget {
 }
 
 private final class NotchLevelCell: NSSliderCell {
-    var fill: NSColor = .white
+    var fill: NSColor = .labelColor
     var marker: Double?
     var trackThickness: CGFloat?
     var trackingChanged: ((Bool) -> Void)?
@@ -276,7 +276,7 @@ private final class NotchLevelCell: NSSliderCell {
         let outline = NSBezierPath(roundedRect: track, xRadius: radius, yRadius: radius)
         NSGraphicsContext.saveGraphicsState()
         outline.addClip()
-        NSColor.white.withAlphaComponent(0.14).setFill()
+        NSColor.labelColor.withAlphaComponent(0.14).setFill()
         track.fill()
         let span = maxValue - minValue
         let fraction = span > 0 ? min(1, max(0, ((drawnValue ?? doubleValue) - minValue) / span)) : 0
@@ -289,7 +289,7 @@ private final class NotchLevelCell: NSSliderCell {
         }
         if let marker, span > 0, marker > minValue, marker < maxValue {
             let position = (marker - minValue) / span
-            NSColor.white.withAlphaComponent(0.45).setFill()
+            NSColor.labelColor.withAlphaComponent(0.45).setFill()
             if isFader {
                 let y = flipped ? track.maxY - track.height * position : track.minY + track.height * position
                 NSRect(x: track.minX, y: y - 0.5, width: track.width, height: 1).fill()

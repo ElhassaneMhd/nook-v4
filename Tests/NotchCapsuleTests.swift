@@ -71,6 +71,7 @@ enum NotchCapsuleTests {
             ("calendar", Layout.calendarSurface(title: "Design review", time: "· 19:15", geometry: geometry)),
             ("long calendar", Layout.calendarSurface(title: long, time: "→ 19:15", geometry: geometry)),
             ("capture", Layout.captureSurface(geometry: geometry)),
+            ("video", Layout.videoSurface(geometry: geometry)),
         ]
         for (title, detail, level) in [("Volume", "60%", true), ("Charging", "80%", false),
                                        ("Connected", "Wireless Headphones Pro", false), (long, long, false)] {

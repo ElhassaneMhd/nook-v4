@@ -907,6 +907,7 @@ enum DefaultsKey {
     static let notchCameraFitHeight = "notchCameraFitHeight"
     static let notchHapticFeedback = "notchHapticFeedback"
     static let notchTranslucentBackground = "notchTranslucentBackground"
+    static let notchStyle = "notchStyle" // NotchStyle.rawValue
     // Glass in place of the closed island's solid black, with its tint and blur.
     static let notchRestingGlass = "notchRestingGlass"
     static let notchRestingGlassTint = "notchRestingGlassTint"
@@ -990,6 +991,12 @@ enum DefaultsKey {
     static let notchOpenOnHover = "notchOpenOnHover"
     static let notchShortcutEnabled = "notchShortcutEnabled"
     static let notchShortcut = "notchShortcut"
+    static let haloEnabled = "haloEnabled"
+    static let notchBrowserEnabled = "notchBrowserEnabled"
+    static let notchBrowserLastURL = "notchBrowserLastURL"
+    static let notchVideoEnabled = "notchVideoEnabled"
+    static let haloShortcut = "haloShortcut"
+    static let haloModules = "haloModules"
     static let notchHideInFullscreen = "notchHideInFullscreen"
     static let notchHoverInFullscreen = "notchHoverInFullscreen"
     static let notchHideUntilHover = "notchHideUntilHover"
@@ -1522,6 +1529,7 @@ enum Defaults {
         DefaultsKey.notchCameraFitHeight: 0.0,
         DefaultsKey.notchHapticFeedback: true,
         DefaultsKey.notchTranslucentBackground: false,
+        DefaultsKey.notchStyle: NotchStyle.fallback.rawValue,
         DefaultsKey.notchRestingGlass: false,
         DefaultsKey.notchRestingGlassTint: NotchRestingGlass.defaultTint,
         DefaultsKey.notchRestingGlassFrost: NotchRestingGlass.defaultFrost,
@@ -1596,6 +1604,10 @@ enum Defaults {
         DefaultsKey.notchOpenOnHover: false,
         DefaultsKey.notchShortcutEnabled: false,
         DefaultsKey.notchShortcut: GlobalShortcut.notchDefault.storageValue,
+        DefaultsKey.haloEnabled: true,
+        DefaultsKey.notchBrowserEnabled: true,
+        DefaultsKey.notchVideoEnabled: true,
+        DefaultsKey.haloShortcut: GlobalShortcut.haloDefault.storageValue,
         DefaultsKey.notchHideInFullscreen: false,
         DefaultsKey.notchHoverInFullscreen: false,
         DefaultsKey.notchHideUntilHover: false,

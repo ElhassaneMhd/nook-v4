@@ -822,6 +822,16 @@ enum NotchTests {
                                             spacing: spacing, least: NotchLayout.shortcutLeastSpacing, width: content.width)
         suite.expect(content.width == CGFloat(304) && rows == 2 && narrowGap == CGFloat(0),
                      "at the narrowest width eight tiles sit in two rows of four with their gaps closed")
+        // A rail glides to a nearby selection and jumps to a distant one, so a
+        // long scroll never builds the columns it would pass on the way.
+        suite.expect(NotchLayout.railScrollGlides(from: 10, to: 12, rows: 2, previousRows: 2),
+                     "moving the selection one column glides the rail")
+        suite.expect(!NotchLayout.railScrollGlides(from: 12, to: 900, rows: 2, previousRows: 2),
+                     "a distant selection jumps without gliding past the columns between")
+        suite.expect(!NotchLayout.railScrollGlides(from: 900, to: 901, rows: 1, previousRows: 2),
+                     "a change of row count moves the column far away, so the rail jumps")
+        suite.expect(!NotchLayout.railScrollGlides(from: nil, to: 4, rows: 2, previousRows: nil),
+                     "a first selection jumps into place")
         // The island and its Layout preview hand the rail the same least gap.
         for path in ["Sources/Nook/UI/Notch/NotchControlsView.swift", "Sources/Nook/UI/Settings/NotchLayoutEditor.swift"] {
             let source = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
@@ -1899,10 +1909,10 @@ enum NotchTests {
     }
 
     private static func activitySelectionContracts(_ suite: TestSuite) {
-        for mask in 0..<64 {
+        for mask in 0..<128 {
             let available = NotchSupport.compactActivities(
                 timer: mask & 1 != 0, downloads: mask & 2 != 0, agents: mask & 4 != 0,
-                calendar: mask & 8 != 0, music: mask & 16 != 0, keepAwake: mask & 32 != 0)
+                calendar: mask & 8 != 0, music: mask & 16 != 0, video: mask & 64 != 0, keepAwake: mask & 32 != 0)
             var selection = NotchActivitySelection()
             suite.expect(selection.current(available: available) == available.first,
                          "available activities keep automatic priority until a choice is made")
@@ -2009,7 +2019,7 @@ enum NotchTests {
             }
         }
         for language in AppLanguage.allCases {
-            let activities: [NotchCompactActivity] = [.timer, .downloads, .agents, .calendar, .music, .keepAwake]
+            let activities: [NotchCompactActivity] = [.timer, .downloads, .agents, .calendar, .music, .video, .keepAwake]
             let font = NSFont.systemFont(ofSize: 12, weight: .medium)
             let width = activities.map {
                 ($0.title(language) as NSString).size(withAttributes: [.font: font]).width
@@ -2923,7 +2933,7 @@ enum NotchTests {
         suite.expect(!NotchSupport.routes(.clipboard, in: defaults), "hidden module cannot leak an activity")
         defaults.set("system,music,music,unknown", forKey: DefaultsKey.notchModuleOrder)
         defaults.set(true, forKey: DefaultsKey.notchAgentsEnabled)
-        suite.expect(NotchSupport.modules(in: defaults) == [.system, .music, .controls, .mixer, .captures, .files, .tools, .calendar, .notifications, .timer, .camera, .downloads, .scratchpad, .agents, .watch],
+        suite.expect(NotchSupport.modules(in: defaults) == [.system, .music, .controls, .mixer, .captures, .files, .tools, .calendar, .notifications, .timer, .camera, .downloads, .scratchpad, .agents, .watch, .browser, .video],
                "module order ignores unknown ids and duplicates, preserving newly added modules")
         suite.expect(NotchSupport.routesShelf(in: defaults) && NotchSupport.revealsShelfDrag(in: defaults),
                "the enabled notch replaces the file destination and reveals active drags")

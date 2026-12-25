@@ -9,12 +9,20 @@ struct NotchView: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var music = NotchMusicService.shared
     @ObservedObject private var launcher = QuickLauncherService.shared
-    @AppStorage(DefaultsKey.notchLiquidGlassEnabled) private var glass = false
+    @AppStorage(DefaultsKey.notchLiquidGlassEnabled) private var glassOption = false
+    @AppStorage(DefaultsKey.notchStyle) private var styleRaw = NotchStyle.fallback.rawValue
     @AppStorage(DefaultsKey.notchLevelBelow) private var levelBelow = false
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     private var text: NotchStrings { FeatureStrings.notch(l10n.language) }
+    private var style: NotchStyle { NotchStyle.sanitized(styleRaw) }
+    private var glass: Bool { glassOption || style.usesGlass }
+    /// A pale style's open island: dark text on its color. The collapsed bar,
+    /// notices and the Command Bar stay on black.
+    private var paleOpen: Bool { style.isLight && service.expanded && !service.showingCommandBar }
+    /// White on the bar for Dark and Light, the style's own color otherwise.
+    private var barInk: Color { Color(notch: style.barAccent) }
 
     var body: some View {
         surface
@@ -33,7 +41,7 @@ struct NotchView: View {
                 transaction.animation = .easeInOut(duration: NotchMascotMotion.restCrossfade)
             }
             .frame(width: service.surfaceSize.width, height: service.surfaceSize.height, alignment: .top)
-            .foregroundStyle(.white)
+            .foregroundStyle(paleOpen ? Color.primary : service.expanded ? Color.primary : barInk)
             // The window server leaves SwiftUI content that ignores hit tests
             // out of its own hit test unless it is fully opaque. The backdrop
             // ignores them (allowsHitTesting(false) in NotchSurfaceBackground),
@@ -56,10 +64,10 @@ struct NotchView: View {
                 DispatchQueue.main.async { service.refreshPresentation(animated: false) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .environment(\.colorScheme, .dark)
+            .environment(\.colorScheme, paleOpen ? .light : .dark)
             .environment(\.notchPresentation, true)
             .environment(\.notchGlassSurface, usesGlassSurface)
-            .tint(.white)
+            .tint(paleOpen ? Color(notch: style.accent) : .primary)
             .accessibilityIdentifier("notch.surface")
     }
 
@@ -117,11 +125,11 @@ struct NotchView: View {
                     Label(text.dropHint, systemImage: "tray.and.arrow.down")
                 }
             }
-                .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+                .font(.system(size: 13, weight: .medium)).foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .overlay {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(.white.opacity(0.24),
+                        .strokeBorder(.primary.opacity(0.24),
                                       style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
                         .allowsHitTesting(false)
                 }
@@ -239,6 +247,7 @@ struct NotchView: View {
             case .agents: NotchCapsuleAgentStrip(service: service, size: size)
             case .calendar: NotchCapsuleCalendarStrip(service: service, size: size)
             case .music: NotchCapsuleMusicStrip(service: service, size: size, interactive: true)
+            case .video: NotchCapsuleVideoStrip(service: service, size: size)
             case .keepAwake: NotchCapsuleKeepAwakeStrip(service: service, size: size)
             }
         } else {
@@ -253,6 +262,7 @@ struct NotchView: View {
             case .agents: NotchAgentStrip(service: service, displayGeometry: geometry)
             case .calendar: NotchCalendarStrip(service: service, displayGeometry: geometry)
             case .music: NotchMusicStrip(service: service, displayGeometry: geometry, interactive: true)
+            case .video: NotchVideoStrip(service: service, displayGeometry: geometry)
             case .keepAwake: NotchKeepAwakeStrip(service: service, displayGeometry: geometry)
             }
         }
@@ -303,7 +313,10 @@ struct NotchView: View {
             .padding(.top, geometry.pageTopInset - geometry.headerTopInset)
             .overlayPreferenceValue(NotchBandKey.self, alignment: .top) { items in
                 if geometry.headerRowHeight > 0 {
+                    // Beside the camera the row sits on the black strip.
                     bandRow(items, band: band, wraps: wraps, feedback: topFeedback)
+                        .environment(\.colorScheme, band.besideCamera || !paleOpen ? .dark : .light)
+                        .foregroundStyle(band.besideCamera && paleOpen ? barInk : Color.primary)
                 } else if let feedback = topFeedback {
                     // With no row, the reading covers the page's top corner on
                     // the side a row would give it, for the moment it shows.
@@ -311,6 +324,8 @@ struct NotchView: View {
                         .padding(.horizontal, 10)
                         .frame(width: 170, height: 28)
                         .background(.black, in: Capsule())
+                        .environment(\.colorScheme, .dark)
+                        .foregroundStyle(.primary)
                         .frame(maxWidth: .infinity, alignment: wraps ? .trailing : .leading)
                 }
             }
@@ -326,6 +341,8 @@ struct NotchView: View {
                         .padding(.horizontal, 10)
                         .frame(width: 170, height: 28)
                         .background(.black, in: Capsule())
+                        .environment(\.colorScheme, .dark)
+                        .foregroundStyle(.primary)
                         .padding(.bottom, NotchLayout.bottomInset)
                 }
             }
@@ -423,10 +440,12 @@ struct NotchView: View {
         NotchUpdateControl(action: service.showUpdate, compact: band.besideCamera)
     }
 
-    /// A kept-open island says so, and one click lets it go.
-    @ViewBuilder private var pinMark: some View {
-        if service.pinned {
-            NotchIconButton(symbol: "pin.fill", title: text.unpin, selected: true) { service.pinned = false }
+    /// Keeps the island open after the pointer leaves, from any page; a
+    /// kept-open island says so, and one click lets it go.
+    private var pinMark: some View {
+        NotchIconButton(symbol: NotchPinControl.symbol(pinned: service.pinned),
+                        title: service.pinned ? text.unpin : text.pin, selected: service.pinned) {
+            service.pinned.toggle()
         }
     }
 
@@ -521,7 +540,7 @@ struct NotchView: View {
             HStack(spacing: 9) {
                 Image(systemName: "square.grid.2x2")
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.7))
+                    .foregroundStyle(.primary.opacity(0.7))
                 Text(navigationTitle)
                     .font(.system(size: 16, weight: .semibold))
                     .lineLimit(1)
@@ -584,6 +603,10 @@ struct NotchView: View {
             case .scratchpad: NotchScratchpadView(service: service)
             case .agents: NotchAgentsView(size: pageSize)
             case .watch: NotchWatchView(size: pageSize)
+            case .browser: NotchBrowserView()
+            case .video:
+                NotchVideoView()
+                    .notchBand(trailing: { NotchVideoButtons() })
             }
         }
     }
@@ -621,7 +644,7 @@ enum NotchRestingBattery {
                                            early: early, earlyThreshold: earlyThreshold) {
         case .low: return .red
         case .early: return .orange
-        case .none: return .white.opacity(0.9)
+        case .none: return .primary.opacity(0.9)
         }
     }
 
@@ -706,7 +729,7 @@ struct NotchRestingStrip: View {
                         case .music:
                             if music.playback?.isPlaying == true {
                                 NotchLiveEqualizerBars(bars: 3, barWidth: 2, height: 11,
-                                                       tint: music.artworkTint?.color ?? .white)
+                                                       tint: music.artworkTint?.color ?? .primary)
                             }
                         case .battery:
                             if let percent = service.power.chargePercent {
@@ -744,7 +767,7 @@ struct NotchRestingStrip: View {
                     .allowsHitTesting(false)
             }
         }
-        .foregroundStyle(.white.opacity(0.9))
+        .foregroundStyle(.primary.opacity(0.9))
         // The strip stays in its band at the top: hover grows the island
         // around it, and centring it in the taller shape dropped it half
         // the growth in one frame.
@@ -819,6 +842,8 @@ extension NotchModule: PanelOrderItem {
         case .scratchpad: return FeatureStrings.scratchpad(language).pageTitle
         case .agents: return FeatureStrings.notchAgents(language).title
         case .watch: return FeatureStrings.notchWatch(language).title
+        case .browser: return FeatureStrings.notchMediaPages(language).browserTitle
+        case .video: return FeatureStrings.notchMediaPages(language).videoTitle
         }
     }
 }
@@ -870,7 +895,7 @@ struct NotchActivityPicker: View {
                     Label(combination?.title(language) ?? FeatureStrings.notch(language).combineActivities,
                           systemImage: combination == nil ? "plus" : "checkmark")
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white.opacity(combination == nil ? 0.75 : 1))
+                        .foregroundStyle(.primary.opacity(combination == nil ? 0.75 : 1))
                         .frame(height: NotchActivityPickerLayout.combinationHeight)
                 }
                 .menuStyle(.borderlessButton)
@@ -894,12 +919,12 @@ struct NotchActivityPicker: View {
                     .padding(.horizontal, 10)
                     .frame(maxWidth: .infinity)
                     .frame(height: NotchActivityPickerLayout.rowHeight)
-                    .foregroundStyle(chosen ? Color.black : Color.white)
+                    .foregroundStyle(chosen ? Color.notchInverse : Color.primary)
                     .background {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.12))
+                            RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.12))
                             if chosen {
-                                RoundedRectangle(cornerRadius: 8).fill(Color.white)
+                                RoundedRectangle(cornerRadius: 8).fill(Color.primary)
                                     .matchedGeometryEffect(id: "choice", in: choice)
                             }
                         }

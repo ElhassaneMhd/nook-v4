@@ -143,7 +143,7 @@ struct NotchCalendarStrip: View {
                             Self.clock(remaining, ongoing: countdown.ongoing)
                             Text(NotchCalendarSupport.timeText(countdown, locale: l10n.language.formattingLocale()))
                                 .font(.system(size: 11, weight: .medium)).monospacedDigit()
-                                .foregroundStyle(.white.opacity(0.55))
+                                .foregroundStyle(.primary.opacity(0.55))
                                 .fixedSize()
                         }
                         Self.clock(remaining, ongoing: countdown.ongoing)
@@ -220,7 +220,7 @@ struct NotchCalendarStrip: View {
     private static func dot(_ event: NotchCalendarEvent) -> some View {
         Circle().fill(event.color.color).frame(width: NotchCalendarSupport.stripDotWidth,
                                                height: NotchCalendarSupport.stripDotWidth)
-            .overlay { Circle().strokeBorder(.white.opacity(0.5), lineWidth: 0.5) }
+            .overlay { Circle().strokeBorder(.primary.opacity(0.5), lineWidth: 0.5) }
             .accessibilityHidden(true)
     }
 
@@ -230,7 +230,7 @@ struct NotchCalendarStrip: View {
         Text(remaining)
             .font(.system(size: NotchCalendarSupport.stripClockSize, weight: .medium)).monospacedDigit()
             .lineLimit(1).minimumScaleFactor(0.8)
-            .foregroundStyle(ongoing ? Color.mint : Color.white)
+            .foregroundStyle(ongoing ? Color.mint : Color.primary)
             .modifier(NotchRollingDigits(value: remaining, countsDown: true, everySecond: false))
     }
 }
@@ -247,10 +247,10 @@ struct NotchCalendarJoinControl: View {
         Button(action: action) {
             Image(systemName: "video.fill")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .frame(width: NotchCalendarSupport.stripJoinWidth,
                        height: NotchCalendarSupport.stripJoinWidth)
-                .background(.white.opacity(0.16), in: Circle())
+                .background(.primary.opacity(0.16), in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

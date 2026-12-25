@@ -239,6 +239,9 @@ struct GlobalShortcut: Equatable, Hashable {
     // I for island, on the same free control-option-command layer.
     static let notchDefault = GlobalShortcut(keyCode: Int64(kVK_ANSI_I),
                                              modifiers: [.control, .option, .command])
+    // Option-H for Halo: two keys that are comfortable to hold while the
+    // pointer picks a page on the ring.
+    static let haloDefault = GlobalShortcut(keyCode: Int64(kVK_ANSI_H), modifiers: [.option])
     // L for library (S already belongs to the sound output switcher), on the
     // same free control-option-command layer.
     static let snippetLibraryDefault = GlobalShortcut(keyCode: Int64(kVK_ANSI_L),
@@ -761,6 +764,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
     case keyboardBrightnessDecrease
     case keyboardBrightnessIncrease
     case notch
+    case halo
 
     var id: String { storageKey }
 
@@ -791,6 +795,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .keyboardBrightnessDecrease: return DefaultsKey.keyboardBrightnessDecreaseShortcut
         case .keyboardBrightnessIncrease: return DefaultsKey.keyboardBrightnessIncreaseShortcut
         case .notch: return DefaultsKey.notchShortcut
+        case .halo: return DefaultsKey.haloShortcut
         }
     }
 
@@ -821,6 +826,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .keyboardBrightnessDecrease: return .keyboardBrightnessDecreaseDefault
         case .keyboardBrightnessIncrease: return .keyboardBrightnessIncreaseDefault
         case .notch: return .notchDefault
+        case .halo: return .haloDefault
         }
     }
 
@@ -891,6 +897,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .keyboardBrightnessIncrease:
             return FeatureStrings.brightness(L10n.shared.language).keyboardBrightnessIncrease
         case .notch: return FeatureStrings.notch(L10n.shared.language).title
+        case .halo: return FeatureStrings.halo(L10n.shared.language).title
         }
     }
 
@@ -942,6 +949,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .keyboardBrightnessDecrease, .keyboardBrightnessIncrease:
             return [DefaultsKey.keyboardBrightnessShortcutsEnabled]
         case .notch: return [DefaultsKey.notchEnabled, DefaultsKey.notchShortcutEnabled]
+        case .halo: return [DefaultsKey.notchEnabled, DefaultsKey.haloEnabled]
         }
     }
 
@@ -968,6 +976,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .displayBrightnessDecrease, .displayBrightnessIncrease: return .brightness
         case .keyboardBrightnessDecrease, .keyboardBrightnessIncrease: return .brightness
         case .notch: return .notch
+        case .halo: return .notch
         }
     }
 
