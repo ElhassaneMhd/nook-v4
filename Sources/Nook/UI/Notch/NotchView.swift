@@ -438,10 +438,12 @@ struct NotchView: View {
         NotchUpdateControl(action: service.showUpdate, compact: band.besideCamera)
     }
 
-    /// A kept-open island says so, and one click lets it go.
-    @ViewBuilder private var pinMark: some View {
-        if service.pinned {
-            NotchIconButton(symbol: "pin.fill", title: text.unpin, selected: true) { service.pinned = false }
+    /// Keeps the island open after the pointer leaves, from any page; a
+    /// kept-open island says so, and one click lets it go.
+    private var pinMark: some View {
+        NotchIconButton(symbol: NotchPinControl.symbol(pinned: service.pinned),
+                        title: service.pinned ? text.unpin : text.pin, selected: service.pinned) {
+            service.pinned.toggle()
         }
     }
 
