@@ -10,7 +10,7 @@ All notable changes to this project are documented here. The format follows
 - Island styles: Dark, Light and Glass, in Island settings. The open island and Halo take the style, and the bar around the camera stays black with icons in the style's color.
 - Browser: a page to search or open an address, with its own logins, separate from Safari. It remembers your last page and opens links to video files in Video.
 - Video: a page to play a video file or link, in the island or full screen. The island stays open while you watch. Close it and the sound goes on, with a mark beside the camera that brings the video back.
-- YouTube in Video: paste or drop a link, or send a video over from Browser. It plays in YouTube’s own player and pauses when the island closes.
+- YouTube in Video: type a word to search and pick from the results, paste or drop a link, or send a video over from Browser. It plays in YouTube’s own player and pauses when the island closes.
 - Keep open: the pin is now in the top row of every page.
 - Halo: hold Option-H for a ring of island pages around the pointer, point at one and let go to open it. Tap the shortcut to keep the ring open and click a page. Choose the shortcut and up to eight pages in Island settings.
 

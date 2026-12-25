@@ -17,6 +17,8 @@ final class NotchVideoService: ObservableObject {
     @Published private(set) var isFullScreen = false
 
     @Published private(set) var youTube: NotchYouTubePlayer?
+    /// What a search found. It stays behind the video chosen from it.
+    @Published private(set) var results: NotchYouTubeResults?
     /// YouTube keeps this video to its own site.
     @Published private(set) var refused = false
 
@@ -71,11 +73,34 @@ final class NotchVideoService: ObservableObject {
         player.play()
     }
 
-    /// Plays what was typed or pasted, or says it names no video.
-    func open(link text: String) -> Bool {
-        guard let url = NotchVideoSupport.link(from: text) else { return false }
-        open(url)
-        return true
+    /// Plays the video a link names, and searches YouTube for anything else.
+    func submit(_ text: String) {
+        if let url = NotchVideoSupport.link(from: text) { open(url); return }
+        guard let search = NotchYouTubeVideo.search(text) else { return }
+        backToResults()
+        if results == nil {
+            results = NotchYouTubeResults { [weak self] event in
+                guard let self, self.results != nil else { return }
+                switch event {
+                case .video(let url): self.open(url)
+                case .link(let url): self.showInBrowser(url)
+                case .failed(let message): self.fail(message)
+                }
+            }
+        }
+        results?.search(search)
+    }
+
+    /// Ends the video and shows what the search had found.
+    func backToResults() {
+        leaveFullScreen(returning: false)
+        itemStatus = nil
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        closeYouTube()
+        url = nil
+        failure = nil
+        isPlaying = false
     }
 
     private func openYouTube(_ video: NotchYouTubeVideo) {
@@ -149,15 +174,10 @@ final class NotchVideoService: ObservableObject {
     }
 
     func stop() {
-        leaveFullScreen(returning: false)
         chooser?.cancel(nil)
-        itemStatus = nil
-        player.pause()
-        player.replaceCurrentItem(with: nil)
-        closeYouTube()
-        url = nil
-        failure = nil
-        isPlaying = false
+        backToResults()
+        results?.close()
+        results = nil
     }
 
     /// Attached to the island, a sheet would move it. The panel stands above

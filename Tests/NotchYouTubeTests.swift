@@ -30,7 +30,13 @@ enum NotchYouTubeTests {
         suite.expect(link(" youtu.be/M7lc1UVf-VE ") == "https://youtu.be/M7lc1UVf-VE", "a pasted YouTube link needs no https")
         suite.expect(link("https://x.org/a.mp4") == "https://x.org/a.mp4", "a link to a video file plays too")
         suite.expect(link("funny cats") == nil && link("https://x.org/a.html") == nil && link("") == nil,
-                     "anything else is told apart, not searched")
+                     "anything else is told apart")
+        suite.expect(NotchYouTubeVideo.search("cats")?.absoluteString == "https://m.youtube.com/results?search_query=cats",
+                     "one word is enough to search YouTube")
+        suite.expect(NotchYouTubeVideo.search(" a&b c+d é ")?.absoluteString
+                        == "https://m.youtube.com/results?search_query=a%26b%20c%2Bd%20%C3%A9",
+                     "a search keeps every character it was typed with")
+        suite.expect(NotchYouTubeVideo.search("  ") == nil, "nothing typed searches for nothing")
 
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
@@ -43,7 +49,7 @@ enum NotchYouTubeTests {
 
         for language in AppLanguage.allCases {
             let text = FeatureStrings.notchYouTube(language)
-            suite.expect([text.linkPrompt, text.linkInvalid, text.blocked, text.openInBrowser, text.playInVideo]
+            suite.expect([text.linkPrompt, text.blocked, text.openInBrowser, text.playInVideo]
                             .allSatisfy { !$0.isEmpty }, "YouTube in the Video page reads fully in \(language.rawValue)")
         }
     }

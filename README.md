@@ -30,7 +30,7 @@ Nook turns the dark area around the notch into a small, live surface. It stays o
 - **System.** Battery, charging, connected devices, keep awake and display brightness.
 - **Styles.** Dark, Light or Glass for the open island, while the bar around the camera stays black.
 - **Browser.** Look something up without leaving the island. It keeps its own logins, separate from Safari.
-- **Video.** Drop in a video or paste a YouTube link, watch it in the island or full screen, and keep listening when it closes.
+- **Video.** Drop in a video, search YouTube or paste a link, watch it in the island or full screen, and keep listening when it closes.
 - **Keep open.** Pin the island and it stays until you unpin it.
 - **Halo.** Hold Option-H for a ring of island pages around the pointer, point at one and let go to open it.
 - **Quick tools.** Screenshots, screen recording, text recognition, a color picker, camera preview and a scratchpad.

@@ -12,7 +12,7 @@ struct NotchVideoView: View {
 
     private var youTube: NotchYouTubeStrings { FeatureStrings.notchYouTube(l10n.language) }
     @State private var link = ""
-    @State private var linkIsInvalid = false
+    @FocusState private var typing: Bool
 
     var body: some View {
         // The container stays while its content changes, so these tell when the
@@ -39,26 +39,49 @@ struct NotchVideoView: View {
         } else if video.url != nil {
             NotchVideoSurface(player: video.player)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        } else if let results = video.results {
+            VStack(spacing: 8) {
+                searchField
+                NotchYouTubeSurface(webView: results.webView, isElsewhere: false)
+                    .id(ObjectIdentifier(results))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
         } else {
-            NotchEmptyView(symbol: "play.rectangle", message: linkIsInvalid ? youTube.linkInvalid : text.dropVideo) {
+            NotchEmptyView(symbol: "play.rectangle", message: text.dropVideo) {
                 VStack(spacing: 10) {
-                    linkField
+                    searchField.frame(width: 280)
                     NotchPillButton(title: text.openVideo, action: video.choose)
                 }
             }
         }
     }
 
-    private var linkField: some View {
-        TextField(youTube.linkPrompt, text: $link)
-            .textFieldStyle(.plain)
-            .font(.system(size: 12))
-            .onSubmit { linkIsInvalid = !video.open(link: link) }
-            .onChange(of: link) { linkIsInvalid = false }
-            .accessibilityLabel(youTube.linkPrompt)
-            .padding(.horizontal, 10)
-            .frame(width: 240, height: 28)
-            .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+    /// One word is enough: a link plays, anything else is searched.
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(youTube.linkPrompt, text: $link)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12))
+                .focused($typing)
+                .onSubmit { video.submit(link) }
+                .accessibilityLabel(youTube.linkPrompt)
+            if video.results != nil {
+                Button { link = ""; video.stop() } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(l10n.s.actionClear)
+                .help(l10n.s.actionClear)
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 28)
+        .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .onAppear { if video.results == nil { typing = true } }
     }
 }
 
@@ -70,6 +93,10 @@ struct NotchVideoButtons: View {
     var body: some View {
         if video.url != nil {
             HStack(spacing: 2) {
+                if video.results != nil {
+                    NotchIconButton(symbol: "chevron.backward", title: FeatureStrings.notchMediaPages(l10n.language).back,
+                                    action: video.backToResults)
+                }
                 if video.failure == nil {
                     NotchIconButton(symbol: "arrow.up.left.and.arrow.down.right",
                                     title: FeatureStrings.windowLayout(l10n.language).fullScreen,

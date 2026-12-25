@@ -42,6 +42,12 @@ struct NotchYouTubeVideo: Equatable {
         return total
     }
 
+    static func search(_ text: String) -> URL? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        return NotchBrowserSupport.query(text).flatMap { URL(string: "https://m.youtube.com/results?search_query=" + $0) }
+    }
+
     /// YouTube refuses a player that does not say who shows it.
     static let origin = URL(string: "https://com.elhassanemhd.nook")!
 
