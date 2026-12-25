@@ -350,6 +350,7 @@ if (( TEST )); then
         Sources/Nook/Services/Notch/NotchPinControl.swift
         Sources/Nook/Core/HaloStrings.swift
         Sources/Nook/Core/NotchStyleStrings.swift
+        Sources/Nook/Core/NotchMediaPagesStrings.swift
         Sources/Nook/Services/Notch/NotchSliderEditing.swift
         Sources/Nook/Services/Notch/NotchNotificationSupport.swift
         Sources/Nook/Services/Notch/NotchNotificationReaderCore.swift

@@ -4,6 +4,8 @@
 import Foundation
 
 struct NotchEditorStrings {
+    /// Set by `notchEditor(_:)`, for summaries that come from other tables.
+    var language: AppLanguage = .enUS
     let layout: String
     let content: String
     let activity: String
@@ -95,12 +97,20 @@ struct NotchEditorStrings {
         case .scratchpad: return scratchpadSummary
         case .agents: return agentsSummary
         case .watch: return watchSummary
+        case .browser: return FeatureStrings.notchMediaPages(language).browserCaption
+        case .video: return FeatureStrings.notchMediaPages(language).videoCaption
         }
     }
 }
 
 extension FeatureStrings {
     static func notchEditor(_ language: AppLanguage) -> NotchEditorStrings {
+        var strings = notchEditorTable(for: language)
+        strings.language = language
+        return strings
+    }
+
+    private static func notchEditorTable(for language: AppLanguage) -> NotchEditorStrings {
         switch language {
         case .enUS: return NotchEditorStrings(
             layout: "Layout",

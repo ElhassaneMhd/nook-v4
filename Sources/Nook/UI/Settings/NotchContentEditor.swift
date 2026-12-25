@@ -178,6 +178,9 @@ struct NotchPagePreview: View {
             }
         // The live area belongs to the island; the preview explains it instead.
         case .watch: NotchWatchView(size: size)
+        // A live page would load the web or play in Settings; the preview explains it instead.
+        case .browser: NotchEmptyView(symbol: "globe", message: FeatureStrings.notchMediaPages(l10n.language).browserCaption)
+        case .video: NotchEmptyView(symbol: "play.rectangle", message: FeatureStrings.notchMediaPages(l10n.language).videoCaption)
         }
     }
 
@@ -406,6 +409,8 @@ extension NotchModule {
         case .scratchpad: return .yellow
         case .agents: return Color(red: 0.85, green: 0.47, blue: 0.34)
         case .watch: return .purple
+        case .browser: return .cyan
+        case .video: return .pink
         }
     }
 

@@ -992,6 +992,9 @@ enum DefaultsKey {
     static let notchShortcutEnabled = "notchShortcutEnabled"
     static let notchShortcut = "notchShortcut"
     static let haloEnabled = "haloEnabled"
+    static let notchBrowserEnabled = "notchBrowserEnabled"
+    static let notchBrowserLastURL = "notchBrowserLastURL"
+    static let notchVideoEnabled = "notchVideoEnabled"
     static let haloShortcut = "haloShortcut"
     static let haloModules = "haloModules"
     static let notchHideInFullscreen = "notchHideInFullscreen"
@@ -1602,6 +1605,8 @@ enum Defaults {
         DefaultsKey.notchShortcutEnabled: false,
         DefaultsKey.notchShortcut: GlobalShortcut.notchDefault.storageValue,
         DefaultsKey.haloEnabled: true,
+        DefaultsKey.notchBrowserEnabled: true,
+        DefaultsKey.notchVideoEnabled: true,
         DefaultsKey.haloShortcut: GlobalShortcut.haloDefault.storageValue,
         DefaultsKey.notchHideInFullscreen: false,
         DefaultsKey.notchHoverInFullscreen: false,

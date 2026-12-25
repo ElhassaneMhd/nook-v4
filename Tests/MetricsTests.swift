@@ -126,6 +126,7 @@ struct MetricsTests {
             ("halo", { HaloRingTests.run(suite) }),
             ("notch-style", { NotchStyleTests.run(suite) }),
             ("notch-pin", { NotchPinControlTests.run(suite) }),
+            ("notch-media-pages", { NotchMediaPagesTests.run(suite) }),
             ("now-playing-adapter-names", { NowPlayingAdapterNameTests.run(suite) }),
             ("notch", {
                 NotchTests.run(suite)
