@@ -130,6 +130,7 @@ struct MetricsTests {
             ("notch-browser", { NotchBrowserSupportTests.run(suite) }),
             ("notch-video", { NotchVideoSupportTests.run(suite) }),
             ("notch-youtube", { NotchYouTubeTests.run(suite) }),
+            ("notch-rooms", { NotchRoomTests.run(suite) }),
             ("now-playing-adapter-names", { NowPlayingAdapterNameTests.run(suite) }),
             ("notch", {
                 NotchTests.run(suite)

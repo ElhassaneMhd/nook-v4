@@ -70,6 +70,10 @@ enum NotchStyle: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The panel the rooms open into, inside the black frame. Over Glass it
+    /// is a pale wash instead, and this is about what that comes to.
+    var panel: NotchRGB { isLight ? surface : NotchRGB(hex: 0x1F222A) }
+
     var ink: NotchRGB {
         switch self {
         case .dark, .glass: return NotchRGB(1, 1, 1)

@@ -312,7 +312,12 @@ struct NotchView: View {
             .accessibilityAction(named: text.collapse) { service.collapse() }
             .padding(.top, geometry.pageTopInset - geometry.headerTopInset)
             .overlayPreferenceValue(NotchBandKey.self, alignment: .top) { items in
-                if geometry.headerRowHeight > 0 {
+                if geometry.showsRooms {
+                    VStack(spacing: NotchLayout.roomPagesTop) {
+                        NotchRoomBar(service: service, geometry: geometry, contentWidth: contentSize.width, style: style)
+                        bandRow(items, band: band, wraps: false, feedback: topFeedback)
+                    }
+                } else if geometry.headerRowHeight > 0 {
                     // Beside the camera the row sits on the black strip.
                     bandRow(items, band: band, wraps: wraps, feedback: topFeedback)
                         .environment(\.colorScheme, band.besideCamera || !paleOpen ? .dark : .light)
@@ -330,10 +335,11 @@ struct NotchView: View {
                 }
             }
             .environment(\.notchBand, band)
-            .padding(.horizontal, NotchLayout.horizontalInset)
+            .padding(.horizontal, geometry.pageInset)
             .padding(.top, geometry.headerTopInset)
-            .padding(.bottom, NotchLayout.bottomInset)
+            .padding(.bottom, geometry.pageBottomInset)
             .frame(width: expandedSize.width, height: expandedSize.height, alignment: .top)
+            .background { if geometry.showsRooms { NotchRoomPanel(geometry: geometry, style: style) } }
             // The island grows by the row while the reading shows there.
             .overlay(alignment: .bottom) {
                 if let feedback = bottomFeedback {
@@ -389,7 +395,7 @@ struct NotchView: View {
             && !service.showingSections && !service.modules.isEmpty
         let homeReading = homeRow
             ? NotchLayout.homeReadingWidth(levels: NotchSupport.controls().filter(\.isLevel).count, side: band.leadingRoom) : nil
-        let side: HorizontalEdge = wraps || homeReading != nil ? .trailing : .leading
+        let side: HorizontalEdge = wraps || service.geometry.showsRooms || homeReading != nil ? .trailing : .leading
         let readingWidth = homeReading ?? (band.besideCamera ? band.side : min(band.side, 220))
         let makesRoom = homeReading != nil && feedback != nil
         // A level reading covers its side for the moment it shows; the
@@ -406,7 +412,7 @@ struct NotchView: View {
                 // The island's own marks follow the page's controls while they
                 // fit their side, never pushing them under the camera; the menu
                 // offers the same actions either way.
-                ViewThatFits(in: .horizontal) {
+                if service.geometry.showsRooms { items.trailing } else { ViewThatFits(in: .horizontal) {
                     HStack(spacing: 6) { items.trailing; trailingSections(band); updateControl(band); pinMark }
                     HStack(spacing: 6) {
                         items.trailing; trailingSections(band)
@@ -414,7 +420,7 @@ struct NotchView: View {
                     }
                     HStack(spacing: 6) { items.trailing; trailingSections(band); pinMark }
                     HStack(spacing: 6) { items.trailing; trailingSections(band) }
-                }
+                } }
             }
         }
         // The levels ease aside for the reading and back.
@@ -457,6 +463,14 @@ struct NotchView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else if showsDetail {
             NotchBandBackButton(title: service.detailTitle, action: service.goBack)
+        } else if service.geometry.showsRooms {
+            // A capture being edited brings a toolbar as wide as the row.
+            if !service.expandedGeometry.requiresFullWidthHeader {
+                NotchRoomPagePicker(service: service, contentWidth: service.contentSize.width)
+                    .padding(.trailing, NotchBand.roomPagesGap - 6)
+                // The page's own controls end the row, apart from the names.
+                Spacer(minLength: 0)
+            }
         } else if band.sectionsButton {
             // Without the floating button, the sections stay one click away;
             // the row keeps it room before the page's own controls.

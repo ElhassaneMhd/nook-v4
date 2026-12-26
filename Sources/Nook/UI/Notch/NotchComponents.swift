@@ -665,9 +665,6 @@ struct NotchSurfaceBackground: View {
             if showsTranslucent, presentation.restingBlack < 1 {
                 translucentOrBlack
             }
-            if style.paintsSurface, presentation.usesGlass, !presentation.contour.isEmpty {
-                styledSurface
-            }
             if style.usesGlass, showsGlass || showsTranslucent, presentation.restingBlack < 1 {
                 glassRim
             }
@@ -691,24 +688,6 @@ struct NotchSurfaceBackground: View {
 }
 
 extension NotchSurfaceBackground {
-    /// A pale style's island: black over the camera strip, so the open island
-    /// still meets the housing, then the style's color below it, rising with
-    /// the opening as the glass does.
-    @ViewBuilder var styledSurface: some View {
-        let shape = NotchBackdropShape(contour: presentation.contour)
-        let height = max(presentation.contourBottom, 1)
-        let strip = min(presentation.stripHeight / height, 1)
-        let blend = min(strip + 14 / height, 1)
-        let surface = Color(notch: style.surface)
-        LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: strip),
-                               .init(color: surface, location: blend), .init(color: surface, location: 1)],
-                       startPoint: .top, endPoint: .bottom)
-            .frame(height: height)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .mask(shape)
-        .opacity(presentation.openness)
-    }
-
     /// Glass's bright rim along the island's lower edge, faint at the
     /// camera strip so the open island still meets the housing.
     var glassRim: some View {

@@ -2521,19 +2521,22 @@ enum NotchTests {
         suite.expect(!NotchSupport.routes(.microphone, in: defaults), "a removed microphone mute announces nothing in the island")
         defaults.set(true, forKey: AppFeature.micMute.availabilityKey)
         defaults.set(false, forKey: DefaultsKey.notchTrackChange)
+        suite.expect(NotchQuickAccessConfiguration.current(in: defaults).buttons.isEmpty,
+               "a fresh layout floats no buttons, as the room tabs lead to every page")
+        defaults.set(NotchQuickAccessConfiguration.initial.encoded, forKey: DefaultsKey.notchQuickAccessLayout)
         let initialLayout = NotchQuickAccessConfiguration.current(in: defaults)
         suite.expect(initialLayout.buttons.filter { $0.side == .left }.compactMap(\.action) == [.explore, .module(.timer)]
                && initialLayout.buttons.filter { $0.side == .right }.compactMap(\.action) == [.settings, .module(.mixer)]
                && initialLayout.buttons.filter { $0.side == .bottom }.compactMap(\.action) == [.module(.music)],
-               "a fresh layout places Explore and Timer left, Settings and Mixer right, and music below")
+               "a saved layout places Explore and Timer left, Settings and Mixer right, and music below")
         suite.expect(initialLayout == NotchQuickAccessConfiguration.current(in: defaults),
-               "default buttons keep stable identities across preference refreshes")
+               "saved buttons keep stable identities across preference refreshes")
         defaults.set(false, forKey: AppFeature.mixer.availabilityKey)
         defaults.set(false, forKey: AppFeature.notchTimer.availabilityKey)
         suite.expect(NotchQuickAccessConfiguration.current(in: defaults).actions == [.explore, .settings, .module(.music)]
                && !NotchQuickAction.module(.mixer).isAvailable(in: defaults)
                && !NotchQuickAction.control(.mixer).isAvailable(in: defaults),
-               "uninstalled utilities leave no default buttons or available mixer actions")
+               "uninstalled utilities leave no buttons or available mixer actions")
         suite.expect(NotchQuickAccessConfiguration.stored(in: defaults) == initialLayout,
                "uninstalling a utility preserves its configured position")
         defaults.set(true, forKey: AppFeature.mixer.availabilityKey)
@@ -2564,6 +2567,7 @@ enum NotchTests {
         defaults.set("", forKey: DefaultsKey.notchHiddenModules)
         suite.expect(NotchQuickAccessConfiguration.current(in: defaults) == initialLayout,
                "a section switched back on returns its button to its place")
+        defaults.removeObject(forKey: DefaultsKey.notchQuickAccessLayout)
         suite.expect(NotchSupport.canRest(with: .music, in: defaults) && NotchSupport.idleContent(in: defaults) == .music,
                "the island rests with a waiting choice again once its section is back")
         let saved = [DefaultsKey.notchEnabled, AppFeature.notchAgents.availabilityKey, DefaultsKey.notchAgentsEnabled,
