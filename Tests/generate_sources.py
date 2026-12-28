@@ -353,6 +353,10 @@ def main():
                                    "    private func setLaunchAtLogin("])
           + "}\n")
     cleaner_view = "Sources/Nook/UI/Cleaner/CleanerView.swift"
+    write("CleanerTrashConfirmation.swift", "import Foundation\nextension CleanerTrashConfirmationTests {\n"
+          + "final class Host: Fixture {\n"
+          + declaration(cleaner_view, "    private func clean()").replace("private func", "func", 1)
+          + "}\n}\n")
     feature_hub = "Sources/Nook/UI/Settings/FeatureHubSettings.swift"
     write("FeatureHubLayout.swift", "import AppKit\nimport SwiftUI\nextension FeatureHubLayoutTests.Page {\n"
           + "".join(declaration(feature_hub, prefix).replace("    private var", "    var", 1)
@@ -1859,6 +1863,7 @@ def main():
           + declaration("Sources/Nook/Services/Notch/NotchWindowHost.swift", "final class NotchPanel:"))
     write("QuickTogglesAlert.swift", "import AppKit\nextension QuickTogglesAlertTests {\nfinal class Host: Fixture {\n"
           + declaration("Sources/Nook/Services/QuickTools/QuickTogglesService.swift", "    func emptyTrash()")
+          + declaration("Sources/Nook/Services/QuickTools/QuickTogglesService.swift", "    func confirmEmptyTrash()")
           + "}\n}\n")
     quit_panel = "Sources/Nook/Services/QuickTools/QuitAppsPanelController.swift"
     quit_service = "Sources/Nook/Services/QuickTools/QuickTogglesService.swift"

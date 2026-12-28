@@ -981,6 +981,14 @@ struct CleanerView: View {
         }
     }
 
+    /// Everything moves to the Trash except the Trash itself, which is
+    /// emptied for good, so picking it asks once more.
+    private func clean() {
+        let emptiesTrash = cleaner.items.contains { $0.include && $0.category == .trash }
+        guard !emptiesTrash || QuickTogglesService.shared.confirmEmptyTrash() else { return }
+        cleaner.cleanSelected(escalate: true)
+    }
+
     private var resultsFooter: some View {
         HStack {
             Text(String(format: l10n.s.uninstallerSelectedFormat,
@@ -991,7 +999,7 @@ struct CleanerView: View {
             Button(l10n.s.uninstallerCancel) { cleaner.reset() }
             Button(String(format: l10n.s.cleanerCleanSizeFormat,
                           Self.byteString(cleaner.selectedSize))) {
-                cleaner.cleanSelected(escalate: true)
+                clean()
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)

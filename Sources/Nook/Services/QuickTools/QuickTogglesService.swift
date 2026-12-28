@@ -118,7 +118,12 @@ final class QuickTogglesService: ObservableObject {
     /// the Trash. Runs on the main thread up to the confirmation; the Apple
     /// Event goes to the work queue.
     func emptyTrash() {
-        guard available, states[.emptyTrash] != .running else { return }
+        guard available, states[.emptyTrash] != .running, confirmEmptyTrash() else { return }
+        emptyTrashConfirmed()
+    }
+
+    /// The question every surface asks before the Trash is emptied for good.
+    func confirmEmptyTrash() -> Bool {
         let strings = FeatureStrings.quickToggles(L10n.shared.language)
         let alert = NSAlert()
         alert.alertStyle = .warning
@@ -136,8 +141,7 @@ final class QuickTogglesService: ObservableObject {
         let heldBefore = interaction.isPresentingPopoverModal
         interaction.isPresentingPopoverModal = true
         defer { interaction.isPresentingPopoverModal = heldBefore }
-        guard NotchIslandAlert.run(alert, above: fromIsland ? island : nil) == .alertFirstButtonReturn else { return }
-        emptyTrashConfirmed()
+        return NotchIslandAlert.run(alert, above: fromIsland ? island : nil) == .alertFirstButtonReturn
     }
 
     /// The variant for surfaces that already asked in their own words (the
