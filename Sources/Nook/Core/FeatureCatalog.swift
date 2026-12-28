@@ -13,26 +13,52 @@ import Foundation
 /// feature back on restores saved enable choices. A first install turns on its
 /// primary control when no enable choice was saved before.
 enum AppFeature: String, CaseIterable {
+    // Windows and Dock
+    case switcher, dockPreview, dockClick, windowMaximizer, windowLayout, autoQuit, spacesOrder
+    // Mouse and keyboard
+    case scrollInverter, scrollHorizontal, scrollZoom, focusFollowsMouse, smoothScroll, linearScroll, scrollSpeed, mouseAcceleration, mouseNavigation, mouseButtonShortcuts, middleClick,
+         mouseClickDebounce, keyboardDebounce, textSnippets, superKey, quitWindowProtection
     // Clipboard and files
-    case clipboardHistory, shelf
+    case clipboardHistory, pastePlain, finderCutPaste, finderRename, finderNewFile, shelf, urlCleaner,
+         diskImageInstaller
     // Sound
-    case mixer, micMute
+    case mixer, soundOutputSwitcher, audioPriority, micMute, musicBlock
     // Energy and display
-    case keepAwake, brightness
+    case keepAwake, brightness, extraBrightness, bluetoothSleep
     // Tools
-    case quickLauncher, quickToggles, colorPicker, screenOCR, mediaTools, screenshot, cameraPreview, scratchpad,
-         commandBar, screenRecorder
+    case quickLauncher, quickToggles, quitApps, colorPicker, screenOCR, cleaningMode, mediaTools,
+         cleaner, uninstaller, homebrew, appUpdates, screenshot, cameraPreview, radialMenu, scratchpad,
+         commandBar, screenRecorder, wallpaper, killProcess, portManager
     // Dynamic Island, then its extensions
     case notch, notchCalendar, notchNotifications, notchGestures, notchTimer, notchAccessories, notchLyrics,
          notchQueue, notchLiveEqualizer, notchDownloads, notchAgents, notchWatch, notchMascot
     // System monitor, one entry per metric family (temperatures live with
     // their parent metric: CPU temp with CPU, battery temp with power).
     case monitorCPU, monitorGPU, monitorMemory, monitorNetwork, monitorDisk, monitorPower, connectedDevices, fanControl
+
+    /// Every case, released or not; `allCases` leaves out the ones whose stage
+    /// has not come. A new case joins this list too.
+    static let everyCase: [AppFeature] = [
+        .switcher, .dockPreview, .dockClick, .windowMaximizer, .windowLayout, .autoQuit, .spacesOrder,
+        .scrollInverter, .scrollHorizontal, .scrollZoom, .focusFollowsMouse, .smoothScroll,
+        .linearScroll, .scrollSpeed, .mouseAcceleration, .mouseNavigation, .mouseButtonShortcuts,
+        .middleClick, .mouseClickDebounce, .keyboardDebounce, .textSnippets, .superKey,
+        .quitWindowProtection, .clipboardHistory, .pastePlain, .finderCutPaste, .finderRename,
+        .finderNewFile, .shelf, .urlCleaner, .diskImageInstaller, .mixer, .soundOutputSwitcher,
+        .audioPriority, .micMute, .musicBlock, .keepAwake, .brightness, .extraBrightness,
+        .bluetoothSleep, .quickLauncher, .quickToggles, .quitApps, .colorPicker, .screenOCR,
+        .cleaningMode, .mediaTools, .cleaner, .uninstaller, .homebrew, .appUpdates, .screenshot,
+        .cameraPreview, .radialMenu, .scratchpad, .commandBar, .screenRecorder, .wallpaper,
+        .killProcess, .portManager, .notch, .notchCalendar, .notchNotifications, .notchGestures,
+        .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads,
+        .notchAgents, .notchWatch, .notchMascot, .monitorCPU, .monitorGPU, .monitorMemory,
+        .monitorNetwork, .monitorDisk, .monitorPower, .connectedDevices, .fanControl,
+    ]
 }
 
 /// Hub sections, in display order.
 enum FeatureGroup: String, CaseIterable {
-    case clipboardFiles, sound, energyDisplay, tools, dynamicIsland, monitor
+    case windowsDock, mouseKeyboard, clipboardFiles, sound, energyDisplay, tools, dynamicIsland, monitor
 }
 
 /// System permissions surfaced by the hub's transparency portal.
@@ -66,7 +92,17 @@ extension AppFeature {
     func monitorsPermissionChanges(edgeSnapDisabledZones: String? = nil,
                                    boolFor: (String) -> Bool) -> Bool {
         switch self {
-        case .screenOCR, .screenshot, .commandBar, .screenRecorder, .notchWatch, .notchMascot:
+        case .windowLayout:
+            return boolFor(DefaultsKey.windowLayoutShortcutsEnabled)
+                || boolFor(DefaultsKey.windowGestureEnabled)
+                || (boolFor(DefaultsKey.windowEdgeSnapEnabled)
+                    && !WindowEdgeSnapZone.enabledZones(
+                        from: edgeSnapDisabledZones
+                    ).isEmpty)
+        // Watch asks when an area is chosen and checks on every reading. The
+        // companion uses no permission at all.
+        case .screenOCR, .cleaningMode, .screenshot, .commandBar, .screenRecorder, .wallpaper, .notchWatch,
+             .notchMascot, .finderNewFile:
             return false
         default:
             return true
@@ -84,14 +120,21 @@ extension AppFeature {
 
     var group: FeatureGroup {
         switch self {
-        case .clipboardHistory, .shelf:
+        case .switcher, .dockPreview, .dockClick, .windowMaximizer, .windowLayout, .autoQuit, .spacesOrder:
+            return .windowsDock
+        case .scrollInverter, .scrollHorizontal, .scrollZoom, .focusFollowsMouse, .smoothScroll, .linearScroll, .scrollSpeed, .mouseAcceleration, .mouseNavigation, .mouseButtonShortcuts, .middleClick,
+             .keyboardDebounce, .textSnippets, .superKey, .quitWindowProtection, .mouseClickDebounce:
+            return .mouseKeyboard
+        case .clipboardHistory, .pastePlain, .finderCutPaste, .finderRename, .finderNewFile, .shelf, .urlCleaner,
+             .diskImageInstaller:
             return .clipboardFiles
-        case .mixer, .micMute:
+        case .mixer, .soundOutputSwitcher, .audioPriority, .micMute, .musicBlock:
             return .sound
-        case .keepAwake, .brightness:
+        case .keepAwake, .brightness, .extraBrightness, .bluetoothSleep:
             return .energyDisplay
-        case .quickLauncher, .quickToggles, .colorPicker, .screenOCR, .mediaTools, .screenshot, .cameraPreview,
-             .scratchpad, .commandBar, .screenRecorder:
+        case .quickLauncher, .quickToggles, .quitApps, .colorPicker, .screenOCR, .cleaningMode, .mediaTools,
+             .cleaner, .uninstaller, .homebrew, .appUpdates, .screenshot, .cameraPreview, .radialMenu,
+             .scratchpad, .commandBar, .screenRecorder, .wallpaper, .killProcess, .portManager:
             return .tools
         case .notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories,
              .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchAgents, .notchWatch,
@@ -105,20 +148,64 @@ extension AppFeature {
 
     var symbolName: String {
         switch self {
+        case .switcher: return "rectangle.on.rectangle"
+        case .dockPreview: return "dock.rectangle"
+        case .dockClick: return "dock.arrow.down.rectangle"
+        case .windowMaximizer: return "arrow.up.left.and.arrow.down.right"
+        case .windowLayout: return "rectangle.3.group"
+        case .autoQuit: return "xmark.rectangle"
+        case .spacesOrder: return "rectangle.split.3x1"
+        case .scrollInverter: return "arrow.up.arrow.down"
+        case .scrollHorizontal: return "arrow.triangle.swap"
+        case .scrollZoom: return "plus.magnifyingglass"
+        case .focusFollowsMouse: return "cursorarrow.and.square.on.square.dashed"
+        case .smoothScroll: return "cursorarrow.motionlines"
+        case .linearScroll: return "arrow.up.and.down.text.horizontal"
+        case .scrollSpeed: return "gauge.with.dots.needle.67percent"
+        case .mouseAcceleration: return "cursorarrow.rays"
+        case .mouseNavigation: return "arrow.left.arrow.right"
+        case .mouseButtonShortcuts: return "button.programmable"
+        case .middleClick: return "hand.tap"
+        case .keyboardDebounce: return "keyboard"
+        case .textSnippets: return "text.append"
+        case .superKey:
+            return SuperKeySource.sanitized(
+                UserDefaults.standard.string(forKey: DefaultsKey.superKeySource)
+            ).systemImage
+        case .mouseClickDebounce: return "cursorarrow.click"
+        case .quitWindowProtection: return "shield.lefthalf.filled"
         case .clipboardHistory: return "doc.on.clipboard"
+        case .pastePlain: return "doc.plaintext"
+        case .finderCutPaste: return "scissors"
+        case .finderRename: return "pencil"
+        case .finderNewFile: return "doc.badge.plus"
         case .shelf: return "tray.full"
+        case .urlCleaner: return "link"
+        case .diskImageInstaller: return "externaldrive.badge.plus"
         case .mixer: return "speaker.wave.2"
+        case .soundOutputSwitcher: return "hifispeaker"
+        case .audioPriority: return "list.number"
         case .micMute: return "mic.slash"
+        case .musicBlock: return "music.note"
         case .keepAwake: return "moon.zzz.fill"
         case .brightness: return "display.2"
+        case .extraBrightness: return "sun.max.fill"
+        case .bluetoothSleep: return "wave.3.right.circle"
         case .quickLauncher: return "wand.and.rays"
         case .quickToggles: return "togglepower"
+        case .quitApps: return "xmark.app"
         case .colorPicker: return "eyedropper"
         case .screenOCR: return "text.viewfinder"
+        case .cleaningMode: return "bubbles.and.sparkles"
         case .mediaTools: return "photo.on.rectangle.angled"
+        case .cleaner: return "sparkles"
+        case .uninstaller: return "trash"
+        case .homebrew: return "shippingbox"
+        case .appUpdates: return "arrow.down.app"
         case .screenshot: return "camera.viewfinder"
         case .screenRecorder: return "record.circle"
         case .cameraPreview: return "web.camera"
+        case .wallpaper: return "photo.on.rectangle"
         case .notchGestures: return "hand.draw"
         case .notchTimer: return "timer"
         case .notchAccessories: return "battery.25percent"
@@ -132,8 +219,11 @@ extension AppFeature {
         case .notchWatch: return "eye"
         case .notchMascot: return "face.smiling"
         case .notch: return "macbook"
+        case .radialMenu: return "circle.grid.cross"
         case .scratchpad: return "note.text"
         case .commandBar: return "command"
+        case .killProcess: return "xmark.octagon"
+        case .portManager: return "network"
         case .monitorCPU: return "cpu"
         case .monitorGPU: return "rectangle.connected.to.line.below"
         case .monitorMemory: return "memorychip"
@@ -147,7 +237,7 @@ extension AppFeature {
 
     var availabilityKey: String { DefaultsKey.featureAvailable(rawValue) }
 
-    var isBeta: Bool { self == .fanControl }
+    var isBeta: Bool { self == .fanControl || self == .killProcess }
 
     /// Availability read straight from defaults. Existing features stay
     /// available on update; explicit beta opt-ins may start unavailable.
@@ -156,7 +246,7 @@ extension AppFeature {
     }
 
     func isAvailable(in defaults: UserDefaults) -> Bool {
-        defaults.bool(forKey: availabilityKey)
+        isReleased && defaults.bool(forKey: availabilityKey)
     }
 
     /// The feature's own enable keys; any one being true means the feature is
@@ -165,6 +255,33 @@ extension AppFeature {
     /// the permissions portal.
     var enabledKeys: [String] {
         switch self {
+        case .switcher: return [DefaultsKey.switcherEnabled]
+        case .dockPreview: return [DefaultsKey.dockPreviewEnabled]
+        case .dockClick: return [DefaultsKey.dockClickMinimize,
+                                 DefaultsKey.dockClickHide,
+                                 DefaultsKey.dockClickCycleWindows]
+        case .windowMaximizer: return [DefaultsKey.windowMaximizeEnabled]
+        case .autoQuit: return [DefaultsKey.autoQuitEnabled]
+        case .spacesOrder: return [DefaultsKey.spacesOrderEnabled]
+        case .scrollInverter: return [DefaultsKey.scrollInverterEnabled,
+                                      DefaultsKey.scrollInverterHorizontalEnabled]
+        case .scrollHorizontal: return [DefaultsKey.scrollHorizontalEnabled]
+        case .scrollZoom: return [DefaultsKey.pinchZoomEnabled]
+        case .focusFollowsMouse: return [DefaultsKey.focusFollowsMouseEnabled]
+        case .smoothScroll: return [DefaultsKey.smoothScrollEnabled]
+        case .linearScroll: return [DefaultsKey.linearScrollEnabled]
+        case .scrollSpeed: return [DefaultsKey.scrollSpeedEnabled]
+        case .mouseAcceleration: return [DefaultsKey.mouseAccelerationDisabled]
+        case .mouseNavigation: return [DefaultsKey.mouseNavigationEnabled]
+        case .mouseButtonShortcuts: return [DefaultsKey.mouseButtonShortcutsEnabled,
+                                            DefaultsKey.mouseSpacesGestureEnabled]
+        case .middleClick: return [DefaultsKey.middleClickEnabled]
+        case .keyboardDebounce: return [DefaultsKey.keyboardDebounceEnabled]
+        case .quitWindowProtection:
+            return [DefaultsKey.quitProtectionQuitEnabled, DefaultsKey.quitProtectionCloseEnabled]
+        case .textSnippets: return [DefaultsKey.textSnippetsEnabled, DefaultsKey.snippetLibraryEnabled]
+        case .superKey: return [DefaultsKey.superKeyEnabled]
+        case .mouseClickDebounce: return [DefaultsKey.mouseClickDebounceEnabled]
         case .notchGestures: return [DefaultsKey.notchGesturesEnabled]
         case .notchTimer: return [DefaultsKey.notchTimerEnabled]
         case .notchAccessories: return [DefaultsKey.notchAccessoriesEnabled]
@@ -178,12 +295,28 @@ extension AppFeature {
         case .notchWatch: return [DefaultsKey.notchWatchEnabled]
         case .notchMascot: return [DefaultsKey.notchMascotEnabled]
         case .notch: return [DefaultsKey.notchEnabled]
+        case .radialMenu: return [DefaultsKey.radialMenuEnabled]
         case .clipboardHistory: return [DefaultsKey.clipboardHistoryEnabled]
+        case .pastePlain: return [DefaultsKey.pastePlainEnabled]
+        case .finderCutPaste: return [DefaultsKey.finderCutPasteEnabled,
+                                      DefaultsKey.finderPasteImageAsFile]
+        case .finderRename: return [DefaultsKey.finderRenameEnabled]
+        case .finderNewFile: return [DefaultsKey.finderNewFileEnabled]
         case .shelf: return [DefaultsKey.shelfEnabled]
+        case .urlCleaner: return [DefaultsKey.urlCleanerEnabled]
+        case .soundOutputSwitcher: return [DefaultsKey.soundOutputSwitcherEnabled]
+        case .audioPriority: return [DefaultsKey.audioPriorityOutputEnabled,
+                                     DefaultsKey.audioPriorityInputEnabled]
+        case .musicBlock: return [DefaultsKey.musicBlockEnabled]
         case .brightness: return [DefaultsKey.brightnessControlEnabled]
-        case .mixer, .micMute, .keepAwake, .quickLauncher, .quickToggles, .colorPicker, .screenOCR, .mediaTools,
-             .screenshot, .cameraPreview, .scratchpad, .commandBar, .screenRecorder, .monitorCPU, .monitorGPU,
-             .monitorMemory, .monitorNetwork, .monitorDisk, .monitorPower, .connectedDevices, .fanControl:
+        case .extraBrightness: return [DefaultsKey.extraBrightnessEnabled]
+        case .bluetoothSleep: return [DefaultsKey.bluetoothSleepEnabled]
+        case .windowLayout, .diskImageInstaller, .mixer, .micMute, .keepAwake,
+             .quickLauncher, .quickToggles, .quitApps, .colorPicker, .screenOCR, .cleaningMode, .mediaTools,
+             .cleaner, .uninstaller, .homebrew, .appUpdates, .screenshot, .cameraPreview, .scratchpad,
+             .commandBar, .screenRecorder, .wallpaper, .killProcess, .portManager,
+             .monitorCPU, .monitorGPU, .monitorMemory, .monitorNetwork, .monitorDisk, .monitorPower,
+             .connectedDevices, .fanControl:
             return []
         }
     }
@@ -195,6 +328,8 @@ extension AppFeature {
     /// first song, so only the user's own switch turns it on.
     private var initialEnableKeys: [String] {
         switch self {
+        case .windowLayout: return [DefaultsKey.windowLayoutShortcutsEnabled]
+        case .audioPriority: return enabledKeys
         case .notchLiveEqualizer: return []
         default: return enabledKeys.first.map { [$0] } ?? []
         }
@@ -203,7 +338,11 @@ extension AppFeature {
     /// Registered defaults are visible through `object(forKey:)`, so only the
     /// persistent domain can tell a fresh install from a saved off choice.
     func enableOnFirstInstall(in defaults: UserDefaults, savedValues: [String: Any]) {
-        let choices = enabledKeys
+        let choices = self == .windowLayout
+            ? [DefaultsKey.windowLayoutShortcutsEnabled, DefaultsKey.windowDirectionalEnabled,
+               DefaultsKey.pointerDisplayEnabled, DefaultsKey.windowEdgeSnapEnabled,
+               DefaultsKey.windowGestureEnabled]
+            : enabledKeys
         guard !choices.contains(where: { savedValues[$0] != nil }) else { return }
         for key in initialEnableKeys {
             defaults.set(true, forKey: key)
@@ -234,9 +373,26 @@ extension AppFeature {
         case .notchNotifications: return [.accessibility]
         case .notchCalendar: return [.calendar]
         case .notch: return [.accessibility, .automationPlayback]
-        case .commandBar:
+        case .mouseAcceleration, .spacesOrder:
+            return []
+        case .scrollInverter, .scrollHorizontal, .scrollZoom, .focusFollowsMouse, .smoothScroll, .linearScroll, .scrollSpeed, .mouseNavigation, .mouseButtonShortcuts, .middleClick,
+             .keyboardDebounce, .textSnippets, .superKey, .mouseClickDebounce,
+             .dockClick, .windowMaximizer, .windowLayout,
+             .autoQuit, .quitWindowProtection, .cleaningMode, .pastePlain, .radialMenu,
+             // The bar reads other apps' menus and windows and types at the
+             // caret, all of it through Accessibility.
+             .commandBar:
             return [.accessibility]
+        case .finderCutPaste: return [.accessibility, .automationFinder]
+        case .finderRename: return [.accessibility]
+        // Finder extension approval is handled in its settings section; file
+        // access is contextual and macOS enforces it for the selected folder.
+        case .finderNewFile: return [.filesAndFolders]
+        // Only emptying the Trash asks the Finder; every other quick toggle
+        // (dark mode included) works without a permission.
         case .quickToggles: return [.automationFinder]
+        case .switcher: return [.accessibility, .screenRecording]
+        case .dockPreview: return [.accessibility, .screenRecording]
         case .screenOCR: return [.screenRecording]
         case .screenshot: return [.screenRecording]
         // The sound of the Mac is read through an audio grant of its own.
@@ -246,10 +402,21 @@ extension AppFeature {
         case .cameraPreview: return [.camera]
         case .keepAwake: return [.accessibility]
         case .brightness: return [.accessibility]
+        case .cleaner: return [.fullDiskAccess, .filesAndFolders, .notifications]
+        case .uninstaller: return [.fullDiskAccess, .automationFinder]
+        case .homebrew: return [.appManagement]
+        case .appUpdates: return [.notifications, .appManagement]
+        case .diskImageInstaller: return [.appManagement]
         case .mixer: return [.audioCapture, .accessibility]
+        case .musicBlock: return [.accessibility]
         case .monitorCPU, .monitorMemory, .monitorDisk, .monitorPower: return [.notifications]
-        case .clipboardHistory, .shelf, .quickLauncher, .colorPicker, .micMute, .mediaTools, .scratchpad,
-             .monitorGPU, .monitorNetwork, .connectedDevices, .fanControl:
+        case .clipboardHistory, .shelf, .urlCleaner,
+             .soundOutputSwitcher, .audioPriority,
+             .extraBrightness, .bluetoothSleep, .quickLauncher, .colorPicker, .micMute, .mediaTools,
+             .scratchpad, .wallpaper, .monitorGPU, .monitorNetwork, .connectedDevices, .fanControl, .killProcess,
+             .portManager,
+             // Each app gets the ordinary quit request it would from its own menu.
+             .quitApps:
             return []
         }
     }
@@ -259,7 +426,9 @@ extension AppFeature {
     /// is actually used.
     var onboardingPermissions: [AppPermission] {
         switch self {
-        case .keepAwake, .brightness, .quickToggles, .mixer, .cameraPreview, .micMute, .notchWatch:
+        case .keepAwake, .brightness, .radialMenu, .quickToggles, .cleaner,
+             .uninstaller, .homebrew, .appUpdates, .mixer, .cameraPreview,
+             .micMute, .musicBlock, .notchWatch:
             return []
         default:
             return permissions.filter { $0 == .accessibility || $0 == .screenRecording }
@@ -294,10 +463,10 @@ extension AppFeature {
     /// the shelf behind the island's file tray, the radial menu, and the
     /// switcher and text snippets that feed the Command Bar.
     static let offeredWhenNeverSwitchedOn: [AppFeature] = [
-        
-        
-        
-        
+        .dockPreview, .dockClick, .windowMaximizer, .autoQuit,
+        .scrollInverter, .linearScroll, .focusFollowsMouse, .mouseAcceleration, .mouseNavigation,
+        .mouseButtonShortcuts, .middleClick, .keyboardDebounce, .mouseClickDebounce, .superKey,
+        .finderCutPaste,
     ]
 
     /// Installed features from that list whose switches are off and were never
@@ -330,14 +499,22 @@ extension AppFeature {
     /// that copies its parent's availability instead.
     var installedByDefault: Bool {
         switch self {
-        case .clipboardHistory, .shelf, .mixer, .micMute, .keepAwake, .brightness, .quickLauncher, .quickToggles,
-             .colorPicker, .screenOCR, .mediaTools, .screenshot, .cameraPreview, .scratchpad, .commandBar,
-             .screenRecorder, .notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer,
-             .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchAgents,
-             .notchWatch, .monitorCPU, .monitorGPU, .monitorMemory, .monitorNetwork, .monitorDisk, .monitorPower,
+        case .clipboardHistory, .shelf, .mixer, .micMute, .keepAwake, .brightness,
+             .quickLauncher, .quickToggles, .colorPicker, .screenOCR, .mediaTools, .screenshot, .cameraPreview,
+             .scratchpad, .commandBar, .screenRecorder,
+             .notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories,
+             .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchAgents, .notchWatch,
+             .monitorCPU, .monitorGPU, .monitorMemory, .monitorNetwork, .monitorDisk, .monitorPower,
              .connectedDevices:
             return true
-        case .fanControl, .notchMascot:
+        case .switcher, .dockPreview, .dockClick, .windowMaximizer, .windowLayout, .autoQuit, .spacesOrder,
+             .scrollInverter, .scrollHorizontal, .scrollZoom, .focusFollowsMouse, .smoothScroll, .linearScroll,
+             .scrollSpeed, .mouseAcceleration, .mouseNavigation, .mouseButtonShortcuts, .middleClick,
+             .mouseClickDebounce, .keyboardDebounce, .textSnippets, .superKey, .quitWindowProtection,
+             .pastePlain, .finderCutPaste, .finderRename, .finderNewFile, .urlCleaner, .diskImageInstaller,
+             .soundOutputSwitcher, .audioPriority, .musicBlock, .extraBrightness, .bluetoothSleep,
+             .quitApps, .cleaningMode, .cleaner, .uninstaller, .homebrew, .appUpdates, .radialMenu, .wallpaper,
+             .killProcess, .portManager, .fanControl, .notchMascot:
             return false
         }
     }
@@ -363,6 +540,8 @@ extension AppFeature {
             switch (feature, permission) {
             case (.notch, .automationPlayback):
                 return !(stringFor(DefaultsKey.notchHiddenModules) ?? "").split(separator: ",").contains("music")
+            case (.switcher, .screenRecording):
+                return !boolFor(DefaultsKey.switcherSimpleMode)
             case (.notchWatch, .screenRecording):
                 return isAvailable(.notch) && boolFor(DefaultsKey.notchEnabled)
                     && !(stringFor(DefaultsKey.notchHiddenModules) ?? "").split(separator: ",").contains("watch")
@@ -382,6 +561,14 @@ extension AppFeature {
                     || (boolFor(DefaultsKey.notchBrightness) && isAvailable(.brightness)
                         && boolFor(DefaultsKey.brightnessControlEnabled))
                     || (boolFor(DefaultsKey.notchClipboardWindow) && isAvailable(.clipboardHistory))
+            case (.radialMenu, .accessibility):
+                if let profiles = dataFor(DefaultsKey.radialMenuProfiles) {
+                    return RadialMenuSupport.needsAccessibility(RadialMenuSupport.decodeProfiles(profiles))
+                }
+                return RadialMenuSupport.needsAccessibility(
+                    RadialMenuSupport.decode(dataFor(DefaultsKey.radialMenuItems)))
+                    || RadialMenuMouseTrigger.sanitized(
+                        stringFor(DefaultsKey.radialMenuMouseButton)) != .off
             case (.keepAwake, .accessibility):
                 return boolFor(DefaultsKey.keepAwakeMouseJiggleEnabled)
             case (.mixer, .accessibility):
@@ -400,6 +587,20 @@ extension AppFeature {
             case (.monitorPower, .notifications):
                 return boolFor(DefaultsKey.monitorAlertBattery)
                     || boolFor(DefaultsKey.monitorAlertBatteryTemperature)
+            case (.appUpdates, .notifications):
+                return AppUpdatesSupport.CheckFrequency
+                    .sanitized(stringFor(DefaultsKey.appUpdatesCheckFrequency)) != .off
+                    && boolFor(DefaultsKey.appUpdatesNotify)
+            case (.cleaner, .filesAndFolders):
+                return boolFor(DefaultsKey.whatsAppDownloadsEnabled)
+            case (.cleaner, .notifications):
+                let cleanerNotifies = (stringFor(DefaultsKey.cleanerScheduleFrequency) ?? "off") != "off"
+                    && boolFor(DefaultsKey.cleanerScheduleNotify)
+                let whatsAppNotifies = boolFor(DefaultsKey.whatsAppDownloadsEnabled)
+                    && (boolFor(DefaultsKey.whatsAppDownloadsAutomaticEnabled)
+                        || boolFor(DefaultsKey.whatsAppOrganizerEnabled))
+                    && boolFor(DefaultsKey.whatsAppDownloadsNotify)
+                return cleanerNotifies || whatsAppNotifies
             case (.notchLiveEqualizer, .audioCapture):
                 return isAvailable(.notch) && boolFor(DefaultsKey.notchEnabled)
                     && !(stringFor(DefaultsKey.notchHiddenModules) ?? "").split(separator: ",").contains("music")
@@ -436,7 +637,7 @@ extension AppFeature {
     static func activeFeatures(using permission: AppPermission,
                                defaults: UserDefaults = .standard) -> [AppFeature] {
         activeFeatures(using: permission,
-                       isAvailable: { defaults.bool(forKey: $0.availabilityKey) },
+                       isAvailable: { $0.isAvailable(in: defaults) },
                        boolFor: { defaults.bool(forKey: $0) },
                        stringFor: { defaults.string(forKey: $0) },
                        dataFor: { defaults.data(forKey: $0) })

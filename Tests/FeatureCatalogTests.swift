@@ -41,44 +41,156 @@ enum FeatureCatalogTests {
         let escapeKeyCode: Int64 = 53
 
         // Five deliberate Escape taps unlock, on the fifth.
+        var taps = CleaningUnlockCounter(requiredKeyCode: escapeKeyCode, threshold: 5, pressWindow: 2.0)
         var tapUnlock = false
         for (i, t) in [0.0, 0.3, 0.6, 0.9, 1.2].enumerated() {
+            tapUnlock = taps.registerKeyDown(code: escapeKeyCode, time: t, isRepeat: false)
             if i < 4 { suite.expect(!tapUnlock, "no unlock before the fifth tap (\(i + 1))") }
         }
+        suite.expect(tapUnlock, "five Escape taps unlock")
+        suite.expect(taps.progress == 5, "progress reaches the threshold")
 
         // Wiping other keys cannot make progress toward unlock.
+        var wipe = CleaningUnlockCounter(requiredKeyCode: escapeKeyCode, threshold: 5, pressWindow: 2.0)
         var wipeUnlock = false
         for (i, code) in [Int64(10), 11, 12, 13, 14, 15, 16, 17].enumerated() {
+            if wipe.registerKeyDown(code: code, time: Double(i) * 0.1, isRepeat: false) { wipeUnlock = true }
         }
         suite.expect(!wipeUnlock, "wiping other keys never unlocks")
+        suite.expect(wipe.progress == 0, "other keys make no unlock progress")
 
         // A different key mid-streak resets the count completely.
+        var streak = CleaningUnlockCounter(requiredKeyCode: escapeKeyCode, threshold: 5, pressWindow: 2.0)
+        _ = streak.registerKeyDown(code: escapeKeyCode, time: 0.0, isRepeat: false)
+        _ = streak.registerKeyDown(code: escapeKeyCode, time: 0.2, isRepeat: false)
+        _ = streak.registerKeyDown(code: escapeKeyCode, time: 0.4, isRepeat: false)
+        _ = streak.registerKeyDown(code: 8, time: 0.6, isRepeat: false)
+        suite.expect(streak.progress == 0, "a different key mid-streak clears progress")
 
         // Auto-repeat (holding Escape) is ignored, so resting on it can't unlock.
+        var held = CleaningUnlockCounter(requiredKeyCode: escapeKeyCode, threshold: 5, pressWindow: 2.0)
         var heldUnlock = false
         for i in 0..<10 {
+            if held.registerKeyDown(code: escapeKeyCode, time: Double(i) * 0.1, isRepeat: true) { heldUnlock = true }
         }
         suite.expect(!heldUnlock, "auto-repeat never unlocks")
+        suite.expect(held.progress == 0, "auto-repeat does not advance progress")
 
         // A pause longer than the window restarts the count.
+        var paused = CleaningUnlockCounter(requiredKeyCode: escapeKeyCode, threshold: 5, pressWindow: 2.0)
+        _ = paused.registerKeyDown(code: escapeKeyCode, time: 0.0, isRepeat: false)
+        _ = paused.registerKeyDown(code: escapeKeyCode, time: 0.5, isRepeat: false)
+        suite.expect(paused.progress == 2, "presses within the window accumulate")
+        _ = paused.registerKeyDown(code: escapeKeyCode, time: 10.0, isRepeat: false)
+        suite.expect(paused.progress == 1, "a pause beyond the window restarts the count")
 
         // reset() clears everything.
+        var cleared = CleaningUnlockCounter(requiredKeyCode: escapeKeyCode, threshold: 5, pressWindow: 2.0)
+        _ = cleared.registerKeyDown(code: escapeKeyCode, time: 0.0, isRepeat: false)
+        _ = cleared.registerKeyDown(code: escapeKeyCode, time: 0.2, isRepeat: false)
+        suite.expect(cleared.progress == 2, "progress accumulates before reset")
+        cleared.reset()
+        suite.expect(cleared.progress == 0, "reset clears progress")
+        let afterReset2 = cleared.registerKeyDown(code: escapeKeyCode, time: 0.4, isRepeat: false)
+        suite.expect(!afterReset2 && cleared.progress == 1, "after reset Escape starts fresh at 1")
 
         // Modifiers are the keys nearest Escape, so a cloth reaches them first.
         // They arrive as flags-changed events, which the tap feeds here too, and
         // one physical press reports twice — once down, once up. Both are resets.
+        var smeared = CleaningUnlockCounter(requiredKeyCode: escapeKeyCode, threshold: 5, pressWindow: 6.0)
         let leftShiftKeyCode: Int64 = 56
         var smearedUnlock = false
         for t in [0.0, 0.5, 1.0, 1.5] {
+            if smeared.registerKeyDown(code: escapeKeyCode, time: t, isRepeat: false) { smearedUnlock = true }
         }
+        suite.expect(smeared.progress == 4, "four Escapes stop one short of the threshold")
+        _ = smeared.registerKeyDown(code: leftShiftKeyCode, time: 2.0, isRepeat: false)
+        suite.expect(smeared.progress == 0, "a modifier going down clears the Escape count")
+        _ = smeared.registerKeyDown(code: leftShiftKeyCode, time: 2.1, isRepeat: false)
+        suite.expect(smeared.progress == 0, "the modifier's release resets again, idempotently")
+        if smeared.registerKeyDown(code: escapeKeyCode, time: 2.5, isRepeat: false) { smearedUnlock = true }
+        suite.expect(!smearedUnlock && smeared.progress == 1,
+               "four Escapes with a modifier in between never unlock; the next Escape starts at 1")
 
         // User-requested teardown waits only for real releases corresponding
         // to mouse-down events observed while Cleaning Mode was active.
+        var cleaningMouseGate = CleaningMouseReleaseGate()
+        cleaningMouseGate.buttonDown(0)
+        suite.expect(!cleaningMouseGate.requestDeactivation(),
+               "cleaning teardown waits when the primary button went down while the overlay was active")
+        suite.expect(!cleaningMouseGate.buttonUp(1),
+               "an unrelated release cannot complete a pending cleaning teardown")
+        suite.expect(cleaningMouseGate.buttonUp(0),
+               "the matching physical release completes the pending cleaning teardown")
+        suite.expect(cleaningMouseGate.deactivationPending,
+               "the cleaning unlock request remains pending until teardown runs")
+        suite.expect(cleaningMouseGate.requestDeactivation(),
+               "cleaning teardown is immediate when no tracked button is held")
 
+        cleaningMouseGate.reset()
+        cleaningMouseGate.buttonDown(0)
+        cleaningMouseGate.buttonDown(2)
+        suite.expect(!cleaningMouseGate.requestDeactivation(),
+               "cleaning teardown waits for every tracked mouse button")
+        suite.expect(!cleaningMouseGate.buttonUp(0),
+               "releasing one of several held buttons keeps cleaning teardown pending")
+        suite.expect(cleaningMouseGate.buttonUp(2),
+               "the last matching release completes a multi-button cleaning teardown")
 
+        cleaningMouseGate.reset()
+        cleaningMouseGate.buttonDown(0)
+        suite.expect(!cleaningMouseGate.buttonUp(0),
+               "a normal click completed before deactivation never schedules teardown by itself")
+        suite.expect(cleaningMouseGate.requestDeactivation(),
+               "a completed click leaves no stale held-button state")
+        cleaningMouseGate.buttonDown(0)
+        _ = cleaningMouseGate.requestDeactivation()
+        cleaningMouseGate.reset()
+        suite.expect(cleaningMouseGate.pressedButtons.isEmpty && !cleaningMouseGate.deactivationPending,
+               "forced cleaning teardown clears tracked mouse lifecycle state")
 
+        var queuedCleaningMouseGate = CleaningMouseReleaseGate()
+        suite.expect(queuedCleaningMouseGate.requestDeactivation(),
+               "cleaning teardown can be queued when no button is held")
+        queuedCleaningMouseGate.buttonDown(0)
+        suite.expect(queuedCleaningMouseGate.deactivationPending
+                && !queuedCleaningMouseGate.pressedButtons.isEmpty,
+               "a new press before queued teardown is still tracked")
+        suite.expect(!queuedCleaningMouseGate.buttonUp(1),
+               "an unrelated release cannot finish a newly tracked press")
+        suite.expect(queuedCleaningMouseGate.buttonUp(0),
+               "the new press must receive its matching release")
+        queuedCleaningMouseGate.buttonDown(2)
+        suite.expect(queuedCleaningMouseGate.deactivationPending
+                && !queuedCleaningMouseGate.pressedButtons.isEmpty,
+               "a press after the last release still postpones queued teardown")
+        suite.expect(queuedCleaningMouseGate.buttonUp(2),
+               "the final new press also needs its matching release")
 
+        var disabledTapMouseGate = CleaningMouseReleaseGate()
+        disabledTapMouseGate.buttonDown(0)
+        _ = disabledTapMouseGate.requestDeactivation()
+        disabledTapMouseGate.invalidateTrackedPresses()
+        suite.expect(disabledTapMouseGate.pressedButtons.isEmpty
+                && disabledTapMouseGate.deactivationPending,
+               "a tap gap forgets stale presses without losing the unlock request")
+        disabledTapMouseGate.buttonDown(1)
+        suite.expect(!disabledTapMouseGate.buttonUp(0),
+               "a release from before the tap gap cannot finish a new press")
+        suite.expect(disabledTapMouseGate.buttonUp(1),
+               "a fresh press after the tap gap still needs its own release")
 
+        var expiredWaitGate = CleaningMouseReleaseGate()
+        expiredWaitGate.buttonDown(1)
+        suite.expect(!expiredWaitGate.requestDeactivation() && expiredWaitGate.releaseWaitExpired()
+                && expiredWaitGate.pressedButtons.isEmpty && expiredWaitGate.deactivationPending,
+               "an unlock stops waiting for a release that never arrives once the wait runs out")
+        var idleWaitGate = CleaningMouseReleaseGate()
+        idleWaitGate.buttonDown(0)
+        suite.expect(!idleWaitGate.releaseWaitExpired() && idleWaitGate.pressedButtons == [0],
+               "the wait limit leaves presses alone when no unlock was asked for")
+        suite.expect(CleaningMouseReleaseGate.releaseWaitLimit > 0 && CleaningMouseReleaseGate.releaseWaitLimit <= 10,
+               "a pending cleaning unlock has a short maximum wait")
 
         // The counters above build their own windows, so nothing else here
         // fails if the shipped constant regresses. Pin it at the source: the
@@ -91,12 +203,24 @@ enum FeatureCatalogTests {
             .components(separatedBy: "\n")
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
             .joined(separator: "\n")
+        suite.expect(!cleaningCode.isEmpty && cleaningCode.contains("pressWindow: 6.0"),
+               "the shipped unlock counter keeps the forgiving 6s press window")
 
         suite.expect(!cleaningCode.contains("CGEvent(mouseEventSource:"),
                "Cleaning Mode never synthesizes a global mouse release")
         suite.expect(!cleaningCode.contains("pressedMouseButtons")
                 && !cleaningCode.contains("CGEventSource.buttonState"),
                "Cleaning Mode does not infer ownership from a global button-state snapshot")
+        suite.expect(cleaningCode.contains("let shouldFinishUserDeactivation = mouseReleaseGate.deactivationPending")
+                && cleaningCode.contains("mouseReleaseGate.invalidateTrackedPresses()")
+                && cleaningCode.contains("if shouldFinishUserDeactivation {"),
+               "disabled-tap recovery invalidates stale mouse state and preserves a pending user unlock")
+        suite.expect(cleaningCode.contains("self.mouseReleaseGate.deactivationPending,")
+                && cleaningCode.contains("self.mouseReleaseGate.pressedButtons.isEmpty else { return }"),
+               "queued cleaning teardown rechecks the current press state")
+        suite.expect(cleaningCode.contains("armReleaseDeadline()\n        guard mouseReleaseGate.requestDeactivation()")
+                && cleaningCode.contains("releaseDeadline?.cancel()"),
+               "every user unlock arms the release deadline and teardown cancels it")
 
         // The counter above cannot see how events reach it, and the real HID
         // gesture is not reproducible headlessly. Pin the two properties of the
@@ -130,30 +254,133 @@ enum FeatureCatalogTests {
                 leakedEvents.append("CleaningModeManager.swift:\(number)")
             }
         }
+        suite.expect(modifiersReachCounter,
+               "flags-changed events feed the unlock counter, so modifiers reset the Escape count")
+        suite.expect(handlerStart != nil
+               && leakedEvents.isEmpty
+               && passThroughReturns == 2
+               && cleaningCode.contains("if handleMouseButton(type: type, event: event)"),
+               "the cleaning tap swallows locked input while mouse events and disabled-session recovery pass through: \(leakedEvents)")
+        suite.expect(cleaningCode.contains("self.deactivate(restoreSuspendedFeatures: false)")
+                && cleaningCode.contains("shouldRestoreSuspendedFeaturesOnSessionReturn = true")
+                && cleaningCode.contains("self.resumeSuspendedFeatures()")
+                && cleaningCode.contains("guard restoreSuspendedFeatures else {"),
+               "Cleaning Mode restores suspended taps only after its login session returns")
 
         func systemKeyData(keyCode: Int, state: Int, repeatFlag: Bool = false) -> Int {
             Int((UInt32(keyCode) << 16) | (UInt32(state) << 8) | (repeatFlag ? 1 : 0))
         }
 
+        let brightnessDown = CleaningSystemKeyEvent.decode(
+            subtype: CleaningSystemKeyEvent.auxiliaryControlButtonsSubtype,
+            data1: systemKeyData(keyCode: 3, state: CleaningSystemKeyEvent.keyDownState)
+        )
+        suite.expect(brightnessDown?.isKeyDown == true && brightnessDown?.isRepeat == false,
+               "brightness key down is decoded from system-defined events")
 
+        let volumeUpRepeat = CleaningSystemKeyEvent.decode(
+            subtype: CleaningSystemKeyEvent.auxiliaryControlButtonsSubtype,
+            data1: systemKeyData(keyCode: 0, state: CleaningSystemKeyEvent.keyDownState, repeatFlag: true)
+        )
+        suite.expect(volumeUpRepeat?.isKeyDown == true && volumeUpRepeat?.isRepeat == true,
+               "system-defined auto-repeat is preserved")
 
+        let mediaNextUp = CleaningSystemKeyEvent.decode(
+            subtype: CleaningSystemKeyEvent.auxiliaryControlButtonsSubtype,
+            data1: systemKeyData(keyCode: 17, state: CleaningSystemKeyEvent.keyUpState)
+        )
+        suite.expect(mediaNextUp?.isKeyDown == false,
+               "system-defined key up is decoded without advancing unlock")
 
+        let powerKey = CleaningSystemKeyEvent.decode(
+            subtype: CleaningSystemKeyEvent.powerKeySubtype,
+            data1: 0
+        )
+        suite.expect(powerKey?.isKeyDown == true && powerKey?.isRepeat == false,
+               "power and lock key system events are recognized")
 
+        let unrelatedSystemEvent = CleaningSystemKeyEvent.decode(subtype: 99, data1: 0)
+        suite.expect(unrelatedSystemEvent == nil, "unrelated system-defined events do not count as unlock keys")
 
         // MARK: Music launch blocker
 
         func musicKeyData(keyCode: Int, state: Int = 10, repeatFlag: Bool = false) -> Int {
             Int((UInt32(keyCode) << 16) | (UInt32(state) << 8) | (repeatFlag ? 1 : 0))
         }
+        suite.expect(MusicLaunchSupport.isMusicLaunchTrigger(
+            subtype: MusicLaunchSupport.auxiliaryControlButtonsSubtype,
+            data1: musicKeyData(keyCode: Int(MusicLaunchSupport.playPauseKeyCode))),
+               "play/pause arms the music-app blocker")
+        suite.expect(MusicLaunchSupport.isMusicLaunchTrigger(
+            subtype: MusicLaunchSupport.auxiliaryControlButtonsSubtype,
+            data1: musicKeyData(keyCode: Int(MusicLaunchSupport.nextTrackKeyCode))),
+               "next track arms the music-app blocker")
+        suite.expect(MusicLaunchSupport.isMusicLaunchTrigger(
+            subtype: MusicLaunchSupport.auxiliaryControlButtonsSubtype,
+            data1: musicKeyData(keyCode: Int(MusicLaunchSupport.previousTrackKeyCode))),
+               "previous track arms the music-app blocker")
+        suite.expect(MusicLaunchSupport.isMusicLaunchTrigger(
+            subtype: MusicLaunchSupport.auxiliaryControlButtonsSubtype,
+            data1: musicKeyData(keyCode: Int(MusicLaunchSupport.fastForwardKeyCode))),
+               "fast-forward arms the music-app blocker")
+        suite.expect(MusicLaunchSupport.isMusicLaunchTrigger(
+            subtype: MusicLaunchSupport.auxiliaryControlButtonsSubtype,
+            data1: musicKeyData(keyCode: Int(MusicLaunchSupport.rewindKeyCode))),
+               "rewind arms the music-app blocker")
+        suite.expect(!MusicLaunchSupport.isMusicLaunchTrigger(
+            subtype: MusicLaunchSupport.auxiliaryControlButtonsSubtype,
+            data1: musicKeyData(keyCode: Int(MusicLaunchSupport.playPauseKeyCode), state: 11)),
+               "a media-key release does not arm the blocker")
+        suite.expect(!MusicLaunchSupport.isMusicLaunchTrigger(
+            subtype: MusicLaunchSupport.auxiliaryControlButtonsSubtype,
+            data1: musicKeyData(keyCode: Int(MusicLaunchSupport.playPauseKeyCode), repeatFlag: true)),
+               "auto-repeat does not re-arm the blocker")
+        suite.expect(!MusicLaunchSupport.isMusicLaunchTrigger(
+            subtype: MusicLaunchSupport.auxiliaryControlButtonsSubtype,
+            data1: musicKeyData(keyCode: 0)),
+               "volume keys do not arm the blocker")
+        suite.expect(!MusicLaunchSupport.isMusicLaunchTrigger(
+            subtype: MusicLaunchSupport.auxiliaryControlButtonsSubtype,
+            data1: musicKeyData(keyCode: 2)),
+               "brightness keys do not arm the blocker")
+        suite.expect(!MusicLaunchSupport.isMusicLaunchTrigger(subtype: 1, data1: musicKeyData(keyCode: 16)),
+               "other system-defined subtypes do not arm the blocker")
+        suite.expect(MusicLaunchSupport.shouldBlockLaunch(
+            now: 10, lastTriggerAt: 9.5, secondsSinceUserGesture: 1),
+               "an observed media key newer than the user's last gesture can block a launch")
+        suite.expect(MusicLaunchSupport.shouldBlockLaunch(
+            now: 10, lastTriggerAt: 8, secondsSinceUserGesture: 3),
+               "a media key on the arm-window edge is still evidence")
         for age in [0.0, 0.3, 2, 2.1, 100, .infinity] {
+            suite.expect(!MusicLaunchSupport.shouldBlockLaunch(
+                now: 10, lastTriggerAt: nil, secondsSinceUserGesture: age),
+                   "voice, automation, login and unobserved headphone commands remain open without a media key")
         }
+        suite.expect(!MusicLaunchSupport.shouldBlockLaunch(
+            now: 10, lastTriggerAt: 7.9, secondsSinceUserGesture: 100),
+               "idle time cannot revive an expired media key")
         for age in [0.0, 0.1, 0.5] {
+            suite.expect(!MusicLaunchSupport.shouldBlockLaunch(
+                now: 10, lastTriggerAt: 9.5, secondsSinceUserGesture: age),
+                   "a newer or simultaneous click or ordinary key takes precedence over the media key")
         }
+        suite.expect(MusicLaunchSupport.shouldBlockLaunch(
+            now: 10, lastTriggerAt: 9.5, secondsSinceUserGesture: .infinity),
+               "a real media key is still useful before the session's first ordinary gesture")
         for now in [-1.0, .nan, .infinity, -.infinity] {
+            suite.expect(!MusicLaunchSupport.shouldBlockLaunch(
+                now: now, lastTriggerAt: 0, secondsSinceUserGesture: .infinity),
+                   "an invalid current clock cannot justify terminating an app")
         }
         for trigger in [-1.0, 11, .nan, .infinity, -.infinity] {
+            suite.expect(!MusicLaunchSupport.shouldBlockLaunch(
+                now: 10, lastTriggerAt: trigger, secondsSinceUserGesture: 100),
+                   "invalid or future trigger timestamps cannot justify terminating an app")
         }
         for age in [-1.0, .nan, -.infinity] {
+            suite.expect(!MusicLaunchSupport.shouldBlockLaunch(
+                now: 10, lastTriggerAt: 9.5, secondsSinceUserGesture: age),
+                   "an invalid gesture age preserves the launch")
         }
         MusicLaunchBlockerContract.run(suite)
 
@@ -191,21 +418,139 @@ enum FeatureCatalogTests {
 
         // MARK: Features hub catalog
 
+        suite.expect(AppFeature.allCases.count == 81, "feature catalog has 81 features")
         suite.expect(Set(AppFeature.allCases.map(\.rawValue)).count == AppFeature.allCases.count,
                "feature ids are unique")
+        suite.expect(AppFeature.allCases.map(\.rawValue) == [
+            "switcher", "dockPreview", "dockClick", "windowMaximizer", "windowLayout", "autoQuit", "spacesOrder",
+            "scrollInverter", "scrollHorizontal", "scrollZoom", "focusFollowsMouse", "smoothScroll", "linearScroll", "scrollSpeed", "mouseAcceleration", "mouseNavigation", "mouseButtonShortcuts", "middleClick",
+            "mouseClickDebounce", "keyboardDebounce", "textSnippets", "superKey", "quitWindowProtection",
+            "clipboardHistory", "pastePlain", "finderCutPaste", "finderRename", "finderNewFile", "shelf", "urlCleaner",
+            "diskImageInstaller",
+            "mixer", "soundOutputSwitcher", "audioPriority", "micMute", "musicBlock",
+            "keepAwake", "brightness", "extraBrightness", "bluetoothSleep",
+            "quickLauncher", "quickToggles", "quitApps", "colorPicker", "screenOCR", "cleaningMode", "mediaTools",
+            "cleaner", "uninstaller", "homebrew", "appUpdates", "screenshot", "cameraPreview",
+            "radialMenu", "scratchpad", "commandBar", "screenRecorder", "wallpaper", "killProcess", "portManager", "notch", "notchCalendar", "notchNotifications", "notchGestures", "notchTimer", "notchAccessories", "notchLyrics", "notchQueue", "notchLiveEqualizer", "notchDownloads", "notchAgents", "notchWatch", "notchMascot",
+            "monitorCPU", "monitorGPU", "monitorMemory", "monitorNetwork", "monitorDisk", "monitorPower",
+            "connectedDevices", "fanControl",
+        ], "feature ids are stable (they persist inside availability keys)")
+        suite.expect(MouseAccelerationSupport.validatedRegistryID(nil) == nil
+                && MouseAccelerationSupport.validatedRegistryID(0) == nil
+                && MouseAccelerationSupport.validatedRegistryID(42) == 42,
+               "mouse acceleration never turns a missing registry id into shared identity zero")
+        let mouseIdentity = MouseAccelerationDeviceIdentity(
+            vendorID: 1,
+            productID: 2,
+            locationID: 3,
+            transport: "USB",
+            physicalUniqueID: "physical",
+            serialNumber: "serial"
+        )
+        let mouseRecovery = MouseAccelerationRecoveryEntry(
+            registryID: 42,
+            identity: mouseIdentity,
+            key: MouseAccelerationSupport.mouseAccelerationKey,
+            original: MouseAccelerationStoredValue(rawValue: 45_056, isBoolean: false)
+        )
+        var mouseJournal = MouseAccelerationRecoveryJournal(bootTime: 7, entries: [])
+        mouseJournal.upsert(mouseRecovery)
+        suite.expect(mouseJournal.entry(registryID: 42, identity: mouseIdentity) == mouseRecovery,
+               "mouse acceleration keeps one exact restorable value per live service")
+        let reusedRegistryIdentity = MouseAccelerationDeviceIdentity(
+            vendorID: 9,
+            productID: 9,
+            locationID: 9,
+            transport: "USB",
+            physicalUniqueID: nil,
+            serialNumber: nil
+        )
+        suite.expect(mouseJournal.entry(registryID: 42, identity: reusedRegistryIdentity) == nil,
+               "a reused registry id can never receive another mouse's saved value")
+        suite.expect(mouseJournal.entriesToRestore(preserving: [42: mouseIdentity]).isEmpty
+                && mouseJournal.entry(registryID: 42, identity: mouseIdentity) == mouseRecovery,
+               "hotplug retries preserve a connected mouse's original value without restoring acceleration between attempts")
+        suite.expect(mouseJournal.entriesToRestore(preserving: [43: mouseIdentity]) == [mouseRecovery],
+               "a reconnected mouse with a new registry id still needs recovery before recapture")
+        suite.expect(mouseJournal.entriesToRestore(preserving: [42: reusedRegistryIdentity]) == [mouseRecovery],
+               "an unrelated mouse reusing a registry id cannot hide a pending recovery")
+        suite.expect(mouseJournal.entriesToRestore(preserving: [:]) == [mouseRecovery],
+               "stopping acceleration control still restores every saved entry")
 
+        var mouseReapplication = MouseAccelerationReapplySchedule()
+        let initialMouseConnection = mouseReapplication.restart()
+        suite.expect(mouseReapplication.nextDelay(for: initialMouseConnection) == 0,
+               "hotplug requests the first acceleration refresh without blocking the device callback")
+        let reconnectedMouse = mouseReapplication.restart()
+        suite.expect(!mouseReapplication.isCurrent(initialMouseConnection)
+                && mouseReapplication.nextDelay(for: initialMouseConnection) == nil,
+               "a newer hotplug event invalidates the previous retry window")
 
         var mouseReapplyTime: TimeInterval = 0
         var mouseReapplyAttempts = 0
+        var lateMouseValue: MouseAccelerationStoredValue?
         var lateMouseReset = false
         for _ in 0..<20 {
+            guard let delay = mouseReapplication.nextDelay(for: reconnectedMouse) else { break }
+            mouseReapplyTime += delay
             mouseReapplyAttempts += 1
             // The event-system service appears after the physical callback, then
             // receives the system's initial acceleration setting later still.
+            if mouseReapplyTime >= 0.75, lateMouseValue == nil {
+                lateMouseValue = mouseRecovery.original
+            }
             if mouseReapplyTime >= 2, !lateMouseReset {
+                lateMouseValue = mouseRecovery.original
                 lateMouseReset = true
             }
+            if lateMouseValue != nil {
+                lateMouseValue = MouseAccelerationSupport.targetValue(
+                    for: mouseRecovery.key, originalIsBoolean: mouseRecovery.original.isBoolean)
+            }
         }
+        suite.expect(lateMouseReset && lateMouseValue?.rawValue == -1,
+               "acceleration is reapplied when a mouse service and its settings arrive after the physical callback")
+        suite.expect(mouseReapplyAttempts > 1 && mouseReapplyAttempts < 20
+                && mouseReapplyTime > 2 && mouseReapplyTime <= 5
+                && !mouseReapplication.isCurrent(reconnectedMouse),
+               "hotplug reapplication finishes within five seconds and leaves no idle retry")
+        let cancelledMouseConnection = mouseReapplication.restart()
+        _ = mouseReapplication.nextDelay(for: cancelledMouseConnection)
+        mouseReapplication.cancel()
+        suite.expect(!mouseReapplication.isCurrent(cancelledMouseConnection)
+                && mouseReapplication.nextDelay(for: cancelledMouseConnection) == nil,
+               "turning the feature off or pausing the session invalidates queued acceleration writes")
+        let resumedMouseConnection = mouseReapplication.restart()
+        suite.expect(mouseReapplication.nextDelay(for: resumedMouseConnection) == 0
+                && !mouseReapplication.isCurrent(cancelledMouseConnection),
+               "resuming creates a fresh retry window without reviving cancelled callbacks")
+        suite.expect(mouseIdentity.canMatchAcrossRegistryIDs,
+               "a stable physical identity can recover after a device receives a new registry id")
+        let anonymousMouseIdentity = MouseAccelerationDeviceIdentity(
+            vendorID: nil,
+            productID: nil,
+            locationID: nil,
+            transport: "USB",
+            physicalUniqueID: nil,
+            serialNumber: nil
+        )
+        suite.expect(!anonymousMouseIdentity.canMatchAcrossRegistryIDs,
+               "an anonymous device can never inherit another registry id's saved value")
+        suite.expect(MouseAccelerationSupport.isRestorableKey(MouseAccelerationSupport.linearScalingKey)
+                && MouseAccelerationSupport.isRestorableKey(MouseAccelerationSupport.mouseAccelerationKey)
+                && !MouseAccelerationSupport.isRestorableKey("UserKeyMapping"),
+               "mouse acceleration recovery accepts only its own HID properties")
+        suite.expect(MouseAccelerationSupport.targetValue(
+            for: MouseAccelerationSupport.linearScalingKey,
+            originalIsBoolean: true
+        ) == MouseAccelerationStoredValue(rawValue: 1, isBoolean: true)
+            && MouseAccelerationSupport.targetValue(
+                for: MouseAccelerationSupport.mouseAccelerationKey,
+                originalIsBoolean: false
+            ) == MouseAccelerationStoredValue(rawValue: -1, isBoolean: false),
+               "mouse acceleration uses linear mode when supported and the legacy fallback otherwise")
+        suite.expect(AppFeature.switcher.availabilityKey == "featureAvailable.switcher",
+               "availability key derives from the raw value")
 
         let installSuiteName = "com.nook.tests.feature-install.\(UUID().uuidString)"
         if let installDefaults = UserDefaults(suiteName: installSuiteName) {
@@ -224,10 +569,16 @@ enum FeatureCatalogTests {
                                                                 savedValues: savedValues())
             suite.expect(savedValues()[DefaultsKey.notchLiveEqualizer] == nil,
                    "installing the live equalizer leaves its audio recording switch off")
+            AppFeature.windowLayout.enableOnFirstInstall(in: installDefaults,
+                                                          savedValues: savedValues())
+            suite.expect(installDefaults.bool(forKey: DefaultsKey.windowLayoutShortcutsEnabled),
+                   "a new window layout install enables its shortcuts")
             installDefaults.set(false, forKey: DefaultsKey.autoQuitEnabled)
+            AppFeature.autoQuit.enableOnFirstInstall(in: installDefaults, savedValues: savedValues())
             suite.expect(!installDefaults.bool(forKey: DefaultsKey.autoQuitEnabled),
                    "reinstalling Quit on close preserves an explicit off choice")
             installDefaults.set(true, forKey: DefaultsKey.dockClickHide)
+            AppFeature.dockClick.enableOnFirstInstall(in: installDefaults, savedValues: savedValues())
             suite.expect(!installDefaults.bool(forKey: DefaultsKey.dockClickMinimize),
                    "a saved alternative does not activate another Dock click action")
             installDefaults.removePersistentDomain(forName: installSuiteName)
@@ -239,28 +590,48 @@ enum FeatureCatalogTests {
         suite.expect(runtimeSource.contains(
             "setAvailable(AppFeature.allCases, available, enablingFirstInstalls: false)"),
                "install all makes features available without switching on their behavior")
+        suite.expect(runtimeSource.contains(
+            ".scrollZoom: { ScrollInverter.shared.syncWithPreferences() }"),
+               "installing, relaunching, or removing Zoom re-syncs the shared scroll tap")
 
         // Most updating installs never saved an availability, so this list is
         // what they have: a feature leaving it would vanish for all of them.
         let installedOnUpdate: Set<String> = [
-            "switcher", "dockPreview", "dockClick", "windowMaximizer", "windowLayout", "autoQuit",
-            "scrollInverter", "smoothScroll", "mouseAcceleration", "mouseNavigation", "mouseButtonShortcuts",
-            "middleClick", "mouseClickDebounce", "keyboardDebounce", "textSnippets", "superKey",
-            "quitWindowProtection",
-            "clipboardHistory", "pastePlain", "finderCutPaste", "finderRename", "shelf", "urlCleaner",
-            "mixer", "soundOutputSwitcher", "micMute", "musicBlock",
-            "keepAwake", "brightness", "extraBrightness", "bluetoothSleep",
-            "quickLauncher", "quickToggles", "colorPicker", "screenOCR", "cleaningMode", "mediaTools",
-            "cleaner", "uninstaller", "homebrew", "appUpdates", "screenshot", "cameraPreview", "radialMenu",
-            "scratchpad", "commandBar", "screenRecorder",
-            "notch", "notchCalendar", "notchNotifications", "notchGestures", "notchTimer", "notchAccessories",
-            "notchLyrics", "notchQueue", "notchLiveEqualizer", "notchDownloads", "notchAgents", "notchWatch",
-            "monitorCPU", "monitorGPU", "monitorMemory", "monitorNetwork", "monitorDisk", "monitorPower",
-            "connectedDevices",
+            "clipboardHistory", "shelf", "mixer", "micMute", "keepAwake", "brightness", "quickLauncher",
+            "quickToggles", "colorPicker", "screenOCR", "mediaTools", "screenshot", "cameraPreview",
+            "scratchpad", "commandBar", "screenRecorder", "notch", "notchCalendar", "notchNotifications",
+            "notchGestures", "notchTimer", "notchAccessories", "notchLyrics", "notchQueue",
+            "notchLiveEqualizer", "notchDownloads", "notchAgents", "notchWatch", "monitorCPU", "monitorGPU",
+            "monitorMemory", "monitorNetwork", "monitorDisk", "monitorPower", "connectedDevices",
         ]
+        suite.expect(AppFeature.availabilityDefaults.count == AppFeature.allCases.count
+                && Set(AppFeature.allCases.filter {
+                    (AppFeature.availabilityDefaults[$0.availabilityKey] as? Bool) == true
+                }.map(\.rawValue)) == installedOnUpdate
+                && AppFeature.allCases.allSatisfy {
+                    AppFeature.availabilityDefaults[$0.availabilityKey] as? Bool == $0.installedByDefault
+                },
+               "every feature an update already had stays installed and every other one ships uninstalled")
+        suite.expect((AppFeature.availabilityDefaults[AppFeature.linearScroll.availabilityKey] as? Bool) == false
+                && (AppFeature.availabilityDefaults[AppFeature.scrollSpeed.availabilityKey] as? Bool) == false
+                && (AppFeature.availabilityDefaults[AppFeature.focusFollowsMouse.availabilityKey] as? Bool) == false
+                && (AppFeature.availabilityDefaults[AppFeature.fanControl.availabilityKey] as? Bool) == false
+                && (AppFeature.availabilityDefaults[AppFeature.notchMascot.availabilityKey] as? Bool) == false
+                && (AppFeature.availabilityDefaults[AppFeature.quitApps.availabilityKey] as? Bool) == false,
+               "features added after the list was frozen wait on the Features page instead of installing themselves")
         let linearScrollSuiteName = "com.nook.tests.linear-scroll-availability.\(UUID().uuidString)"
         if let linearDefaults = UserDefaults(suiteName: linearScrollSuiteName) {
+            Defaults.migrateLinearScrollAvailability(in: linearDefaults)
+            suite.expect(linearDefaults.object(forKey: AppFeature.linearScroll.availabilityKey) == nil,
+                   "linear scrolling stays opt-in where nobody switched it on")
             linearDefaults.set(true, forKey: DefaultsKey.linearScrollEnabled)
+            Defaults.migrateLinearScrollAvailability(in: linearDefaults)
+            suite.expect(linearDefaults.object(forKey: AppFeature.linearScroll.availabilityKey) as? Bool == true,
+                   "a setup that switched linear scrolling on keeps it installed")
+            linearDefaults.set(false, forKey: AppFeature.linearScroll.availabilityKey)
+            Defaults.migrateLinearScrollAvailability(in: linearDefaults)
+            suite.expect(linearDefaults.object(forKey: AppFeature.linearScroll.availabilityKey) as? Bool == false,
+                   "an uninstall chosen later is never undone by the migration")
             linearDefaults.removePersistentDomain(forName: linearScrollSuiteName)
         } else {
             suite.expect(false, "linear scrolling availability suite can be created")
@@ -300,16 +671,35 @@ enum FeatureCatalogTests {
         // on. Only switches nothing else leans on qualify, and only while
         // they are off and were never saved.
         let offeredWhenUnused = AppFeature.offeredWhenNeverSwitchedOn
+        suite.expect(!offeredWhenUnused.contains(.notch) && !offeredWhenUnused.contains(.shelf)
+                && !offeredWhenUnused.contains(.textSnippets) && !offeredWhenUnused.contains(.switcher)
+                && !offeredWhenUnused.contains(.radialMenu)
+                && offeredWhenUnused.allSatisfy { !$0.enabledKeys.isEmpty && $0.group != .dynamicIsland },
+               "features other features lean on are never offered for uninstalling as unused")
         let everythingInstalled: (AppFeature) -> Bool = { _ in true }
         suite.expect(AppFeature.neverSwitchedOn(isAvailable: everythingInstalled, boolFor: { _ in false },
                                                 isSaved: { _ in false }) == offeredWhenUnused,
                "an install where nothing was ever switched on offers the whole list")
+        suite.expect(!AppFeature.neverSwitchedOn(isAvailable: everythingInstalled, boolFor: { _ in false },
+                                                 isSaved: { $0 == DefaultsKey.superKeyEnabled }).contains(.superKey),
+               "a switch turned on and back off keeps its feature off the offer")
+        suite.expect(!AppFeature.neverSwitchedOn(isAvailable: everythingInstalled,
+                                                 boolFor: { $0 == DefaultsKey.dockClickHide },
+                                                 isSaved: { _ in false }).contains(.dockClick),
+               "any one switch that is on keeps a feature with several switches")
+        suite.expect(!AppFeature.neverSwitchedOn(isAvailable: { $0 != .windowMaximizer }, boolFor: { _ in false },
+                                                 isSaved: { _ in false }).contains(.windowMaximizer),
+               "an uninstalled feature is never offered")
         // The scroll axes migration saves the horizontal switch on every Mac
         // at launch, before any registered default exists.
         let migratedAxesSuiteName = "com.nook.tests.never-switched-on.\(UUID().uuidString)"
         if let migratedAxesDefaults = UserDefaults(suiteName: migratedAxesSuiteName) {
             Defaults.migrateScrollInverterAxes(in: migratedAxesDefaults)
             let migrated = migratedAxesDefaults.persistentDomain(forName: migratedAxesSuiteName) ?? [:]
+            suite.expect(migrated[DefaultsKey.scrollInverterHorizontalEnabled] != nil
+                    && AppFeature.neverSwitchedOn(isAvailable: everythingInstalled, boolFor: { _ in false },
+                                                  isSaved: { migrated[$0] != nil }).contains(.scrollInverter),
+                   "the scroll direction a launch migration saved still counts as never switched on")
             migratedAxesDefaults.removePersistentDomain(forName: migratedAxesSuiteName)
         } else {
             suite.expect(false, "never switched on migration suite can be created")
@@ -364,12 +754,22 @@ enum FeatureCatalogTests {
                "the additional onboarding permission rows share one leading edge")
         suite.expect(FeaturePreset.essential.features.flatMap(\.onboardingPermissions).isEmpty,
                "the essential first-run choice asks for no broad permission")
+        suite.expect(Set(FeaturePreset.windows.features.flatMap(\.onboardingPermissions))
+                == [.accessibility, .screenRecording],
+               "the windows first-run choice explains exactly its two broad permissions")
+        suite.expect(AppFeature.musicBlock.permissions == [.accessibility]
+                && AppFeature.musicBlock.onboardingPermissions.isEmpty,
+               "music launch blocking declares its required Accessibility access contextually")
         suite.expect(AppFeature.screenshot.permissions == [.screenRecording]
                 && AppFeature.screenshot.onboardingPermissions == [.screenRecording],
                "screenshots only need the screen recording grant")
         suite.expect(AppFeature.screenRecorder.onboardingPermissions
                 == [.screenRecording, .accessibility],
                "the recorder choice explains both permissions it needs")
+        suite.expect(AppFeature.cleaner.onboardingPermissions.isEmpty
+                && AppFeature.cameraPreview.onboardingPermissions.isEmpty
+                && AppFeature.notchWatch.onboardingPermissions.isEmpty,
+               "contextual grants are not requested during first setup")
         suite.expect(AppFeature.fanControl.group == .monitor
                 && AppFeature.fanControl.enabledKeys.isEmpty
                 && AppFeature.fanControl.permissions.isEmpty
@@ -439,8 +839,42 @@ enum FeatureCatalogTests {
                 && monitorPreviewAboveScroll
                 && !compactMonitorBody.contains("LazyVStack("),
                "the Monitor page lays its rows out eagerly, with the live preview above its scroll view")
+        suite.expect(AppFeature.diskImageInstaller.group == .clipboardFiles
+                && AppFeature.diskImageInstaller.enabledKeys.isEmpty
+                && AppFeature.diskImageInstaller.permissions == [.appManagement]
+                && AppFeature.diskImageInstaller.energyProfile == .idle,
+               "the disk image installer is an event-driven file feature with contextual app access")
+        suite.expect(AppFeature.bluetoothSleep.group == .energyDisplay
+                && AppFeature.bluetoothSleep.enabledKeys == [DefaultsKey.bluetoothSleepEnabled]
+                && AppFeature.bluetoothSleep.permissions.isEmpty
+                && AppFeature.bluetoothSleep.energyProfile == .idle
+                && !AppFeature.bluetoothSleep.isBeta,
+               "Bluetooth on sleep is an energy feature that costs nothing at rest")
+        suite.expect((AppFeature.availabilityDefaults[AppFeature.bluetoothSleep.availabilityKey] as? Bool) == false,
+               "Bluetooth on sleep waits to be turned on")
+        suite.expect(AppFeature.bluetoothSleep.settingsDestination
+                == FeatureSettingsDestination(.energy, sectionAnchor: .bluetoothSleep)
+                && AppFeature.bluetoothSleep.settingsDestination.hasValidSectionAnchor
+                && FeatureVisibilitySupport.features(for: .energy).contains(.bluetoothSleep),
+               "Bluetooth on sleep owns a section of the Energy page and can keep it alive alone")
+        suite.expect(BluetoothSleepSupport.sleepPlan(isPoweredOn: true, restoresOnWake: true)
+                == BluetoothSleepSupport.SleepPlan(powersOff: true, owesRestore: true),
+               "Bluetooth on before sleep is switched off and owed back")
+        suite.expect(BluetoothSleepSupport.sleepPlan(isPoweredOn: true, restoresOnWake: false)
+                == BluetoothSleepSupport.SleepPlan(powersOff: true, owesRestore: false),
+               "without the restore option, sleep switches Bluetooth off for good")
+        suite.expect(BluetoothSleepSupport.sleepPlan(isPoweredOn: false, restoresOnWake: true)
+                == BluetoothSleepSupport.SleepPlan(powersOff: false, owesRestore: false),
+               "Bluetooth already off before sleep is left alone, so the wake never turns it on")
+        suite.expect(BluetoothSleepSupport.restores(owesRestore: true, isPoweredOn: false),
+               "a wake that still owes a restore switches Bluetooth back on")
+        suite.expect(!BluetoothSleepSupport.restores(owesRestore: false, isPoweredOn: false),
+               "a wake owing nothing leaves Bluetooth off")
+        suite.expect(!BluetoothSleepSupport.restores(owesRestore: true, isPoweredOn: true),
+               "Bluetooth the user switched on first is left alone")
         var readControllerPower = false
         func controllerPower() -> Bool { readControllerPower = true; return false }
+        _ = BluetoothSleepSupport.restores(owesRestore: false, isPoweredOn: controllerPower())
         suite.expect(!readControllerPower,
                "a launch owing no restore never reads the Bluetooth controller")
 
@@ -448,6 +882,21 @@ enum FeatureCatalogTests {
                "installing fan control reveals its panel section by default")
 
         for language in AppLanguage.allCases {
+            let strings = FeatureStrings.diskImageInstaller(language)
+            expectFormat(strings.promptBodyFormat, ["@", "@"],
+                         "\(language.rawValue) installer prompt format")
+            expectFormat(strings.installedBodyFormat, ["@", "@"],
+                         "\(language.rawValue) installer success format")
+            expectFormat(strings.installedKeepingMountBodyFormat, ["@", "@"],
+                         "\(language.rawValue) installer mounted-image format")
+            expectFormat(strings.installedKeepingDownloadBodyFormat, ["@", "@"],
+                         "\(language.rawValue) installer kept-download format")
+            expectFormat(strings.alreadyInstalledBodyFormat, ["@"],
+                         "\(language.rawValue) installer existing-app format")
+            expectFormat(strings.installedKeptDownloadBodyFormat, ["@", "@"],
+                         "\(language.rawValue) installer kept-by-choice format")
+            expectFormat(strings.installingFormat, ["@"],
+                         "\(language.rawValue) installer progress format")
         }
 
         let installerInfo: [String: Any] = [
@@ -462,7 +911,52 @@ enum FeatureCatalogTests {
         if let installerData = try? PropertyListSerialization.data(fromPropertyList: installerInfo,
                                                                     format: .xml,
                                                                     options: 0) {
+            suite.expect(DiskImageInstallerSupport.imageURL(
+                mountedAt: URL(fileURLWithPath: "/tmp/Installer Mount"),
+                hdiutilInfo: installerData)?.path == "/Users/test/Downloads/App.dmg",
+                "hdiutil plist maps the canonical mount path back to its disk image")
+            suite.expect(DiskImageInstallerSupport.imageURL(
+                mountedAt: URL(fileURLWithPath: "/tmp/Other Mount"),
+                hdiutilInfo: installerData) == nil,
+                "an unrelated mounted volume is never treated as the disk image")
+        } else {
+            suite.expect(false, "disk image installer plist fixture can be encoded")
         }
+        suite.expect(DiskImageInstallerSupport.destinationURL(
+            for: URL(fileURLWithPath: "/Volumes/Installer/Example.app"),
+            applicationsURL: URL(fileURLWithPath: "/Applications", isDirectory: true))?.path
+            == "/Applications/Example.app",
+            "a top-level app gets one fixed Applications destination")
+        suite.expect(DiskImageInstallerSupport.destinationURL(
+            for: URL(fileURLWithPath: "/Volumes/Installer/Example.app"),
+            applicationsURL: URL(fileURLWithPath: "/Users/test/Applications",
+                                 isDirectory: true))?.path
+            == "/Users/test/Applications/Example.app",
+            "the installer support accepts the current user's Applications directory")
+        suite.expect(DiskImageInstallerSupport.applicationsDomain(useUserApplications: false)
+                == .localDomainMask
+                && DiskImageInstallerSupport.applicationsDomain(useUserApplications: true)
+                == .userDomainMask,
+               "the disk image setting selects the system or user application domain")
+        suite.expect(DiskImageInstallerSupport.collisionDomains(useUserApplications: false)
+                == [.localDomainMask]
+                && DiskImageInstallerSupport.collisionDomains(useUserApplications: true)
+                == [.localDomainMask, .userDomainMask],
+               "only the opt-in installer checks both application domains for collisions")
+        let installerDestinations = DiskImageInstallerSupport.destinationURLs(
+            for: URL(fileURLWithPath: "/Volumes/Installer/Example.app"),
+            applicationsURLs: [
+                URL(fileURLWithPath: "/Applications", isDirectory: true),
+                URL(fileURLWithPath: "/Users/test/Applications", isDirectory: true),
+            ])
+        suite.expect(installerDestinations?.map(\.path) == [
+            "/Applications/Example.app",
+            "/Users/test/Applications/Example.app",
+        ], "the already-installed guard covers both application directories")
+        suite.expect(DiskImageInstallerSupport.destinationURLs(
+            for: URL(fileURLWithPath: "/Volumes/Installer/Example.app"),
+            applicationsURLs: []) == nil,
+            "missing application-domain resolutions fail closed")
         let installerFixture = FileManager.default.temporaryDirectory
             .appendingPathComponent("vorss-installer-\(UUID().uuidString)", isDirectory: true)
         do {
@@ -470,16 +964,52 @@ enum FeatureCatalogTests {
             defer { try? fm.removeItem(at: installerFixture) }
             let excluded = installerFixture.appendingPathComponent("build", isDirectory: true)
             let scratch = installerFixture.appendingPathComponent("scratch", isDirectory: true)
+            try fm.createDirectory(at: excluded, withIntermediateDirectories: true)
             let alias = installerFixture.appendingPathComponent("linked-build")
+            try fm.createSymbolicLink(at: alias, withDestinationURL: excluded)
             let marker = excluded.appendingPathComponent(".nook-no-install")
+            try Data().write(to: marker)
+            func offers(_ relative: String, browsable: Bool? = true) -> Bool {
+                DiskImageInstallerSupport.offersInstall(volumeIsBrowsable: browsable,
+                    imageURL: installerFixture.appendingPathComponent(relative), temporaryDirectories: [scratch])
+            }
+            suite.expect(!offers("build/nested/App.dmg") && !offers("linked-build/App.dmg")
+                         && !offers("scratch/App.dmg"), "excluded and temporary directories include their descendants and aliases")
+            suite.expect(offers("build-backup/App.dmg") && offers("scratchpad/App.dmg") && offers("Desktop/App.dmg"),
+                         "similarly named siblings and manual images remain available")
+            suite.expect(!offers("Desktop/App.dmg", browsable: false) && !offers("Desktop/App.dmg", browsable: nil),
+                         "hidden mounts and mounts with unknown visibility are not offered")
+            try fm.removeItem(at: marker)
+            suite.expect(offers("build/nested/App.dmg"), "removing a folder exclusion restores its manual installs")
+        } catch {
+            suite.expect(false, "could not create the disk image exclusion fixture: \(error)")
         }
         let installerFM = InstallerFileManager(root: installerFixture)
         let installerApp = URL(fileURLWithPath: "/Volumes/Installer/Example.app")
         let missingUserDestination = installerFM.userApplications!
             .appendingPathComponent("Example.app", isDirectory: true)
+        let missingFolderCollisions = DiskImageInstallerSupport.collisionURLs(
+            for: installerApp, useUserApplications: true, fileManager: installerFM)
+        suite.expect(missingFolderCollisions?.contains(missingUserDestination) == true
+                && missingFolderCollisions?.allSatisfy { !installerFM.fileExists(atPath: $0.path) } == true,
+               "a missing home Applications folder still allows an install candidate")
         suite.expect(!installerFM.fileExists(atPath: installerFixture.path),
                "detecting an install candidate never creates the home Applications folder")
         installerFM.userApplications = nil
+        suite.expect(DiskImageInstallerSupport.collisionURLs(
+            for: installerApp, useUserApplications: true, fileManager: installerFM) == nil,
+            "an unavailable user search path fails closed for opted-in installs")
+        suite.expect(DiskImageInstallerSupport.collisionURLs(
+            for: installerApp, useUserApplications: false, fileManager: installerFM)?.count == 1,
+            "default installs do not depend on the user's application search path")
+        suite.expect(DiskImageInstallerSupport.destinationURL(
+            for: URL(fileURLWithPath: "/Volumes/Installer/.Hidden.app"),
+            applicationsURL: URL(fileURLWithPath: "/Applications", isDirectory: true)) == nil,
+            "hidden app bundles cannot create hidden Applications entries")
+        suite.expect(DiskImageInstallerSupport.displayName(
+            preferred: "  Example\nApp\u{0007}  ",
+            appURL: URL(fileURLWithPath: "/Volumes/Installer/Fallback.app")) == "Example App",
+            "untrusted bundle names are flattened before entering an alert")
 
         // MARK: Fan Control safety policy
 
@@ -1112,7 +1642,81 @@ enum FeatureCatalogTests {
             DefaultsKey.windowGestureEnabled,
             DefaultsKey.windowEdgeSnapEnabled,
         ]
+        suite.expect(!AppFeature.windowLayout.monitorsPermissionChanges(boolFor: { _ in false })
+               && !AppFeature.windowLayout.monitorsPermissionChanges {
+                   $0 == DefaultsKey.screenshotShortcutEnabled
+               }
+               && windowLayoutPollingKeys.allSatisfy { enabledKey in
+                   AppFeature.windowLayout.monitorsPermissionChanges {
+                       $0 == enabledKey
+                   }
+               }
+               && !AppFeature.screenshot.monitorsPermissionChanges
+               && !AppFeature.screenRecorder.monitorsPermissionChanges
+               && !AppFeature.notchWatch.monitorsPermissionChanges
+               && AppFeature.switcher.monitorsPermissionChanges
+               && AppFeature.focusFollowsMouse.monitorsPermissionChanges
+               && AppFeature.mouseNavigation.monitorsPermissionChanges,
+               "only active Window Layout hooks and live features keep the permission watcher alive")
+        suite.expect(!AppFeature.windowLayout.monitorsPermissionChanges(
+                   edgeSnapDisabledZones: WindowEdgeSnapZone.disabledZonesStorageValue(
+                       WindowEdgeSnapZone.allEnabled
+                   ),
+                   boolFor: { $0 == DefaultsKey.windowEdgeSnapEnabled }
+               ),
+               "Window Layout does not poll permissions when every snap zone is off")
 
+        suite.expect(activeSet(.accessibility)
+                == [.windowLayout, .cleaningMode, .commandBar, .screenRecorder],
+               "with nothing enabled only on-demand features use accessibility")
+        func radialMenuUsesAccessibility(_ profile: RadialMenuProfile, legacyItems: [RadialMenuItem]) -> Bool {
+            let stored = [DefaultsKey.radialMenuProfiles: RadialMenuSupport.encodeProfiles([profile]),
+                          DefaultsKey.radialMenuItems: RadialMenuSupport.encode(legacyItems)]
+            return AppFeature.activeFeatures(using: .accessibility,
+                                             isAvailable: { _ in true },
+                                             boolFor: { $0 == DefaultsKey.radialMenuEnabled },
+                                             stringFor: { _ in nil },
+                                             dataFor: { stored[$0] ?? nil })
+                .contains(.radialMenu)
+        }
+        let appItem = RadialMenuItem(kind: .app, payload: "/Applications/Safari.app")
+        let shortcutItem = RadialMenuItem(kind: .shortcut, payload: "control+option+command:49")
+        suite.expect(radialMenuUsesAccessibility(
+                    RadialMenuProfile(mouseButton: RadialMenuMouseTrigger.back.rawValue, items: [appItem]),
+                    legacyItems: [appItem])
+                && !radialMenuUsesAccessibility(RadialMenuProfile(items: [appItem]), legacyItems: [shortcutItem]),
+               "radial menu accessibility follows the saved profiles, not the pre-profile wheel")
+        suite.expect(activeSet(.accessibility, on: [DefaultsKey.scrollInverterEnabled]).contains(.scrollInverter),
+               "an enabled feature counts as using its permission")
+        suite.expect(activeSet(.accessibility, on: [DefaultsKey.scrollInverterHorizontalEnabled])
+                .contains(.scrollInverter),
+               "horizontal-only inversion counts as using accessibility")
+        suite.expect(activeSet(.accessibility, available: [.scrollZoom], on: [DefaultsKey.pinchZoomEnabled])
+                == [.scrollZoom]
+                && activeSet(.accessibility, available: [], on: [DefaultsKey.pinchZoomEnabled]).isEmpty,
+               "Zoom alone owns accessibility only while installed")
+        suite.expect(AppFeature.scrollInverter.enabledKeys == [DefaultsKey.scrollInverterEnabled,
+                                                           DefaultsKey.scrollInverterHorizontalEnabled],
+               "the inversion feature tracks only its own axes")
+        suite.expect(activeSet(.accessibility, on: [DefaultsKey.focusFollowsMouseEnabled])
+                .contains(.focusFollowsMouse),
+               "focus follows mouse reports its live accessibility use")
+        suite.expect(activeSet(.accessibility, on: [DefaultsKey.mouseClickDebounceEnabled])
+                .contains(.mouseClickDebounce)
+                && AppFeature.mouseClickDebounce.enabledKeys
+                    == [DefaultsKey.mouseClickDebounceEnabled]
+                && AppFeature.mouseClickDebounce.permissions == [.accessibility]
+                && AppFeature.mouseClickDebounce.group == .mouseKeyboard,
+               "mouse click debounce reports its switch, permission and feature group")
+        suite.expect(activeSet(.accessibility, available: [.musicBlock], on: [DefaultsKey.musicBlockEnabled]) == [.musicBlock]
+                && activeSet(.accessibility, available: [.musicBlock]).isEmpty
+                && activeSet(.accessibility, available: [], on: [DefaultsKey.musicBlockEnabled]).isEmpty,
+               "music blocking requires access only while both enabled and installed")
+        suite.expect(activeSet(.accessibility, on: [DefaultsKey.finderRenameEnabled]).contains(.finderRename),
+               "the enabled Finder rename shortcut uses accessibility")
+        suite.expect(!activeSet(.accessibility, available: [], on: [DefaultsKey.scrollInverterEnabled])
+                .contains(.scrollInverter),
+               "an unavailable feature never uses a permission")
         suite.expect(activeSet(.accessibility, on: [DefaultsKey.keepAwakeMouseJiggleEnabled]).contains(.keepAwake),
                "keep awake uses accessibility only with the mouse jiggle on")
         suite.expect(!activeSet(.accessibility).contains(.keepAwake),
@@ -1148,10 +1752,21 @@ enum FeatureCatalogTests {
         suite.expect(!activeSet(.accessibility).contains(.mixer),
                "mixer without precise volume roller does not use accessibility")
 
+        suite.expect(activeSet(.screenRecording, on: [DefaultsKey.switcherEnabled])
+                == [.switcher, .screenOCR, .screenshot, .screenRecorder],
+               "switcher with previews uses screen recording; OCR, screenshots and recordings are on demand")
         suite.expect(activeSet(.screenRecording,
                          on: [DefaultsKey.switcherEnabled, DefaultsKey.switcherSimpleMode])
                 == [.screenOCR, .screenshot, .screenRecorder],
                "simple-mode switcher stops using screen recording")
+        suite.expect(activeSet(.screenRecording,
+                         on: [DefaultsKey.switcherSimpleMode, DefaultsKey.dockPreviewEnabled])
+                .contains(.dockPreview),
+               "dock preview keeps screen recording in use regardless of switcher mode")
+        suite.expect(AppFeature.dockClick.enabledKeys == [DefaultsKey.dockClickMinimize,
+                                                    DefaultsKey.dockClickHide,
+                                                    DefaultsKey.dockClickCycleWindows],
+               "the Dock click feature tracks every action that can keep its shared tap alive")
 
         suite.expect(activeSet(.notifications) == [],
                "no alerts and no schedule means notifications are unused")
@@ -1164,6 +1779,9 @@ enum FeatureCatalogTests {
                          on: [DefaultsKey.monitorAlertCPU]) == [],
                "an alert whose metric is unavailable does not notify")
         suite.expect(activeSet(.notifications, on: [DefaultsKey.cleanerScheduleNotify],
+                         strings: [DefaultsKey.cleanerScheduleFrequency: "weekly"]) == [.cleaner],
+               "a scheduled cleaner with notice enabled uses notifications")
+        suite.expect(activeSet(.notifications, on: [DefaultsKey.cleanerScheduleNotify],
                          strings: [DefaultsKey.cleanerScheduleFrequency: "off"]) == [],
                "an unscheduled cleaner does not use notifications")
         suite.expect(activeSet(.notifications,
@@ -1171,14 +1789,49 @@ enum FeatureCatalogTests {
                               DefaultsKey.whatsAppDownloadsNotify]) == [],
                "WhatsApp cleanup notifications stay unused until that cleaner is turned on")
         suite.expect(activeSet(.notifications,
+                         on: [DefaultsKey.whatsAppDownloadsEnabled,
+                              DefaultsKey.whatsAppDownloadsAutomaticEnabled,
+                              DefaultsKey.whatsAppDownloadsNotify]) == [.cleaner],
+               "WhatsApp cleanup only uses notifications for an opted-in automatic summary")
+        suite.expect(activeSet(.notifications,
                          on: [DefaultsKey.whatsAppOrganizerEnabled,
                               DefaultsKey.whatsAppDownloadsNotify]) == [],
                "the experimental WhatsApp organizer stays silent until that cleaner is turned on")
+        suite.expect(activeSet(.notifications,
+                         on: [DefaultsKey.whatsAppDownloadsEnabled,
+                              DefaultsKey.whatsAppOrganizerEnabled,
+                              DefaultsKey.whatsAppDownloadsNotify]) == [.cleaner],
+               "the experimental WhatsApp organizer can offer an undo notification")
         suite.expect(activeSet(.filesAndFolders) == [],
                "WhatsApp Downloads folder access stays unused until that cleaner is turned on")
+        suite.expect(activeSet(.filesAndFolders, on: [DefaultsKey.whatsAppDownloadsEnabled]) == [.cleaner],
+               "the cleaner owns WhatsApp Downloads folder access")
 
+        suite.expect(activeSet(.fullDiskAccess) == [.cleaner, .uninstaller],
+               "cleaner and uninstaller are on-demand full disk users")
+        suite.expect(activeSet(.automationFinder, on: [DefaultsKey.finderCutPasteEnabled])
+                == [.finderCutPaste, .uninstaller, .quickToggles],
+               "finder automation is used by cut and paste, the uninstaller and the quick toggles")
+        suite.expect(activeSet(.automationFinder, on: [DefaultsKey.finderPasteImageAsFile])
+                == [.finderCutPaste, .uninstaller, .quickToggles],
+               "pasting copied images as files engages the shared Finder feature")
         suite.expect(AppFeature.quickToggles.permissions == [.automationFinder],
                "the quick toggles need no permission beyond the Trash's Finder ask")
+        suite.expect(AppFeature.quitApps.permissions.isEmpty
+                && AppFeature.quitApps.onboardingPermissions.isEmpty
+                && AppFeature.quitApps.enabledKeys.isEmpty
+                && AppFeature.quitApps.energyProfile == .idle
+                && AppFeature.quitApps.group == .tools
+                && AppFeature.quitApps.symbolName == "xmark.app",
+               "Quit apps is an on-demand tool that needs no permission and keeps nothing running")
+        suite.expect(AppFeature.quitApps.settingsDestination
+                == FeatureSettingsDestination(.quickTools, sectionAnchor: .quitApps)
+                && !FeaturePreset.allCases.contains { $0.features.contains(.quitApps) },
+               "Quit apps opens its own Quick tools section and joins no preset")
+        suite.expect(activeSet(.appManagement) == [.homebrew, .appUpdates, .diskImageInstaller],
+               "package, update and disk-image installs declare App Management access")
+        suite.expect(AppFeature.homebrew.permissions == [.appManagement],
+               "the package manager needs no Automation: the person's own terminal runs its commands")
         suite.expect(activeSet(.audioCapture) == [.mixer], "the mixer is the only audio capture user")
         suite.expect(activeSet(.audioCapture, available: Set(AppFeature.allCases).subtracting([.mixer])) == [],
                "audio capture reads as unused once the mixer is off in the hub")
@@ -1224,12 +1877,48 @@ enum FeatureCatalogTests {
                                                       boolFor: savedAlerts.contains),
                      "restoring the CPU monitor makes the repeat picker available again")
 
+        for role in [GlobalShortcutRole.keepAwake, .snippetLibrary] {
+            let key = role.storageKey
+            let cleared = GlobalShortcutRole.clearedShortcutStorageValue
+            suite.expect(role.supportsClearing, "\(role) supports clearing")
+            suite.expect(role.assignedShortcut(storedValue: { _ in nil }) == role.defaultShortcut,
+                         "\(role) retains its default when absent")
+            suite.expect(role.assignedShortcut(storedValue: { _ in "invalid" }) == role.defaultShortcut,
+                         "\(role) retains its default when corrupt")
+            suite.expect(role.assignedShortcut(storedValue: { _ in cleared }) == nil,
+                         "\(role) stays cleared")
+            suite.expect(role.assignedShortcut(storedValue: { _ in role.defaultShortcut.storageValue })
+                             == role.defaultShortcut, "\(role) can be reset")
+            suite.expect(role.assignedShortcut(storedValue: { _ in GlobalShortcut.shelfDefault.storageValue })
+                             == .shelfDefault, "\(role) accepts a replacement shortcut")
+            suite.expect(!GlobalShortcutRole.activeRoles(isOn: { _ in true },
+                storedValue: { $0 == key ? cleared : nil }).contains(role),
+                "\(role) is inactive when cleared")
+            suite.expect(GlobalShortcutRole.conflict(for: role.defaultShortcut, excluding: nil,
+                isAvailable: { _ in true }, includeInactive: true,
+                storedValue: { $0 == key ? cleared : nil }) != role,
+                "\(role) releases its conflict reservation")
+            let backup = SettingsBackupSupport.payload(appVersion: "test") { $0 == key ? cleared : nil }
+            let restored = SettingsBackupSupport.sanitizedSettings(from: backup)?[key] as? String
+            suite.expect(role.assignedShortcut(storedValue: { _ in restored }) == nil,
+                         "\(role) stays cleared after a settings backup round trip")
+        }
+        suite.expect(!GlobalShortcutRole.switcher.supportsClearing
+                     && GlobalShortcutRole.switcher.assignedShortcut(storedValue: { _ in "none" }) == .switcherDefault,
+                     "roles outside this change retain their existing invalid-value fallback")
         suite.expect(GlobalShortcutRole.activeRoles(isOn: { _ in true }).count
                 == GlobalShortcutRole.allCases.count,
                "the availability-free overload keeps every enabled current role")
         suite.expect(!GlobalShortcutRole.activeRoles(isOn: { _ in true },
                                                isAvailable: { $0 != .shelf }).contains(.shelf),
                "a role leaves the shortcuts page when its feature is off in the hub")
+        suite.expect(GlobalShortcutRole.activeRoles(isOn: { _ in true },
+                                              isAvailable: { $0 != .switcher })
+                .allSatisfy { $0.feature != .switcher },
+               "all switcher roles follow the switcher feature")
+        suite.expect(GlobalShortcutRole.availableRoles(isAvailable: { $0 != .switcher })
+                .allSatisfy { $0.feature != .switcher },
+               "the shortcut editor lists installed roles even without reading enable keys")
         for role in [GlobalShortcutRole.displayBrightnessDecrease, .displayBrightnessIncrease] {
             suite.expect(role.feature == .brightness && role.group == .energyDisplay,
                    "display shortcuts appear with display controls")
@@ -1260,10 +1949,21 @@ enum FeatureCatalogTests {
                    primaryDisplay: 1, eligible: [2]) == nil,
                "an unavailable primary display never redirects the shortcut")
 
+        suite.expect(GlobalShortcutRole.keyboardBrightnessDecrease.feature == .brightness
+                && GlobalShortcutRole.keyboardBrightnessIncrease.feature == .brightness
+                && GlobalShortcutRole.keyboardBrightnessDecrease.group == .mouseKeyboard
+                && GlobalShortcutRole.keyboardBrightnessIncrease.group == .mouseKeyboard,
+               "keyboard brightness stays owned by the brightness service but appears with keyboard controls")
         let shortcutsPage = ShortcutsPage(state: Expansion())
         let displayBrightness = shortcutsPage.expansionBinding(for: .brightness, in: .energyDisplay)
+        let keyboardLight = shortcutsPage.expansionBinding(for: .brightness, in: .mouseKeyboard)
         displayBrightness.wrappedValue = true
+        suite.expect(displayBrightness.wrappedValue && !keyboardLight.wrappedValue,
+               "opening brightness in one shortcut group leaves its row in the other group closed")
+        keyboardLight.wrappedValue = true
         displayBrightness.wrappedValue = false
+        suite.expect(!displayBrightness.wrappedValue && keyboardLight.wrappedValue,
+               "closing brightness in one shortcut group leaves an open row in the other group open")
         suite.expect(GlobalShortcutRole.keyboardBrightnessDecrease.requiredEnableKeys
                 == [DefaultsKey.keyboardBrightnessShortcutsEnabled]
                 && GlobalShortcutRole.keyboardBrightnessIncrease.requiredEnableKeys
@@ -1293,6 +1993,18 @@ enum FeatureCatalogTests {
         // The source key (F18) does not autorepeat, so a steadily-held key
         // reaches the watchdog just like a lost release. The physical key state
         // is what tells them apart.
+        suite.expect(SuperKeySupport.heldKeyWatchdogOutcome(physicalKeyDown: true, stateThinksHeld: true, tapAlive: true)
+                == .reArm,
+               "a key still physically down keeps the hold alive")
+        suite.expect(SuperKeySupport.heldKeyWatchdogOutcome(physicalKeyDown: false, stateThinksHeld: true, tapAlive: true)
+                == .forget,
+               "a key that has come up ends the hold (its release was missed)")
+        suite.expect(SuperKeySupport.heldKeyWatchdogOutcome(physicalKeyDown: true, stateThinksHeld: false, tapAlive: true)
+                == .forget,
+               "nothing to keep alive once the state is no longer held")
+        suite.expect(SuperKeySupport.heldKeyWatchdogOutcome(physicalKeyDown: true, stateThinksHeld: true, tapAlive: false)
+                == .forget,
+               "a torn-down tap cannot stamp modifiers, so the hold is dropped")
 
         // MARK: Features hub strings
 
@@ -1322,16 +2034,79 @@ enum FeatureCatalogTests {
                    "app update formats keep their placeholders (\(language.rawValue))")
             suite.expect(!FeatureStrings.appUpdates(language).notificationBodyOne.contains("%"),
                    "the single-app note carries no placeholder (\(language.rawValue))")
+            suite.expect(FeatureStrings.killProcess(language).pidLabelFormat.contains("%d")
+                    && FeatureStrings.killProcess(language).processCountFormat.contains("%d")
+                    && FeatureStrings.killProcess(language).killAllFormat.contains("%@")
+                    && FeatureStrings.killProcess(language).confirmKillFormat.contains("%@")
+                    && FeatureStrings.killProcess(language).confirmForceKillFormat.contains("%@")
+                    && FeatureStrings.killProcess(language).confirmKillAllFormat.contains("%@")
+                    && FeatureStrings.killProcess(language).confirmKillTreeFormat.contains("%@")
+                    && FeatureStrings.killProcess(language).adminPromptFormat.contains("%@"),
+                   "kill process formats keep their placeholders (\(language.rawValue))")
         }
 
         // MARK: Kill Process safety
+        suite.expect(KillProcessSupport.isProtected(pid: 0, name: "kernel_task", path: "/System/Library/"),
+               "PID 0 is protected")
+        suite.expect(KillProcessSupport.isProtected(pid: 1, name: "launchd", path: "/sbin/launchd"),
+               "PID 1 is protected")
+        suite.expect(KillProcessSupport.isProtected(pid: 9999, name: "WindowServer", path: "/System/Library/Frameworks/WindowServer"),
+               "WindowServer is protected")
+        suite.expect(KillProcessSupport.isProtected(pid: 9999, name: "loginwindow", path: "/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow"),
+               "loginwindow is protected")
+        suite.expect(KillProcessSupport.isProtected(pid: ProcessInfo.processInfo.processIdentifier, name: "Nook"),
+               "current app PID is protected")
+        suite.expect(!KillProcessSupport.isProtected(pid: 12345, name: "Safari", path: "/Applications/Safari.app/Contents/MacOS/Safari"),
+               "ordinary user app is not protected")
+        suite.expect(KillProcessSupport.numberComesBefore(90, 10, lhsPID: 2, rhsPID: 1,
+                                                    ascending: false)
+               && KillProcessSupport.numberComesBefore(10, 90, lhsPID: 2, rhsPID: 1,
+                                                       ascending: true)
+               && !KillProcessSupport.numberComesBefore(10, 10, lhsPID: 2, rhsPID: 1,
+                                                        ascending: true),
+               "Kill Process numeric sorting is strict and follows the selected direction")
+        suite.expect(KillProcessSupport.nameComesBefore("Alpha", "Zulu", lhsPID: 2, rhsPID: 1,
+                                                  ascending: true)
+               && KillProcessSupport.nameComesBefore("Zulu", "Alpha", lhsPID: 2, rhsPID: 1,
+                                                     ascending: false)
+               && !KillProcessSupport.nameComesBefore("Same", "same", lhsPID: 2, rhsPID: 1,
+                                                      ascending: true),
+               "Kill Process name sorting is A to Z by default and strict for ties")
+        suite.expect(KillProcessSupport.normalizedStartDescription(" Thu  Aug 27  10:20:30 2026 \n")
+                == "Thu Aug 27 10:20:30 2026"
+               && KillProcessSupport.normalizedStartDescription("bad'; kill 1") == nil,
+               "Kill Process accepts only safe normalized start identities for the admin command")
         // pid 1 -> 10 -> {20, 21} -> 30, with 40 on an unrelated branch, 50
         // its own parent and 21 <-> 22 pointing at each other.
         let processTable: [(pid: pid_t, ppid: pid_t)] = [
             (10, 1), (20, 10), (21, 10), (30, 20), (40, 1), (50, 50), (22, 21), (21, 22),
         ]
+        let treeBelowTen = KillProcessSupport.descendants(of: 10, parents: processTable)
+        suite.expect(treeBelowTen == [20, 21, 30, 22],
+               "Kill Process collects a whole process tree breadth first so the caller kills deepest first")
+        suite.expect(KillProcessSupport.descendants(of: 30, parents: processTable).isEmpty
+               && KillProcessSupport.descendants(of: 50, parents: processTable).isEmpty,
+               "Kill Process reports no descendants for a leaf and never follows a self-parenting row")
 
         for language in AppLanguage.allCases {
+            let superKeyValues = Mirror(reflecting: FeatureStrings.superKey(language)).children
+                .compactMap { $0.value as? String }
+            let refusals = SuperKeyMappingFailure.allCases.map {
+                FeatureStrings.superKey(language).mappingFailure($0)
+            }
+            suite.expect(Set(refusals).count == SuperKeyMappingFailure.allCases.count
+                    && refusals.allSatisfy { !$0.isEmpty },
+                   "every reason the key mapping is refused reads differently (\(language.rawValue))")
+            let superKeyStrings = FeatureStrings.superKey(language)
+            suite.expect(superKeyValues.allSatisfy { !$0.contains("—") }
+                    && superKeyStrings.enableToggle != superKeyStrings.pageTitle
+                    && superKeyStrings.rightKeyFormat.contains("%@")
+                    && superKeyStrings.panelCaptionFormat.contains("%1$@")
+                    && superKeyStrings.panelCaptionFormat.contains("%2$@")
+                    && SuperKeySource.allCases.allSatisfy {
+                        !superKeyStrings.sourceLabel($0).isEmpty
+                    },
+                   "super key strings keep their format and avoid em-dashes (\(language.rawValue))")
             let shortcutValues = Mirror(reflecting: FeatureStrings.shortcuts(language)).children
                 .compactMap { $0.value as? String }
             suite.expect(shortcutValues.allSatisfy { !$0.contains("—") }
@@ -1400,10 +2175,14 @@ enum FeatureCatalogTests {
 
         suite.expect(FeaturePreset.allCases.count == 3,
                "three starting points, not another wall of decisions")
+        suite.expect(FeaturePreset.allCases.allSatisfy { !$0.features.isEmpty },
+               "every preset installs something")
         suite.expect(FeaturePreset.essential.features.contains(.mixer)
                 && FeaturePreset.essential.features.contains(.keepAwake)
                 && FeaturePreset.essential.features.contains(.monitorPower),
                "the essential preset covers mixer, monitor and keep awake")
+        suite.expect(FeaturePreset.windows.features.allSatisfy { $0.group == .windowsDock },
+               "the windows preset stays inside the windows and Dock group")
         suite.expect(FeaturePreset.battery.features.allSatisfy {
                    $0.energyProfile != .mouse && $0.energyProfile != .pointer
                        && $0.energyProfile != .keyboard
@@ -1436,7 +2215,24 @@ enum FeatureCatalogTests {
             suite.expect(false, "first-run defaults suite can be created")
         }
         for preset in FeaturePreset.allCases {
+            suite.expect(preset.enableKeys.allSatisfy { key in
+                       preset.features.contains { $0.enabledKeys.contains(key) }
+                   },
+                   "preset enable keys belong to its own features (\(preset.rawValue))")
         }
+        suite.expect(AppFeature.monitorCPU.energyProfile == .periodic
+                && AppFeature.clipboardHistory.energyProfile == .periodic
+                && AppFeature.mouseAcceleration.energyProfile == .idle
+                && AppFeature.textSnippets.energyProfile == .inputs
+                && AppFeature.dockPreview.energyProfile == .mouse
+                && AppFeature.mouseClickDebounce.energyProfile == .mouse
+                && AppFeature.switcher.energyProfile == .inputs
+                && AppFeature.finderRename.energyProfile == .keyboard
+                && AppFeature.musicBlock.energyProfile == .keyboard
+                && AppFeature.colorPicker.energyProfile == .idle
+                && AppFeature.keepAwake.energyProfile == .idle
+                && AppFeature.scratchpad.energyProfile == .idle,
+               "energy badges tell the honest mechanism per feature")
         let brightnessEnergyKeys = [DefaultsKey.brightnessKeysEnabled, DefaultsKey.brightnessOSDEnabled,
                                     DefaultsKey.brightnessKeyStep, DefaultsKey.displayVolumeEnabled,
                                     DefaultsKey.displayVolumeKeysEnabled]
@@ -1472,6 +2268,8 @@ enum FeatureCatalogTests {
         )
         UserDefaults.standard.set(false, forKey: DefaultsKey.windowDirectionalEnabled)
         UserDefaults.standard.set(true, forKey: DefaultsKey.windowGestureEnabled)
+        suite.expect(AppFeature.windowLayout.energyProfile == .pointer,
+               "window dragging reports trackpad and mouse pointer input")
         if let previousWindowGestureEnergy {
             UserDefaults.standard.set(previousWindowGestureEnergy,
                                       forKey: DefaultsKey.windowGestureEnabled)
@@ -1487,13 +2285,27 @@ enum FeatureCatalogTests {
         UserDefaults.standard.set(false, forKey: DefaultsKey.windowGestureEnabled)
         UserDefaults.standard.set(true, forKey: DefaultsKey.windowEdgeSnapEnabled)
         UserDefaults.standard.set("", forKey: DefaultsKey.windowEdgeSnapDisabledZones)
+        suite.expect(AppFeature.windowLayout.energyProfile == .pointer,
+               "edge snapping reports its trackpad and mouse listener")
+        UserDefaults.standard.set(
+            WindowEdgeSnapZone.disabledZonesStorageValue(WindowEdgeSnapZone.allEnabled),
+            forKey: DefaultsKey.windowEdgeSnapDisabledZones
+        )
+        suite.expect(AppFeature.windowLayout.energyProfile == .idle,
+               "edge snapping keeps no pointer listener when every visual zone is off")
         UserDefaults.standard.set(true, forKey: DefaultsKey.windowDirectionalEnabled)
         UserDefaults.standard.set("modifiers:control+command",
                                   forKey: DefaultsKey.windowDirectionalShortcut)
+        suite.expect(AppFeature.windowLayout.energyProfile == .inputs,
+               "a modifier-only pointer layout trigger passively observes keyboard and pointer input")
         UserDefaults.standard.set(true, forKey: DefaultsKey.windowGestureEnabled)
+        suite.expect(AppFeature.windowLayout.energyProfile == .inputs,
+               "window layout reports mouse and keyboard when pointer and modifier taps both run")
         UserDefaults.standard.set(false, forKey: DefaultsKey.windowGestureEnabled)
         UserDefaults.standard.set(GlobalShortcut.windowDirectionalDefault.storageValue,
                                   forKey: DefaultsKey.windowDirectionalShortcut)
+        suite.expect(AppFeature.windowLayout.energyProfile == .idle,
+               "a key-based pointer layout trigger keeps no event tap at rest")
         if let previousWindowEdgeSnapZones {
             UserDefaults.standard.set(previousWindowEdgeSnapZones,
                                       forKey: DefaultsKey.windowEdgeSnapDisabledZones)
@@ -1526,6 +2338,21 @@ enum FeatureCatalogTests {
         }
         let radialMenuEnergyKeys = [DefaultsKey.radialMenuProfiles, DefaultsKey.radialMenuMouseButton]
         let previousRadialMenuEnergy = radialMenuEnergyKeys.map { UserDefaults.standard.object(forKey: $0) }
+        func radialMenuEnergy(_ profiles: [RadialMenuProfile]?,
+                              legacyButton: RadialMenuMouseTrigger) -> FeatureEnergyProfile {
+            UserDefaults.standard.set(profiles.flatMap(RadialMenuSupport.encodeProfiles),
+                                      forKey: DefaultsKey.radialMenuProfiles)
+            UserDefaults.standard.set(legacyButton.rawValue, forKey: DefaultsKey.radialMenuMouseButton)
+            return AppFeature.radialMenu.energyProfile
+        }
+        suite.expect(radialMenuEnergy([RadialMenuProfile(mouseButton: RadialMenuMouseTrigger.back.rawValue)],
+                                      legacyButton: .off) == .mouse
+                && radialMenuEnergy([RadialMenuProfile(trackpadTap: true)], legacyButton: .off) == .mouse
+                && radialMenuEnergy([RadialMenuProfile()], legacyButton: .back) == .idle,
+               "radial menu energy follows the saved profiles and their trackpad tap, not the pre-profile button")
+        suite.expect(radialMenuEnergy(nil, legacyButton: .back) == .mouse
+                && radialMenuEnergy(nil, legacyButton: .off) == .idle,
+               "without saved profiles the pre-profile button still decides radial menu energy")
         for (key, value) in zip(radialMenuEnergyKeys, previousRadialMenuEnergy) {
             UserDefaults.standard.set(value, forKey: key)
         }
@@ -1536,6 +2363,20 @@ enum FeatureCatalogTests {
             FeatureVisibilitySupport.isPageVisible(page) { available.contains($0) }
         }
         let allFeatures = Set(AppFeature.allCases)
+        suite.expect(pageVisible(.mouse, available: allFeatures), "mouse page shows with everything available")
+        suite.expect(pageVisible(.mouse, available: [.middleClick]),
+               "one remaining mouse feature keeps the mouse page")
+        suite.expect(pageVisible(.mouse, available: [.mouseAcceleration]),
+               "mouse acceleration alone keeps the mouse page")
+        suite.expect(pageVisible(.mouse, available: [.mouseClickDebounce]),
+               "mouse click debounce alone keeps its Settings page reachable")
+        suite.expect(!pageVisible(.mouse, available: []),
+               "the mouse page hides only with all eight mouse features off")
+        suite.expect(!pageVisible(.energy, available: allFeatures.subtracting([.keepAwake, .brightness,
+                                                                         .extraBrightness,
+                                                                         .bluetoothSleep])),
+               "energy hides when all four of its features are off")
+        suite.expect(pageVisible(.energy, available: [.extraBrightness]), "XDR alone keeps the energy page")
         suite.expect(pageVisible(.energy, available: [.brightness]),
                "brightness control alone keeps the energy page")
         suite.expect(!pageVisible(.monitor, available: allFeatures.subtracting(Set(FeatureVisibilitySupport.monitorFeatures))),
@@ -1546,8 +2387,20 @@ enum FeatureCatalogTests {
                "app pages never hide")
         suite.expect(!pageVisible(.shelf, available: allFeatures.subtracting([.shelf])),
                "single-feature pages follow their feature")
+        suite.expect(pageVisible(.cutPaste, available: [.finderRename])
+                && pageVisible(.cutPaste, available: [.finderCutPaste])
+                 && pageVisible(.cutPaste, available: [.finderNewFile])
+                && !pageVisible(.cutPaste, available: []),
+               "either Finder shortcut keeps their shared page visible")
+        suite.expect(!pageVisible(.cleaner,
+                            available: allFeatures.subtracting([.cleaner])),
+               "cleaner settings, including WhatsApp downloads, follow the cleaner module")
         suite.expect(pageVisible(.quickTools, available: [.quickToggles]),
                "the quick toggles alone keep the quick tools page")
+        suite.expect(pageVisible(.quickTools, available: [.quitApps]),
+               "Quit apps alone keeps the quick tools page")
+        suite.expect(pageVisible(.clipboard, available: [.finderCutPaste]),
+               "the image paste option keeps the Clipboard page available")
         suite.expect(AppFeature.allCases.allSatisfy { feature in
             let destination = feature.settingsDestination
             let gate = FeatureVisibilitySupport.features(for: destination.page)
@@ -1566,6 +2419,49 @@ enum FeatureCatalogTests {
                 && SettingsSectionAnchor.screenQR.page == .screenshot
                 && SettingsSectionAnchor.monitorAlerts.page == .monitor,
                "feature anchors and standalone Settings anchors reach their pages")
+        suite.expect(AppFeature.dockPreview.settingsDestination
+                == FeatureSettingsDestination(.dock, sectionAnchor: .dock)
+                && AppFeature.dockClick.settingsDestination
+                == FeatureSettingsDestination(.dock, sectionAnchor: .dockClick)
+                && FeatureVisibilitySupport.features(for: .switcher) == [.switcher]
+                && pageVisible(.dock, available: [.dockClick])
+                && !pageVisible(.switcher, available: [.dockPreview, .dockClick]),
+               "Dock Preview and Dock clicks have their own page, apart from the switcher")
+        func dockNeedsAccessibility(available: Set<AppFeature>, on: Set<String>) -> Bool {
+            FeatureVisibilitySupport.isPermissionNeeded(
+                on: .dock, activeFeatures: Array(activeSet(.accessibility, available: available, on: on)))
+        }
+        suite.expect([DefaultsKey.dockClickMinimize, DefaultsKey.dockClickHide, DefaultsKey.dockClickCycleWindows]
+                .allSatisfy { dockNeedsAccessibility(available: [.dockClick], on: [$0]) }
+                && dockNeedsAccessibility(available: [.dockPreview], on: [DefaultsKey.dockPreviewEnabled])
+                && !dockNeedsAccessibility(available: [.dockPreview], on: [DefaultsKey.dockClickMinimize])
+                && !dockNeedsAccessibility(available: allFeatures, on: [DefaultsKey.switcherEnabled]),
+               "the Dock page asks for Accessibility while Dock Preview or any Dock click action is on")
+        suite.expect(AppFeature.mixer.settingsDestination
+                == FeatureSettingsDestination(.general, sectionAnchor: .mixer)
+                && AppFeature.soundOutputSwitcher.settingsDestination
+                    == FeatureSettingsDestination(.general, sectionAnchor: .soundOutputSwitcher)
+                && AppFeature.audioPriority.settingsDestination
+                    == FeatureSettingsDestination(.general, sectionAnchor: .audioPriority),
+               "Mixer, output switcher and audio priority have separate General controls")
+        suite.expect(AppFeature.windowMaximizer.settingsDestination
+                == FeatureSettingsDestination(.windowLayout, sectionAnchor: .windowMaximizer)
+                && pageVisible(.windowLayout, available: [.windowMaximizer])
+                && !pageVisible(.windowLayout,
+                                available: allFeatures.subtracting([.windowLayout, .windowMaximizer])),
+               "the green button override and its exception list keep the window layout page on their own")
+        suite.expect(AppFeature.cleaningMode.settingsDestination
+                == FeatureSettingsDestination(.quickTools, sectionAnchor: .cleaningMode),
+               "cleaning mode lands on Quick Tools cleaning mode section")
+        suite.expect(AppFeature.musicBlock.settingsDestination
+                == FeatureSettingsDestination(.general, sectionAnchor: .musicBlocking)
+                && AppFeature.diskImageInstaller.settingsDestination
+                == FeatureSettingsDestination(.features),
+               "features without dedicated pages use explicit nearest Settings destinations")
+        suite.expect(!AppFeature.diskImageInstaller.hasNavigableSettingsDestination
+                && AppFeature.allCases.filter { $0 != .diskImageInstaller }
+                    .allSatisfy(\.hasNavigableSettingsDestination),
+               "a feature without a separate configuration surface does not show a dead-end link")
         suite.expect(AppFeature.monitorCPU.settingsDestination == FeatureSettingsDestination(.monitor)
                 && AppFeature.fanControl.settingsDestination
                 == FeatureSettingsDestination(.monitor, sectionAnchor: .fanControl),
@@ -1589,26 +2485,53 @@ enum FeatureCatalogTests {
                     settingsRequestsPublishedReady
                     && settingsRouter.pendingDestinationRequest?.id == requestID
             }
+        let repeatedDestination = FeatureSettingsDestination(.mouse, sectionAnchor: .middleClick)
+        settingsRouter.request(repeatedDestination)
         let firstSettingsRequestID = settingsRouter.requestID
+        settingsRouter.request(repeatedDestination)
+        suite.expect(settingsRouter.destination == repeatedDestination
+                && settingsRouter.page == repeatedDestination.page,
+               "a Settings destination request selects its page and preserves its anchor")
+        suite.expect(settingsRequestCount == 2 && settingsRouter.requestID != firstSettingsRequestID,
+               "repeated requests for the same Settings destination remain observable")
         suite.expect(settingsRequestsPublishedReady,
                "a Settings request is ready to consume when its request identity is published")
         let repeatedSettingsRequestID = settingsRouter.requestID
         settingsRouter.consumeDestinationRequest(id: firstSettingsRequestID)
+        suite.expect(settingsRouter.pendingDestinationRequest?.id == repeatedSettingsRequestID,
+               "consuming an older Settings request cannot clear a newer request")
         settingsRouter.consumeDestinationRequest(id: repeatedSettingsRequestID)
         suite.expect(settingsRouter.pendingDestinationRequest == nil,
                "a handled Settings destination request is cleared")
 
         let featuresDestination = FeatureSettingsDestination(.features)
+        settingsRouter.request(featuresDestination, targetFeature: .homebrew)
         let firstFeatureTargetRequestID = settingsRouter.requestID
+        suite.expect(settingsRouter.pendingFeatureTarget?.id == firstFeatureTargetRequestID
+                && settingsRouter.pendingFeatureTarget?.feature == .homebrew,
+               "requesting Features with a target feature publishes a matching feature-target request")
+        settingsRouter.request(featuresDestination, targetFeature: .homebrew)
         let secondFeatureTargetRequestID = settingsRouter.requestID
+        suite.expect(secondFeatureTargetRequestID != firstFeatureTargetRequestID
+                && settingsRouter.pendingFeatureTarget?.id == secondFeatureTargetRequestID,
+               "repeated requests for the same target feature remain observable")
         settingsRouter.consumeFeatureTarget(id: firstFeatureTargetRequestID)
+        suite.expect(settingsRouter.pendingFeatureTarget?.id == secondFeatureTargetRequestID,
+               "consuming an older feature-target request cannot clear a newer target")
         settingsRouter.consumeFeatureTarget(id: secondFeatureTargetRequestID)
         suite.expect(settingsRouter.pendingFeatureTarget == nil,
                "a handled feature-target request is cleared")
+        settingsRouter.request(featuresDestination, targetFeature: .diskImageInstaller)
+        suite.expect(settingsRouter.pendingFeatureTarget?.feature == .diskImageInstaller,
+               "requesting a different target feature is observable")
+        settingsRouter.request(repeatedDestination)
         suite.expect(settingsRouter.pendingFeatureTarget == nil,
                "a later generic request clears any unconsumed feature target so it cannot leak into unrelated navigation")
 
         settingsRouter.cleanerTool = "tool-id"
+        settingsRouter.request(FeatureSettingsDestination(.cleaner))
+        suite.expect(settingsRouter.page == .cleaner && settingsRouter.cleanerTool == "tool-id",
+               "requesting Cleaner Settings preserves its one-shot tool hint")
         settingsRouter.consumeDestinationRequest(id: settingsRouter.requestID)
         settingsRouter.cleanerTool = nil
         settingsRouter.page = .general
@@ -1622,7 +2545,11 @@ enum FeatureCatalogTests {
                 && historyRouter.requestID == initialHistoryRequestID,
                "an empty Settings history does not navigate or publish requests")
         historyRouter.page = .about
+        historyRouter.request(repeatedDestination)
         historyRouter.goBack()
+        suite.expect(historyRouter.page == .about
+                && historyRouter.destination == FeatureSettingsDestination(.about),
+               "Settings Back includes direct sidebar-style page assignments")
         historyRouter.goBack()
         suite.expect(historyRouter.page == .general,
                "Settings Back reaches the initial page")
@@ -1634,13 +2561,24 @@ enum FeatureCatalogTests {
         suite.expect(historyRouter.page == .about,
                "Settings Forward retraces the visited pages")
         historyRouter.goForward()
+        suite.expect(historyRouter.destination == repeatedDestination
+                && historyRouter.pendingDestinationRequest?.destination == repeatedDestination,
+               "Settings history restores section anchors with a fresh focus request")
         let newestHistoryRequestID = historyRouter.requestID
         historyRouter.goForward()
         suite.expect(historyRouter.requestID == newestHistoryRequestID,
                "Settings Forward stops at the newest visit")
 
+        historyRouter.page = .mouse
+        let refinedDestination = FeatureSettingsDestination(.mouse, sectionAnchor: .smoothScroll)
+        historyRouter.request(refinedDestination)
+        historyRouter.request(refinedDestination)
         historyRouter.goBack()
+        suite.expect(historyRouter.page == .about,
+               "repeated page selections and same-page section requests do not duplicate history")
         historyRouter.goForward()
+        suite.expect(historyRouter.destination == refinedDestination,
+               "same-page section requests refine the destination restored by history")
         historyRouter.goBack()
         historyRouter.page = .support
         let branchedHistoryRequestID = historyRouter.requestID
@@ -1649,7 +2587,10 @@ enum FeatureCatalogTests {
                 && historyRouter.requestID == branchedHistoryRequestID,
                "a new sidebar visit after Back discards forward history")
         historyRouter.goBack()
+        historyRouter.request(FeatureSettingsDestination(.features), targetFeature: .homebrew)
         historyRouter.goForward()
+        suite.expect(historyRouter.page == .features,
+               "a destination request after Back also discards forward history")
         historyRouter.page = .advanced
         suite.expect(historyRouter.destination == FeatureSettingsDestination(.advanced)
                 && historyRouter.pendingDestinationRequest == nil
@@ -1658,22 +2599,36 @@ enum FeatureCatalogTests {
 
         let generalToolRouter = SettingsRouter()
         let mixerDestination = FeatureSettingsDestination(.general, sectionAnchor: .mixer)
+        let musicBlockingDestination = FeatureSettingsDestination(.general, sectionAnchor: .musicBlocking)
         generalToolRouter.request(mixerDestination)
+        generalToolRouter.request(musicBlockingDestination)
+        generalToolRouter.request(musicBlockingDestination)
         generalToolRouter.goBack()
+        suite.expect(generalToolRouter.destination == mixerDestination,
+               "Settings Back returns to the previous General tool")
         generalToolRouter.goBack()
         suite.expect(generalToolRouter.destination == FeatureSettingsDestination(.general),
                "Settings Back returns from a General tool to the General overview")
         generalToolRouter.goForward()
         generalToolRouter.goForward()
+        suite.expect(generalToolRouter.destination == musicBlockingDestination,
+               "Settings Forward retraces General tools")
         generalToolRouter.page = .energy
         generalToolRouter.request(FeatureSettingsDestination(.energy, sectionAnchor: .keepAwake))
         generalToolRouter.request(FeatureSettingsDestination(.energy, sectionAnchor: .brightness))
+        generalToolRouter.request(FeatureSettingsDestination(.energy, sectionAnchor: .extraBrightness),
+                                  replacingVisit: true)
         generalToolRouter.goBack()
         suite.expect(generalToolRouter.destination == FeatureSettingsDestination(.energy, sectionAnchor: .keepAwake),
                "Settings Back returns to the previous Energy tool, and a fallback replaces the visit")
 
         let hiddenHistoryRouter = SettingsRouter()
+        hiddenHistoryRouter.page = .mouse
         hiddenHistoryRouter.page = .about
+        hiddenHistoryRouter.goBack(isPageVisible: { $0 != .mouse })
+        suite.expect(hiddenHistoryRouter.page == .general,
+               "Settings Back skips pages whose features are no longer available")
+        hiddenHistoryRouter.goForward(isPageVisible: { $0 != .mouse })
         suite.expect(hiddenHistoryRouter.page == .about,
                "skipping a hidden page preserves forward history")
         let visibleHistoryRequestID = hiddenHistoryRouter.requestID
@@ -1683,10 +2638,25 @@ enum FeatureCatalogTests {
                "Settings history stays put when no earlier page is visible")
         hiddenHistoryRouter.cleanerTool = "stale-tool"
         hiddenHistoryRouter.goBack()
+        suite.expect(hiddenHistoryRouter.page == .mouse
+                && hiddenHistoryRouter.cleanerTool == nil,
+               "history can revisit re-enabled pages without replaying a stale Cleaner tool hint")
 
         let toolHistoryRouter = SettingsRouter()
+        let sharedMouseDestination = AppFeature.scrollHorizontal.settingsDestination
+        toolHistoryRouter.request(sharedMouseDestination, sidebarFeature: .scrollHorizontal)
+        suite.expect(toolHistoryRouter.sidebarFeature == .scrollHorizontal,
+               "Settings navigation keeps the requested tool when tools share a section")
+        toolHistoryRouter.request(sharedMouseDestination, sidebarFeature: .scrollInverter)
+        suite.expect(toolHistoryRouter.sidebarFeature == .scrollInverter,
+               "switching between tools on one section updates the selected tool")
+        let audioPriorityDestination = AppFeature.audioPriority.settingsDestination
+        toolHistoryRouter.request(audioPriorityDestination, sidebarFeature: .audioPriority)
         toolHistoryRouter.page = .about
         toolHistoryRouter.goBack()
+        suite.expect(toolHistoryRouter.destination == audioPriorityDestination
+                && toolHistoryRouter.sidebarFeature == .audioPriority,
+               "Settings Back restores the selected tool alongside its destination")
         toolHistoryRouter.goForward()
         suite.expect(toolHistoryRouter.page == .about && toolHistoryRouter.sidebarFeature == nil,
                "visiting a generic page clears the previous tool selection")
@@ -2514,7 +3484,12 @@ enum MusicLaunchBlockerContract {
     }
 
     static func run(_ suite: TestSuite) {
+        let service = Service()
+        defer { service.stop() }
         func reset() {
+            service.stop()
+            service.replacementCalls = 0
+            service.replacementPlays = []
             Environment.enabled = true
             Environment.playReplacement = true
             Environment.available = true
@@ -2526,34 +3501,62 @@ enum MusicLaunchBlockerContract {
             Environment.running = []
         }
         func launch(_ app: NSRunningApplication, did: Bool = false) {
+            service.handleLaunch(Notification(name: did ? NSWorkspace.didLaunchApplicationNotification
+                                                : NSWorkspace.willLaunchApplicationNotification,
+                                               userInfo: [NSWorkspace.applicationUserInfoKey: app]))
         }
         func key(at: TimeInterval = 9.5, code: UInt16 = 16, state: Int = 10, repeats: Bool = false,
                  type: CGEventType = CGEventType(rawValue: 14)!) {
             let event = CGEvent(at: at, key: code, state: state, repeats: repeats)
+            let passed = service.handleMediaKeyEvent(type: type, event: event)?.takeUnretainedValue()
+            suite.expect(passed === event, "the blocker observes events without swallowing or replacing them")
         }
         reset()
         Environment.trusted = false
+        service.syncWithPreferences()
+        suite.expect(!service.isMonitoring && service.mediaKeyTap == nil && service.observers.isEmpty,
+                     "without Accessibility the blocker has no tap, observer or claimed protection")
         launch(NSRunningApplication(1))
         Environment.trusted = true
         Environment.createsTap = false
+        service.syncWithPreferences()
+        suite.expect(!service.isMonitoring && service.observers.isEmpty,
+                     "a failed tap cannot leave a launch observer making unsupported decisions")
         Environment.createsTap = true
+        service.syncWithPreferences()
+        let installed = service.observers.count
+        service.syncWithPreferences()
+        suite.expect(service.isMonitoring && service.mediaKeyTap != nil && installed == 2
+                     && service.observers.count == installed,
+                     "granting access starts one observer pair and repeated syncs do not duplicate it")
         let automatic = NSRunningApplication(2)
         key()
         launch(automatic)
         launch(automatic, did: true)
+        suite.expect(automatic.forceCalls == 1 && automatic.terminateCalls == 0 && service.replacementCalls == 1,
+                     "a detected key blocks one launch and its did-launch cannot repeat termination or replacement")
+        key(code: MusicLaunchSupport.nextTrackKeyCode)
         launch(NSRunningApplication(50))
+        suite.expect(service.replacementPlays == [true, false],
+                     "only Play/Pause asks the replacement to play; the other media keys only open it")
         Environment.playReplacement = false
         key()
         launch(NSRunningApplication(51))
+        suite.expect(service.replacementPlays == [true, false, false],
+                     "turning off replacement playback still opens it without sending play")
         Environment.playReplacement = true
         let second = NSRunningApplication(3)
         launch(second)
+        suite.expect(second.forceCalls == 0 && service.lastMediaKeyAt == nil,
+                     "the same media key cannot terminate a second launch within its arm window")
         let manual = NSRunningApplication(4)
         key()
         Environment.gestureAge = 0.1
         launch(manual)
         Environment.gestureAge = 100
         launch(manual, did: true)
+        suite.expect(manual.forceCalls == 0 && service.lastMediaKeyAt == nil,
+                     "a later deliberate gesture wins and did-launch cannot reverse that decision")
         for pid: pid_t in 5...7 {
             let deliberate = NSRunningApplication(pid)
             launch(deliberate)
@@ -2568,19 +3571,30 @@ enum MusicLaunchBlockerContract {
         Environment.running = []
         let afterExistingPlayer = NSRunningApplication(41)
         launch(afterExistingPlayer)
+        suite.expect(afterExistingPlayer.forceCalls == 0 && service.lastMediaKeyAt == nil,
+                     "a key sent to a running player cannot arm its later deliberate relaunch")
         for type in [CGEventType.tapDisabledByTimeout, .tapDisabledByUserInput] {
             key()
+            service.mediaKeyTap?.enabled = false
             key(type: type)
             let afterGap = NSRunningApplication(type == .tapDisabledByTimeout ? 9 : 10)
             launch(afterGap)
+            suite.expect(afterGap.forceCalls == 0 && service.lastMediaKeyAt == nil && service.isMonitoring,
+                         "recovering a disabled tap starts with no stale key evidence")
         }
         key()
+        service.mediaKeyTap?.enabled = false
         let disabled = NSRunningApplication(11)
         launch(disabled)
+        suite.expect(disabled.forceCalls == 0 && !service.isMonitoring && service.lastMediaKeyAt == nil,
+                     "an untrusted gap detected at launch drops the trigger and reports unavailable")
         Environment.enablesTap = false
         key(type: .tapDisabledByTimeout)
+        suite.expect(!service.isMonitoring && service.lastMediaKeyAt == nil,
+                     "a failed recovery never advertises active protection")
         for missing in ["preference", "feature", "permission"] {
             reset()
+            service.syncWithPreferences()
             key()
             if missing == "preference" { Environment.enabled = false }
             if missing == "feature" { Environment.available = false }
@@ -2588,25 +3602,38 @@ enum MusicLaunchBlockerContract {
             let afterDisable = NSRunningApplication(20)
             launch(afterDisable)
             key()
+            suite.expect(afterDisable.forceCalls == 0 && service.observers.isEmpty
+                         && service.mediaKeyTap == nil && service.lastMediaKeyAt == nil && !service.isMonitoring,
+                         "losing the \(missing) prevents queued launch/event callbacks and tears down resources")
         }
         reset()
+        service.syncWithPreferences()
         key()
+        service.stop()
+        service.syncWithPreferences()
         let restarted = NSRunningApplication(30)
         launch(restarted)
         suite.expect(restarted.forceCalls == 0, "reenabling the feature cannot reuse the prior activation's trigger")
         for event in [(UInt16(0), 10, false), (16, 11, false), (16, 10, true)] {
             key(code: event.0, state: event.1, repeats: event.2)
+            suite.expect(service.lastMediaKeyAt == nil, "volume, release and repeat events do not arm a launch")
         }
         key()
         let unrelated = NSRunningApplication(31, bundle: "org.example.other")
         launch(unrelated)
+        suite.expect(unrelated.forceCalls == 0 && service.lastMediaKeyAt != nil,
+                     "another app's launch is never terminated and does not consume the music trigger")
         let failed = NSRunningApplication(32)
         failed.forceSucceeds = false
         failed.terminateSucceeds = false
         launch(failed)
+        suite.expect(failed.forceCalls == 1 && failed.terminateCalls == 1 && service.replacementCalls == 0,
+                     "a failed termination does not open a competing replacement app")
         key()
         let fallback = NSRunningApplication(33, bundle: "com.apple.iTunes")
         fallback.forceSucceeds = false
         launch(fallback)
+        suite.expect(fallback.forceCalls == 1 && fallback.terminateCalls == 1 && service.replacementCalls == 1,
+                     "a successful normal termination still opens the configured replacement once")
     }
 }

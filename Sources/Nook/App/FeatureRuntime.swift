@@ -109,7 +109,7 @@ final class FeatureRuntime: ObservableObject {
     /// feature reporting itself unsupported.
     private func mayFlip(_ feature: AppFeature, to available: Bool) -> Bool {
         guard feature.isAvailable != available else { return false }
-        return !available || feature.isHardwareSupported
+        return !available || (feature.isReleased && feature.isHardwareSupported)
     }
 
     /// Flipping availability runs each feature's binding immediately, in the
@@ -256,6 +256,39 @@ final class FeatureRuntime: ObservableObject {
     /// permission it depends on) changes. Most on-demand tools have no binding;
     /// Media only binds so uninstalling it can cancel work already in flight.
     private static let bindings: [AppFeature: () -> Void] = [
+        .switcher: {
+            WindowUseTracker.shared.syncWithFeatures()
+            AppSwitcher.shared.syncWithPreferences()
+        },
+        .dockPreview: { DockPreviewService.shared.syncWithPreferences() },
+        .dockClick: { DockClickService.shared.syncWithPreferences() },
+        .windowMaximizer: { WindowMaximizer.shared.syncWithPreferences() },
+        .windowLayout: {
+            WindowUseTracker.shared.syncWithFeatures()
+            WindowLayoutService.shared.syncWithPreferences()
+            PointerDisplayService.shared.syncWithPreferences()
+        },
+        .autoQuit: { AutoQuitService.shared.syncWithPreferences() },
+        .spacesOrder: { SpacesOrderHold.shared.syncWithPreferences() },
+        .scrollInverter: { ScrollInverter.shared.syncWithPreferences() },
+        .scrollHorizontal: { ScrollInverter.shared.syncWithPreferences() },
+        .scrollZoom: { ScrollInverter.shared.syncWithPreferences() },
+        .focusFollowsMouse: { FocusFollowsMouseService.shared.syncWithPreferences() },
+        .smoothScroll: { SmoothScrollService.shared.syncWithPreferences() },
+        .linearScroll: { ScrollInverter.shared.syncWithPreferences() },
+        .scrollSpeed: { ScrollInverter.shared.syncWithPreferences() },
+        .mouseAcceleration: { MouseAccelerationService.shared.syncWithPreferences() },
+        .mouseNavigation: { MouseNavigationService.shared.syncWithPreferences() },
+        .mouseButtonShortcuts: { MouseButtonShortcutService.shared.syncWithPreferences() },
+        .middleClick: { MiddleClickService.shared.syncWithPreferences() },
+        .mouseClickDebounce: { MouseClickDebounceService.shared.syncWithPreferences() },
+        .keyboardDebounce: { KeyboardDebounceService.shared.syncWithPreferences() },
+        .quitWindowProtection: { QuitProtectionService.shared.syncWithPreferences() },
+        .superKey: { SuperKeyService.shared.syncWithPreferences() },
+        .textSnippets: {
+            TextSnippetService.shared.syncWithPreferences()
+            SnippetLibraryService.shared.syncWithPreferences()
+        },
         .clipboardHistory: {
             ClipboardHistoryService.shared.syncWithPreferences()
             // Auto clear rides the clipboard feature's availability but not its
@@ -269,22 +302,44 @@ final class FeatureRuntime: ObservableObject {
             MediaService.shared.cancel()
             ScreenRecorderService.shared.closeEditors(ownedBy: .mediaTools)
         },
+        .pastePlain: { PastePlainService.shared.syncWithPreferences() },
+        .finderCutPaste: { FinderCutPaste.shared.syncWithPreferences() },
+        .finderRename: { FinderRenameService.shared.syncWithPreferences() },
+        .finderNewFile: { FinderNewFileService.syncWithPreferences() },
         .shelf: {
             ShelfService.shared.syncWithPreferences()
             NotchFileToolsService.shared.syncWithPreferences()
         },
+        .urlCleaner: { URLCleanerService.shared.syncWithPreferences() },
+        .diskImageInstaller: { DiskImageInstallerService.shared.syncWithPreferences() },
         .mixer: {
             PreciseVolumeRollerService.shared.syncWithPreferences()
             AppVolumeMixer.shared.syncWithPreferences()
             AudioInputDeviceManager.shared.syncWithPreferences()
         },
+        .soundOutputSwitcher: {
+            AppVolumeMixer.shared.syncWithPreferences()
+            SoundOutputSwitcher.shared.syncWithPreferences()
+        },
+        .audioPriority: {
+            // Priority owns no sibling CoreAudio listener stack. Keep the
+            // shared system-device observers alive even when Volume mixer is
+            // not installed, then start/stop the policy that consumes them.
+            AppVolumeMixer.shared.syncWithPreferences()
+            AudioInputDeviceManager.shared.syncWithPreferences()
+            AudioPriorityService.shared.syncWithPreferences()
+        },
         .micMute: { MicMuteService.shared.syncWithPreferences() },
         .quickToggles: { QuickTogglesService.shared.syncWithPreferences() },
+        .quitApps: { QuickTogglesService.shared.syncWithPreferences() },
+        .musicBlock: { MusicLaunchBlocker.shared.syncWithPreferences() },
         .keepAwake: {
             KeepAwakeManager.shared.syncWithFeatures()
             HotkeyManager.shared.syncWithPreferences()
         },
         .brightness: { BrightnessService.shared.syncWithPreferences() },
+        .extraBrightness: { ExtraBrightnessService.shared.syncWithPreferences() },
+        .bluetoothSleep: { BluetoothSleepService.shared.syncWithPreferences() },
         .quickLauncher: { QuickLauncherService.shared.syncWithPreferences() },
         .colorPicker: {
             ScreenCaptureService.shared.syncWithPreferences()
@@ -304,6 +359,8 @@ final class FeatureRuntime: ObservableObject {
             RecentCaptureService.shared.syncWithPreferences()
         },
         .cameraPreview: { CameraPreviewService.shared.syncWithPreferences() },
+        .wallpaper: { WallpaperService.shared.syncWithPreferences() },
+        .radialMenu: { RadialMenuService.shared.syncWithPreferences() },
         .notch: { NotchService.shared.syncWithPreferences() },
         .notchGestures: {
             if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }
@@ -347,6 +404,17 @@ final class FeatureRuntime: ObservableObject {
         },
         .scratchpad: { ScratchpadService.shared.syncWithPreferences() },
         .commandBar: { CommandBarService.shared.syncWithPreferences() },
+        .cleaner: {
+            CleanerScheduler.shared.syncWithPreferences()
+            WhatsAppDownloadScheduler.shared.syncWithPreferences()
+            WhatsAppDownloadOrganizer.shared.syncWithPreferences()
+            if !AppFeature.cleaner.isAvailable || !WhatsAppDownloadSupport.isEnabled {
+                WhatsAppDownloadManager.shared.reset()
+                WhatsAppDownloadOrganizer.shared.stop()
+            }
+        },
+        .appUpdates: { AppUpdatesService.shared.syncWithPreferences() },
+        .uninstaller: { TrashAppWatcher.shared.syncWithPreferences() },
         .monitorCPU: { FeatureRuntime.syncMonitor() },
         .monitorGPU: { FeatureRuntime.syncMonitor() },
         .monitorMemory: { FeatureRuntime.syncMonitor() },
