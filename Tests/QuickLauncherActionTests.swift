@@ -91,6 +91,58 @@ enum QuickLauncherContract {
         }
         for feature in AppFeature.allCases { defaults.set(true, forKey: feature.availabilityKey) }
         cameraInNotch = false
+        let cases: [(QuickLauncherItem, AppFeature, String?, Double?)] = [
+            (.keepAwake, .keepAwake, "keepAwake.toggle", nil),
+            (.micMute, .micMute, "micMute.toggle", nil),
+            (.screenOCR, .screenOCR, "screenOCR.capture", 0.15),
+            (.screenshot, .screenshot, "screenshot.capture", 0.15),
+            (.screenRecorder, .screenRecorder, "recorder.toggle", 0.15),
+            (.colorPicker, .colorPicker, "colorPicker.pick", 0.15),
+            (.cameraPreview, .cameraPreview, "camera.show", 0.15),
+            (.scratchpad, .scratchpad, "scratchpad.show", 0.15),
+            (.clipboard, .clipboardHistory, "clipboard.showHistoryWindow", 0.1),
+            (.cleaning, .cleaningMode, "cleaning.activate", 0.1),
+            (.windowLayout, .windowLayout, nil, nil),
+            (.homebrew, .homebrew, nil, nil),
+            (.media, .mediaTools, nil, nil),
+            (.urlCleaner, .urlCleaner, nil, nil),
+            (.uninstaller, .uninstaller, nil, nil),
+            (.cleaner, .cleaner, nil, nil),
+            (.toggles, .quickToggles, nil, nil),
+        ]
+        suite.expect(Set(cases.map { $0.0 }) == Set(QuickLauncherItem.allCases),
+                     "every launcher tile has an activation contract")
+        for (item, feature, action, delay) in cases {
+            events.removeAll()
+            DispatchQueue.main.jobs.removeAll()
+            let launcher = Launcher()
+            launcher.run(item)
+            suite.expect(item.feature == feature, "\(item) follows its own feature switch")
+            if let delay, let action {
+                suite.expect(events == ["hide"] && launcher.activeUtility == nil,
+                             "\(item) dismisses the launcher before any external action")
+                suite.expect(DispatchQueue.main.jobs.count == 1
+                             && DispatchQueue.main.jobs.first?.0.delay == delay,
+                             "\(item) schedules exactly one action after dismissal")
+                DispatchQueue.main.drain()
+                suite.expect(events == ["hide", action], "\(item) executes the intended action exactly once")
+            } else if let action {
+                suite.expect(events == [action] && DispatchQueue.main.jobs.isEmpty
+                             && launcher.activeUtility == nil,
+                             "\(item) toggles immediately without dismissing or opening a utility")
+            } else {
+                suite.expect(events.isEmpty && DispatchQueue.main.jobs.isEmpty
+                             && launcher.activeUtility == item,
+                             "\(item) opens its utility inside the launcher")
+            }
+            events.removeAll()
+            launcher.isEditing = true
+            launcher.activeUtility = nil
+            launcher.run(item)
+            DispatchQueue.main.drain()
+            suite.expect(events.isEmpty && launcher.activeUtility == nil,
+                         "editing \(item) never activates it")
+        }
         events.removeAll()
         DispatchQueue.main.jobs.removeAll()
         cameraInNotch = true
@@ -133,6 +185,26 @@ enum QuickLauncherContract {
         suite.expect(launcher.handlePanelKey(NSEvent(keyCode: UInt16(kVK_ANSI_Keypad1))) == nil
                      && events == ["keepAwake.toggle"],
                      "the numeric keypad's 1 activates the first item like the top row's")
+        for item in [QuickLauncherItem.urlCleaner, .homebrew, .uninstaller, .media] {
+            launcher.activeUtility = item
+            launcher.prepareForPresentation()
+            suite.expect(launcher.activeUtility == item,
+                         "reopening preserves the working utility while its feature remains installed")
+            ReviewDefaults.current.set(false, forKey: item.feature.availabilityKey)
+            launcher.editingOptionsItem = item
+            launcher.refreshAvailability()
+            suite.expect(launcher.activeUtility == nil && launcher.editingOptionsItem == nil,
+                         "removing a feature clears both its hosted utility and its edit options")
+            launcher.activeUtility = item
+            launcher.prepareForPresentation()
+            suite.expect(launcher.activeUtility == nil,
+                         "a utility removed while the island was closed cannot return on reopening")
+            events.removeAll()
+            launcher.run(item)
+            suite.expect(launcher.activeUtility == nil && events.isEmpty,
+                         "a stale tile action cannot activate a removed feature")
+            ReviewDefaults.current.set(true, forKey: item.feature.availabilityKey)
+        }
         launcher.candidates = []
         launcher.prepareForPresentation()
         events.removeAll()
@@ -147,6 +219,24 @@ enum QuickLauncherContract {
         let window = Window()
         window.firstResponder = field
         let escape = NSEvent(keyCode: UInt16(kVK_Escape), window: window)
+        let steps: [(name: String, open: (Launcher) -> Void, closed: (Launcher) -> Bool)] = [
+            ("the hosted utility", { $0.activeUtility = .homebrew }, { $0.activeUtility == nil }),
+            ("the options card", { $0.isEditing = true; $0.editingOptionsItem = .clipboard },
+             { $0.editingOptionsItem == nil && $0.isEditing }),
+            ("edit mode", { $0.isEditing = true }, { !$0.isEditing }),
+            ("the launcher", { _ in }, { _ in events == ["hide"] }),
+        ]
+        for step in steps {
+            let launcher = Launcher()
+            step.open(launcher)
+            events.removeAll()
+            field.composing = true
+            suite.expect(launcher.handlePanelKey(escape) != nil && !step.closed(launcher) && events.isEmpty,
+                         "a composing input method keeps Esc from closing \(step.name)")
+            field.composing = false
+            suite.expect(launcher.handlePanelKey(escape) == nil && step.closed(launcher),
+                         "Esc closes \(step.name) once composition ends")
+        }
     }
 
     /// Hover and the arrows both select, but only the arrows move the

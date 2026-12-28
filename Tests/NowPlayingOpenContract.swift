@@ -82,10 +82,40 @@ enum NowPlayingOpenContract {
     static func run(_ suite: TestSuite) {
         let track = RadialNowPlayingSnapshot(title: "Track", artist: nil, album: nil, artworkData: nil,
                                              appBundleIdentifier: "org.example.player", appPID: 20)
+        func open(_ app: App?, cooperative: Bool = true, installedAt url: URL? = nil, window: Bool = true) {
+            events = []
+            running = app.map { [$0] } ?? []
+            owners = [:]
+            ownerLookups = []
+            windowOnScreen = window
+            cooperativeActivation = cooperative
+            installed = url.map { ["org.example.player": $0] } ?? [:]
+            Application.open(track)
+        }
+        open(App(pid: 20))
+        suite.expect(events == ["yield:20", "activate:20:1:true"],
+                     "the cover hands Nook's activation to the player before asking for all its windows")
+        open(App(pid: 20), cooperative: false)
+        suite.expect(events == ["yield:20", "activate:20:1:true", "fallback:20:true"],
+                     "a refused cooperative request still falls back to a direct one")
+        open(App(pid: 20, isHidden: true))
+        suite.expect(events == ["unhide:20", "yield:20", "activate:20:1:true"],
+                     "a hidden player is shown before it is activated")
         for policy in [NSApplication.ActivationPolicy.accessory, .prohibited] {
+            open(App(pid: 20, activationPolicy: policy),
+                 installedAt: URL(fileURLWithPath: "/Applications/Player.app"))
             suite.expect(events.isEmpty,
                          "a helper that takes no activation leaves Nook inactive and launches nothing")
         }
+        open(App(pid: 20), window: false)
+        suite.expect(events == ["yield:20", "activate:20:1:true", "reopen:Player.app"],
+                     "a player playing with its window closed shows one again, like a Dock click")
+        open(App(pid: 20, isHidden: true), window: false)
+        suite.expect(events == ["unhide:20", "yield:20", "activate:20:1:true"],
+                     "a hidden player's own windows come back with it, so no reopen is sent")
+        open(nil, installedAt: URL(fileURLWithPath: "/Applications/Player.app"))
+        suite.expect(events == ["launch:Player.app"], "a player that has quit opens again from its bundle")
+        open(nil)
         suite.expect(events.isEmpty, "a player that is neither running nor installed is left alone")
 
         checkWebKitPlayers(suite)
@@ -131,6 +161,12 @@ enum NowPlayingOpenContract {
                 }
                 events = []
                 ownerLookups = []
+                let application = Application.runningApplication(for: snapshot)
+                Application.open(snapshot)
+                suite.expect(snapshot.appPID == nil && application?.processIdentifier == helpers[0].processIdentifier,
+                             "without a reading pid either shared helper remains the unresolved fallback")
+                suite.expect(ownerLookups.isEmpty && events.isEmpty,
+                             "an ambiguous helper neither resolves an owner nor activates or launches another app")
             }
         }
 
@@ -146,6 +182,9 @@ enum NowPlayingOpenContract {
             }
             events = []
             ownerLookups = []
+            Application.open(snapshot)
+            suite.expect(events == ["yield:\(expected)", "activate:\(expected):1:true"],
+                         "a helper's own pid or a regular player's identity opens the intended app")
         }
 
         let orphan = App(pid: 4242, bundleIdentifier: bundle, activationPolicy: .prohibited)
@@ -155,5 +194,9 @@ enum NowPlayingOpenContract {
             return
         }
         events = []
+        let application = Application.runningApplication(for: snapshot)
+        Application.open(snapshot)
+        suite.expect(application?.processIdentifier == 4242 && events.isEmpty,
+                     "a helper with no owner stays itself and opens no other WebKit app")
     }
 }

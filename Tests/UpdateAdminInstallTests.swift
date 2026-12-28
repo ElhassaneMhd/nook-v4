@@ -54,9 +54,17 @@ enum UpdateAdminInstallContract {
             let service = Service()
             service.launchAdminInstaller(appPath: "/Applications/Nook.app", dmgPath: "/tmp/update.dmg",
                                          pid: 42, resultPath: "/tmp/update-result", expectedVersion: "9.9.9")
+            suite.expect(events == ["prompt"],
+                         "the brightness overlay leaves the screen before the prompt holds the main thread")
             AdminShell.answer?(granted)
             DispatchQueue.main.flush()
             if granted {
+                suite.expect(events == ["prompt", "quit for bundle change"] && !ExtraBrightnessService.shared.onScreen,
+                             "only an approved install requests the committed bundle change exit")
+            } else {
+                suite.expect(events == ["prompt", "overlay", "offer 9.9.9"]
+                                 && ExtraBrightnessService.shared.onScreen,
+                             "a declined prompt brings the overlay back and keeps the update offer")
             }
             withExtendedLifetime(service) {}
         }

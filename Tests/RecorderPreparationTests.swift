@@ -440,15 +440,31 @@ enum RecorderPreparationTests {
                          "quit during video delivery cancels any restart without starting shutdown")
         }
         video.now = start + .seconds(20)
+        suite.expect(host.applicationShouldTerminate(app) == .terminateNow
+                     && Quit.Runtime.shared.preparationCount == 1 && app.replies.isEmpty,
+                     "a fresh quit can interrupt a stalled video at twenty awake seconds")
 
         let next = beginVideoStop()
         host.quittingForBundleChange = true
         Quit.Runtime.shared.relaunchAllowed = false
+        suite.expect(host.applicationShouldTerminate(app) == .terminateCancel
+                     && Quit.Runtime.shared.preparationCount == 1 && next.videoQuitDeadline == nil
+                     && !next.closing && !Quit.Finder.closing,
+                     "a committed bundle change skips only the video delay and can still be refused")
         Quit.Runtime.shared.relaunchAllowed = true
+        suite.expect(host.applicationShouldTerminate(app) == .terminateCancel
+                     && Quit.Runtime.shared.preparationCount == 1 && !next.closing && !Quit.Finder.closing,
+                     "a refused bundle change cannot bypass protection on a normal quit")
         next.phase = .idle
+        suite.expect(host.applicationShouldTerminate(app) == .terminateNow
+                     && Quit.Runtime.shared.preparationCount == 2 && app.replies.isEmpty,
+                     "a fresh quit after delivery proceeds normally")
 
         let updating = beginVideoStop()
         host.quittingForBundleChange = true
+        suite.expect(host.applicationShouldTerminate(app) == .terminateNow
+                     && updating.closing && Quit.Finder.closing && updating.videoQuitDeadline == nil,
+                     "an installer waiting for exit can proceed during video delivery")
     }
 
     private enum StartOrder: CaseIterable { case beforeRecord, duringPrompt, duringCountdown }

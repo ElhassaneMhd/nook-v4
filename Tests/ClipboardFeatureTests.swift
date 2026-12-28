@@ -244,7 +244,12 @@ enum ClipboardFeatureTests {
     enum URLCleanerHost {
         enum NSPasteboard { static let general = AppKit.NSPasteboard.withUniqueName() }
         final class PollToken { let isCancelled = false }
+        struct PollResult {
+            let changeCount: Int
+            let cleaned: URLCleaning.Result?
+        }
         static let urlType = AppKit.NSPasteboard.PasteboardType("public.url")
+        static let rules = URLCleaning.Rules.none
     }
 
     private static func panelGeometryPersistence(_ suite: TestSuite) {
@@ -463,16 +468,114 @@ enum ClipboardFeatureTests {
     static func run(_ suite: TestSuite) {
         ClipboardSensitiveTextPreferenceTests.run(suite)
         cardClicks(suite)
+        ClipboardPlainPasteTests.run(suite)
         ClipboardPreviewContract.run(suite)
         ClipboardCaptureRestoreTests.run(suite)
+        let source = SourceHost()
+        func sourceCheck(declared: String? = nil, remote: Bool = false,
+                         panelIsKey: Bool = false, panelClosing: Bool = false)
+            -> (excluded: Bool, bundleID: String?, fromHistoryPanel: Bool) {
+            source.sourceSinceLastCheck(declared: declared, remote: remote,
+                                        historyPanelIsKey: panelIsKey, historyPanelClosing: panelClosing)
+        }
+        source.candidates = ["com.apple.Safari"]
+        let single = sourceCheck()
+        suite.expect(single.bundleID == "com.apple.Safari" && !single.excluded,
+                     "a copy made while one app held the front records that app")
+        source.candidates = ["com.apple.Safari", "com.apple.Notes"]
+        suite.expect(sourceCheck().bundleID == nil,
+                     "a copy made while two apps took turns in front records no app rather than a guess")
         SourceHost.front = "com.apple.Notes"
+        source.candidates = []
+        _ = sourceCheck()
+        suite.expect(sourceCheck().bundleID == "com.apple.Notes",
+                     "the next check starts from the app in front")
+        source.lookup = ["com.example.skipped"]
+        source.candidates = ["com.example.skipped"]
+        suite.expect(sourceCheck().excluded, "a copy from a skipped app is still left out")
+        source.candidates = ["com.example.front"]
+        let declaredSkipped = sourceCheck(declared: "com.example.skipped")
+        suite.expect(declaredSkipped.excluded,
+                     "a copy whose pasteboard names a skipped app is left out even when that app never held the front")
+        source.candidates = ["com.example.front"]
+        let declaredOther = sourceCheck(declared: "com.example.writer")
+        suite.expect(!declaredOther.excluded && declaredOther.bundleID == "com.example.writer",
+                     "a copy naming an app that is not skipped is still recorded under that app")
+        source.lookup = []
+        source.candidates = ["com.apple.Safari"]
+        suite.expect(sourceCheck(declared: "com.elhassanemhd.Nook").bundleID == nil,
+                     "text Nook copies itself, such as recognized text, is not credited to the app in front")
+        source.candidates = ["com.apple.Safari"]
+        suite.expect(sourceCheck(declared: "com.apple.Notes").bundleID == "com.apple.Notes",
+                     "an app that names itself on the pasteboard is believed over the app in front")
+        source.candidates = ["com.example.front"]
+        let emptyMark = sourceCheck(declared: "")
+        source.candidates = ["com.example.front"]
+        let blankMark = sourceCheck(declared: " \n")
+        source.candidates = ["com.example.front"]
+        let oversizedMark = sourceCheck(declared: String(repeating: "a", count: 256))
+        suite.expect(emptyMark.bundleID == "com.example.front" && blankMark.bundleID == "com.example.front"
+                     && oversizedMark.bundleID == "com.example.front",
+                     "an empty or oversized source mark names no app and leaves the guess to the app in front")
+        source.candidates = ["com.example.front"]
+        let remoteCopy = sourceCheck(remote: true)
+        source.candidates = ["com.example.front"]
+        let remoteNamed = sourceCheck(declared: "com.example.writer", remote: true)
+        suite.expect(remoteCopy.bundleID == nil && !remoteCopy.excluded && remoteNamed.bundleID == nil,
+                     "a copy that came from another device is recorded without naming an app on this Mac")
+        source.candidates = ["com.example.front"]
+        let panelCopy = sourceCheck(panelIsKey: true)
+        suite.expect(panelCopy.bundleID == nil && panelCopy.fromHistoryPanel && !panelCopy.excluded,
+                     "a copy made in the history's own panel is not credited to the app behind it")
+        source.candidates = ["com.example.front"]
+        let closingPanelCopy = sourceCheck(panelIsKey: true, panelClosing: true)
+        suite.expect(closingPanelCopy.bundleID == nil && closingPanelCopy.fromHistoryPanel,
+                     "a copy made in the panel just before it closed still counts as the panel's")
+        source.candidates = ["com.example.front"]
+        let afterClosing = sourceCheck()
+        suite.expect(afterClosing.bundleID == "com.example.front" && !afterClosing.fromHistoryPanel,
+                     "a copy made in the app behind right after the panel closed is credited to that app")
+        source.candidates = ["com.example.front"]
+        _ = sourceCheck(panelIsKey: true)
+        source.candidates = ["com.example.front"]
+        let missedClosing = sourceCheck()
+        suite.expect(missedClosing.bundleID == nil && missedClosing.fromHistoryPanel,
+                     "when the panel closed without its own check, the first check after still counts as the panel's")
+        source.candidates = ["com.example.front"]
+        let afterPanel = sourceCheck()
+        suite.expect(afterPanel.bundleID == "com.example.front" && !afterPanel.fromHistoryPanel,
+                     "once the panel is gone the app in front is credited again")
+        source.candidates = ["com.example.front"]
+        let namedInPanel = sourceCheck(declared: "com.example.writer", panelIsKey: true)
+        suite.expect(namedInPanel.bundleID == "com.example.writer" && !namedInPanel.fromHistoryPanel,
+                     "an app that names itself is believed even while the panel holds the keys")
+        source.historyIsRunning = false
+        source.candidates = ["com.apple.Safari"]
+        suite.expect(sourceCheck() == (false, nil, false), "nothing is named while the history is off")
         // The link cleaner rewrites a copy in place; the app it named stays.
         let cleanerBoard = URLCleanerHost.NSPasteboard.general
         cleanerBoard.clearContents()
         cleanerBoard.setString("com.example.reader", forType: .source)
         cleanerBoard.setString("https://example.com/path?utm_source=news&id=42", forType: .string)
+        let signedRewrite = URLCleanerHost.pollPasteboard(sinceChangeCount: -1, token: URLCleanerHost.PollToken())
+        suite.expect(signedRewrite?.cleaned?.url == "https://example.com/path?id=42"
+                     && cleanerBoard.string(forType: .string) == "https://example.com/path?id=42"
+                     && cleanerBoard.string(forType: .source) == "com.example.reader",
+                     "the link cleaner's rewrite keeps the app the copy named as its source")
         cleanerBoard.clearContents()
         cleanerBoard.setString("https://example.com/path?utm_source=news&id=42", forType: .string)
+        let unsignedRewrite = URLCleanerHost.pollPasteboard(sinceChangeCount: -1, token: URLCleanerHost.PollToken())
+        suite.expect(unsignedRewrite?.cleaned != nil
+                     && cleanerBoard.string(forType: .string) == "https://example.com/path?id=42"
+                     && cleanerBoard.string(forType: .source) == nil,
+                     "a rewritten copy that named no app gains no mark, so the app that copied it is still credited")
+        URLCleanerMetadataTests.run(suite)
+        cleanerBoard.releaseGlobally()
+        func expectEqual(_ actual: String, _ expected: String, _ label: String,
+                         file: StaticString = #filePath, line: UInt = #line) {
+            suite.expect(actual == expected, "\(label): got \(actual), expected \(expected)",
+                         file: file, line: line)
+        }
         func expectFormat(_ format: String, _ expected: [String], _ label: String,
                           file: StaticString = #filePath, line: UInt = #line) {
             let actual = TestFormat.parse(format)?.conversions ?? ["invalid format"]
@@ -514,6 +617,10 @@ enum ClipboardFeatureTests {
           "n": null
         }
         """#
+        expectEqual(ClipboardJSONFormat.pretty(copiedJSON) ?? "nil", laidOut,
+                    "copied JSON is laid out with its key order, numbers and strings untouched")
+        expectEqual(ClipboardJSONFormat.pretty(laidOut) ?? "nil", laidOut,
+                    "laying out JSON twice changes nothing")
         suite.expect(ClipboardJSONFormat.pretty(#"{"a": }"#) == nil
                      && ClipboardJSONFormat.pretty("[1] is the first note") == nil
                      && ClipboardJSONFormat.pretty("42") == nil,
@@ -530,11 +637,16 @@ enum ClipboardFeatureTests {
           ]
         }
         """#
+        expectEqual(ClipboardJSONFormat.pretty(escapedJSON) ?? "nil", escapedLaidOut,
+                    "a backslash escaped right before a closing quote ends its string, non-ASCII text intact")
 
         // Where JSONSerialization takes a trailing comma, the layout keeps it
         // with no empty line before the bracket, whatever the input's breaks.
         let trailingComma = "{\r\n\t\"a\": 1,\r\n\t\"b\": [\r\n\t\t2,\t\r\n\t],\r\n}"
         let takesTrailingComma = (try? JSONSerialization.jsonObject(with: Data(trailingComma.utf8))) != nil
+        expectEqual(ClipboardJSONFormat.pretty(trailingComma) ?? "nil",
+                    takesTrailingComma ? "{\n  \"a\": 1,\n  \"b\": [\n    2,\n  ],\n}" : "nil",
+                    "CRLF and tab layout with a trailing comma keeps the comma and leaves no empty line")
 
         // The limit counts bytes: two-byte letters just past it are too large
         // even though they are far fewer characters.
@@ -1622,6 +1734,10 @@ enum ClipboardFeatureTests {
                 && largeClipboardPreview.count <= ClipboardHistoryEditing.previewCharacters + 1,
                "clipboard rows keep very large text previews bounded")
         let snippet = ClipboardHistoryEntry(text: "func run() {\n\treturn\n}")
+        expectEqual(snippet.cardPreview, "func run() {\n return\n}",
+                    "a card keeps a snippet's line breaks and turns its tabs into spaces")
+        expectEqual(snippet.preview, "func run() {  return }",
+                    "the one-line preview other lists show still folds line breaks")
         let largeCardPreview = ClipboardHistoryEntry(text: largeClipboardText).cardPreview
         suite.expect(largeCardPreview.hasSuffix("…")
                 && largeCardPreview.count <= ClipboardHistoryEditing.previewCharacters + 1,
@@ -1725,6 +1841,9 @@ enum ClipboardFeatureTests {
                                                       visibleEntries: [],
                                                       selectedEntry: nil) == nil,
                "clipboard preview clears after removing the final visible entry")
+        expectEqual(ClipboardHistoryBatch.combinedText(["First", "Second", "Third"]),
+                    "First\nSecond\nThird",
+                    "clipboard batch joins selected entries as a single paste")
         suite.expect(ClipboardHistoryBatch.orderedSelectedIndexes(allIDs: ["a", "b", "c", "d"],
                                                            selectedIDs: Set(["d", "b"])) == [1, 3],
                "clipboard batch preserves the visible history order")
@@ -1830,6 +1949,8 @@ enum ClipboardFeatureTests {
         } else {
             suite.expect(false, "clipboard image entry round-trips")
         }
+        expectEqual(imageEntry.preview, "1470×956",
+                    "clipboard image preview shows the dimensions")
         suite.expect(imageEntry.searchableText(imageLabel: "Imagem").contains("Imagem"),
                "clipboard image entries match the localized image word in search")
         suite.expect(imageEntry.matchesContent(of: ClipboardHistoryEntry(text: "",
@@ -1849,6 +1970,8 @@ enum ClipboardFeatureTests {
                                                kind: .files,
                                                filePaths: ["/Users/a/Documents/Report.pdf",
                                                            "/Users/a/Pictures/Photo.png"])
+        expectEqual(filesEntry.preview, "Report.pdf, Photo.png",
+                    "clipboard files preview lists the file names")
         suite.expect(filesEntry.searchableText(imageLabel: "Image").contains("Report.pdf"),
                "clipboard files entries are searchable by file name")
         suite.expect(filesEntry.searchableText(imageLabel: "Image").contains("Image"),
@@ -1869,6 +1992,22 @@ enum ClipboardFeatureTests {
         suite.expect(!filesEntry.matchesContent(of: ClipboardHistoryEntry(text: "Report.pdf, Photo.png",
                                                                     kind: .text)),
                "clipboard dedupe never crosses kinds")
+        expectEqual(ClipboardHistoryPasteboardText.preferredText(webURLString: "http://localhost:3000/page",
+                                                                 plainText: "//localhost:3000/page") ?? "",
+                    "http://localhost:3000/page",
+                    "clipboard history preserves the scheme for scheme-relative browser URLs")
+        expectEqual(ClipboardHistoryPasteboardText.preferredText(webURLString: "https://example.com/docs",
+                                                                 plainText: "example.com/docs") ?? "",
+                    "https://example.com/docs",
+                    "clipboard history restores the scheme for scheme-stripped browser URLs")
+        expectEqual(ClipboardHistoryPasteboardText.preferredText(webURLString: "https://example.com/docs",
+                                                                 plainText: "Open docs") ?? "",
+                    "Open docs",
+                    "clipboard history keeps ordinary link text when it is not a URL")
+        expectEqual(ClipboardHistoryPasteboardText.preferredText(webURLString: "file:///tmp/example.txt",
+                                                                 plainText: "/tmp/example.txt") ?? "",
+                    "/tmp/example.txt",
+                    "clipboard history ignores non-web URL pasteboard types")
         suite.expect(ClipboardHistoryPasteboardText.containsHTMLCells(
                         "<TABLE class='sheet'><TR><TH>total</TH></TR></TABLE>"),
                      "cell markup may include attributes and a single header cell")
@@ -1967,6 +2106,9 @@ enum ClipboardFeatureTests {
         suite.expect(!ClipboardHistorySensitiveText.isConcealed(["public.utf8-plain-text",
                                                             "NSStringPboardType"]),
                "ordinary copied text carries no secret mark")
+        expectEqual(ClipboardHistorySensitiveText.concealedPasteboardType,
+                    "org.nspasteboard.ConcealedType",
+                    "the secret mark keeps the exact name the apps that write it use")
         // A dictation app marks the text it pastes and then takes back.
         suite.expect(ClipboardHistorySensitiveText.isTransient(["public.utf8-plain-text",
                                                           "org.nspasteboard.TransientType"]),
@@ -1984,9 +2126,29 @@ enum ClipboardFeatureTests {
         // cells of a spreadsheet row — and reading that as a single URL
         // merges and re-encodes it.
         let multiLineLinks = "https://a.example/x?q=1\nhttps://b.example/y?q=2"
+        expectEqual(ClipboardHistoryPasteboardText.preferredText(webURLString: nil,
+                                                                 plainText: multiLineLinks) ?? "",
+                    multiLineLinks,
+                    "clipboard history keeps a multi-line copy of tab links multi-line instead of collapsing it into one percent-encoded URL")
+        expectEqual(ClipboardHistoryPasteboardText.preferredText(webURLString: nil,
+                                                                 plainText: "\nhttps://a.example/path\n") ?? "",
+                    "https://a.example/path",
+                    "clipboard history still trims a single URL wrapped in surrounding newlines")
         // A spreadsheet row arrives tab-separated rather than one URL per
         // line, and `url` escapes a tab the same way it escapes a break.
         let tabSeparatedLinks = "https://a.example/x?q=1\thttps://b.example/y?q=2"
+        expectEqual(ClipboardHistoryPasteboardText.preferredText(webURLString: nil,
+                                                                plainText: tabSeparatedLinks) ?? "",
+                    tabSeparatedLinks,
+                    "clipboard history keeps a tab-separated copy of links as copied instead of collapsing it into one percent-encoded URL")
+        expectEqual(ClipboardHistoryPasteboardText.preferredText(webURLString: "https://a.example/x?q=1",
+                                                                plainText: multiLineLinks) ?? "",
+                    multiLineLinks,
+                    "clipboard history keeps every link in a multi-line copy when the first link also arrives as the web URL type instead of replacing the text with just that one link")
+        expectEqual(ClipboardHistoryPasteboardText.preferredText(webURLString: nil,
+                                                                plainText: "  https://a.example/path  ") ?? "",
+                    "https://a.example/path",
+                    "clipboard history still accepts a single URL surrounded by blank spaces")
 
         for copied in [
             "//a.example/x\n//b.example/y",
@@ -1995,9 +2157,17 @@ enum ClipboardFeatureTests {
             "//a.example/x additional text",
             "//a.example/x\u{00A0}//b.example/y",
         ] {
+            expectEqual(ClipboardHistoryPasteboardText.preferredText(webURLString: "https://a.example/x",
+                                                                    plainText: copied) ?? "",
+                        copied,
+                        "a structured URL cannot replace separated scheme-less text with only its first link")
         }
         for path in ["a%20b", "a%0Ab"] {
             let url = "https://a.example/\(path)"
+            expectEqual(ClipboardHistoryPasteboardText.preferredText(webURLString: url,
+                                                                    plainText: "//a.example/\(path)") ?? "",
+                        url,
+                        "a single scheme-less URL with encoded whitespace still restores its scheme")
         }
 
         ClipboardHistoryWriteTests.run(suite)
@@ -2064,6 +2234,8 @@ enum ClipboardFeatureTests {
         let pastePlainSource = (try? String(
             contentsOfFile: "Sources/Nook/Services/QuickTools/PastePlainService.swift",
             encoding: .utf8)) ?? ""
+        suite.expect(pastePlainSource.contains("GeneralPasteboardAccess.shared.async"),
+               "paste as plain text reads the clipboard on the lane, not on the main thread")
         // Ordering out keeps a sheet attached, so a Clear unpinned question
         // left open would come back with its old count on the next opening.
         let historySource = (try? String(

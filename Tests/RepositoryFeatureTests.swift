@@ -16,13 +16,28 @@ enum RepositoryFeatureTests {
     /// Settings and in the menu panel, with a cleaner whose rules the test
     /// changes, recording what reaches the clipboard.
     final class URLCleanerManualCleaner {
+        var rules = URLCleaning.Rules.none
         var copied: [String] = []
+        func clean(_ text: String) -> URLCleaning.Result? { URLCleaning.clean(text, rules: rules) }
         func copy(_ urlString: String) { copied.append(urlString) }
     }
     protocol URLCleanerManualSurface: AnyObject {
         var cleaner: URLCleanerManualCleaner { get }
         var input: String { get set }
         func copy()
+    }
+    final class URLCleanerManualSettings: URLCleanerManualSurface {
+        let cleaner = URLCleanerManualCleaner()
+        var input = ""
+        var copied: String?
+    }
+    final class URLCleanerManualPanel: URLCleanerManualSurface {
+        let cleaner = URLCleanerManualCleaner()
+        var input = ""
+        var copied: String?
+        var globalNames = ""
+        var siteNames = ""
+        var disabledNames = ""
     }
 
     private struct SourceRead: Sendable {
@@ -75,8 +90,10 @@ enum RepositoryFeatureTests {
         final class PollToken { var isCancelled = false }
         struct PollResult {
             let changeCount: Int
+            let cleaned: URLCleaning.Result?
         }
         static let urlType = Kind(rawValue: "public.url")
+        static var rules: URLCleaning.Rules { .none }
         static var written: [String] = []
         static var writtenSources: [String?] = []
         static var writtenRemote: [Bool] = []
@@ -218,11 +235,35 @@ enum RepositoryFeatureTests {
         let missingSourcePaths = requiredSourcePaths.filter {
             repository.swiftSources[$0] == nil
         }
+        suite.expect(missingSourcePaths.isEmpty,
+               "every directly inspected Swift source is present: \(missingSourcePaths)")
         let buildScript = (try? String(contentsOfFile: "build.sh", encoding: .utf8)) ?? ""
         suite.expect(!buildScript.isEmpty, "build.sh is readable for repository contracts")
 
         // MARK: URL cleaning
 
+        expectEqual(URLCleaning.clean("https://example.com/path?utm_source=news&id=42&fbclid=abc")?.url ?? "",
+                    "https://example.com/path?id=42",
+                    "URL cleaner removes tracking and preserves useful query")
+        expectEqual(URLCleaning.clean(" https://example.com/?GCLID=one&utm_campaign=x#section ")?.url ?? "",
+                    "https://example.com/#section",
+                    "URL cleaner is case-insensitive and preserves fragments")
+        expectEqual(URLCleaning.clean("https://example.com/?id=42")?.url ?? "",
+                    "https://example.com/?id=42",
+                    "URL cleaner leaves clean URLs alone")
+        let customURLParameters = URLCleaning.customParameters(from: " Ref, source\nref,  ")
+        suite.expect(customURLParameters == ["ref", "source"],
+               "URL cleaner normalizes comma-separated custom parameter names")
+        let customURLRules = URLCleaning.rules(globalNames: " Ref, source\nref,  ",
+                                               siteNames: nil, disabledNames: nil)
+        expectEqual(URLCleaning.clean("https://example.com/?REF=one&id=42&source=two",
+                                              rules: customURLRules)?.url ?? "",
+                    "https://example.com/?id=42",
+                    "URL cleaner removes custom parameters by exact case-insensitive name")
+        expectEqual(URLCleaning.clean("https://example.com/?reference=one",
+                                              rules: customURLRules)?.url ?? "",
+                    "https://example.com/?reference=one",
+                    "URL cleaner does not treat custom parameter names as prefixes")
         // A grouped Form keeps a label column even for an empty label, which
         // left every field on the right half of its row. The hint has to
         // travel as `prompt:` and the label has to be hidden for a field to
@@ -237,6 +278,20 @@ enum RepositoryFeatureTests {
 
         // The manual result is worked out from the field, so editing the link
         // or the rules can never leave an older result for Copy to take.
+        let manualSurfaces: [(String, URLCleanerManualSurface)] = [
+            ("Settings", URLCleanerManualSettings()), ("menu panel", URLCleanerManualPanel()),
+        ]
+        for (surface, host) in manualSurfaces {
+            host.input = "https://youtu.be/abc?si=x"
+            host.copy()
+            host.input = "https://example.com/?utm_source=a&keep=1"
+            host.copy()
+            host.cleaner.rules = URLCleaning.rules(globalNames: "keep", siteNames: nil, disabledNames: nil)
+            host.copy()
+            suite.expect(host.cleaner.copied == ["https://youtu.be/abc", "https://example.com/?keep=1",
+                                                 "https://example.com/"],
+                   "\(surface) Copy takes the field's link under the current rules: \(host.cleaner.copied)")
+        }
         // The result reads the stored rules through the service, so each
         // surface has to observe every key they come from and read it where
         // the body works the result out. SwiftUI only redraws for a stored
@@ -264,24 +319,112 @@ enum RepositoryFeatureTests {
                 // A value read, not an argument label of the same name.
                 return reads.range(of: "(?<![\\w.])\(name)(?![\\w:])", options: .regularExpression) == nil
             }
+            suite.expect(!ruleKeys.isEmpty && unobserved.isEmpty,
+                   "\(surface) redraws its result when a rule changes: \(ruleKeys), unobserved \(unobserved)")
         }
 
         // Rules are stored as a difference from the built-in tables, never as
         // a copy of them, so names a later version adds still reach someone
         // who has already edited their rules.
+        let keptUTM = URLCleaning.rules(globalNames: nil, siteNames: nil, disabledNames: "|utm_*")
+        expectEqual(URLCleaning.clean("https://example.com/?utm_source=news&fbclid=abc&id=1",
+                                      rules: keptUTM)?.url ?? "",
+                    "https://example.com/?utm_source=news&id=1",
+                    "switching the utm row off keeps every utm name and leaves the rest cleaning")
+        let keptShareToken = URLCleaning.rules(globalNames: nil, siteNames: nil,
+                                               disabledNames: "youtube.com|si")
+        expectEqual(URLCleaning.clean("https://www.youtube.com/watch?v=1&si=x&feature=share",
+                                      rules: keptShareToken)?.url ?? "",
+                    "https://www.youtube.com/watch?v=1&si=x",
+                    "a switched off site name stays in the link while its siblings still go")
+        let addedSiteRule = URLCleaning.rules(globalNames: nil, siteNames: "weibo.com|sudaref",
+                                              disabledNames: nil)
+        expectEqual(URLCleaning.clean("https://weibo.com/a?sudaref=x&id=1", rules: addedSiteRule)?.url ?? "",
+                    "https://weibo.com/a?id=1",
+                    "a name added to one site cleans that site")
+        expectEqual(URLCleaning.clean("https://example.com/?sudaref=x", rules: addedSiteRule)?.url ?? "",
+                    "https://example.com/?sudaref=x",
+                    "a name added to one site never reaches another")
+        suite.expect(URLCleaning.clean("https://example.com/?utm_source=a&fbclid=b&id=1")?.removed
+                == ["utm_source", "fbclid"],
+               "cleaning answers with the names it took out, in the order the link carried them")
+        suite.expect(URLCleaning.outcome(for: nil, input: "nope") == .notAURL,
+               "text that is not a link reads as no URL")
         let paddedLink = " https://example.com/?id=1 "
+        suite.expect(URLCleaning.outcome(for: URLCleaning.clean(paddedLink), input: paddedLink) == .unchanged,
+               "trimming alone does not count as a clean")
 
+        let editedRules = URLCleaning.rules(globalNames: "ref", siteNames: "weibo.com|sudaref",
+                                            disabledNames: "|fbclid")
+        let ruleGroups = URLCleaning.ruleGroups(rules: editedRules)
+        suite.expect(ruleGroups.first?.site == URLCleaning.allSites,
+               "the rules that apply everywhere lead the list")
+        suite.expect(ruleGroups.first?.entries.first?.name == URLCleaning.utmWildcard,
+               "one row stands for every utm name")
+        suite.expect(ruleGroups.first?.entries.allSatisfy {
+            $0.name == URLCleaning.utmWildcard || !$0.name.hasPrefix("utm_")
+        } == true, "the utm names that row already covers are not listed again")
+        suite.expect(ruleGroups.first?.entries.contains { $0.name == "fbclid" && !$0.isEnabled } == true,
+               "a switched off built-in stays listed so it can be switched back on")
+        suite.expect(ruleGroups.first?.entries.contains { $0.name == "ref" && !$0.isBuiltIn } == true,
+               "names the user added share the list with the built-in ones")
+        suite.expect(ruleGroups.contains { $0.site == "weibo.com" },
+               "a site the user added gets a row of its own")
+        suite.expect(ruleGroups.contains { $0.site == "youtube.com" },
+               "every built-in site is listed")
+        expectEqual(URLCleaning.clean("https://www.xiaohongshu.com/?shareRedId=a&exSource=b&id=1")?.url ?? "",
+                    "https://www.xiaohongshu.com/?id=1",
+                    "a built-in name spelled in mixed case by the site is still removed")
+        let upperCaseBuiltIns = URLCleaning.ruleGroups(rules: .none)
+            .flatMap(\.entries).map(\.name).filter { $0 != $0.lowercased() }
+        suite.expect(upperCaseBuiltIns.isEmpty,
+               "built-in names are lowercase, since matching and switched off names are: \(upperCaseBuiltIns)")
         let siteSwitch = URLCleanerSiteSwitchHost()
         siteSwitch.siteNames = "weibo.com|sudaref"
         siteSwitch.disabledNames = "youtube.com|si"
+        func switchedRules() -> URLCleaning.Rules {
+            URLCleaning.rules(globalNames: siteSwitch.globalNames, siteNames: siteSwitch.siteNames,
+                              disabledNames: siteSwitch.disabledNames)
+        }
+        func switchedGroup(_ site: String) -> URLCleaning.RuleGroup? {
+            URLCleaning.ruleGroups(rules: switchedRules()).first { $0.site == site }
+        }
         let youtubeLink = "https://www.youtube.com/watch?v=a&si=x&feature=y"
         for site in ["weibo.com", "youtube.com"] {
+            switchedGroup(site).map { siteSwitch.setSite($0, enabled: false) }
         }
+        suite.expect(switchedGroup("weibo.com")?.entries.map(\.name) == ["sudaref"]
+                && switchedGroup("weibo.com")?.enabledCount == 0
+                && URLCleaning.clean("https://weibo.com/a?sudaref=x", rules: switchedRules())?.removed == [],
+               "switching a site off keeps the name the user added to it, switched off")
+        suite.expect(switchedGroup("youtube.com")?.enabledCount == 0
+                && URLCleaning.clean(youtubeLink, rules: switchedRules())?.removed == [],
+               "switching a built-in site off switches off every built-in name: \(siteSwitch.disabledNames)")
         for site in ["weibo.com", "youtube.com"] {
+            switchedGroup(site).map { siteSwitch.setSite($0, enabled: true) }
         }
+        let youtubeAllOn = switchedGroup("youtube.com")
+            .map { !$0.entries.isEmpty && $0.enabledCount == $0.entries.count } ?? false
+        suite.expect(siteSwitch.disabledNames.isEmpty && youtubeAllOn
+                && URLCleaning.clean("https://weibo.com/a?sudaref=x", rules: switchedRules())?.removed == ["sudaref"]
+                && URLCleaning.clean(youtubeLink, rules: switchedRules())?.removed == ["si", "feature"],
+               "switching a site back on turns on every name it lists, one off before included: \(siteSwitch.disabledNames)")
         // A name deleted while its row is off goes from the switched off
         // names too, or adding it again later would bring it back off.
         siteSwitch.globalNames = "keep"
+        for site in ["weibo.com", URLCleaning.allSites] {
+            switchedGroup(site).map { siteSwitch.setSite($0, enabled: false) }
+        }
+        siteSwitch.remove("sudaref", from: "weibo.com")
+        siteSwitch.remove("keep", from: URLCleaning.allSites)
+        let leftOff = URLCleaning.tokens(from: siteSwitch.disabledNames)
+        suite.expect(siteSwitch.siteNames.isEmpty && siteSwitch.globalNames.isEmpty
+                && leftOff["weibo.com"] == nil && leftOff[URLCleaning.allSites]?.contains("keep") != true,
+               "deleting a name the user added drops it from the switched off names too: \(siteSwitch.disabledNames)")
+        expectEqual(URLCleaning.siteKey(from: " https://WWW.Weibo.com/path?x=1 ") ?? "",
+                    "weibo.com", "the site field takes a pasted link and keeps the host")
+        expectEqual(URLCleaning.siteKey(from: "https://user@Shop.Example.com:8080/x") ?? "",
+                    "shop.example.com", "a pasted link's port and login do not become part of the host key")
         let siteInputs: [(input: String, host: String, link: String)] = [
             ("shop.example.com", "shop.example.com", "https://shop.example.com/x"),
             ("shop.example.com:8080", "shop.example.com", "https://shop.example.com:8080/x"),
@@ -300,16 +443,46 @@ enum RepositoryFeatureTests {
             let site = URLCleanerSiteSwitchHost()
             site.siteDraft = entry.input
             site.siteParameterDraft = " Ref "
+            site.addSite()
+            expectEqual(site.siteNames, "\(entry.host)|ref", "site creation stores only the host from \(entry.input)")
+            suite.expect(site.siteDraft.isEmpty && site.siteParameterDraft.isEmpty,
+                         "successful site creation clears both drafts")
+            let restored = URLCleaning.rules(globalNames: site.globalNames, siteNames: site.siteNames,
+                                             disabledNames: site.disabledNames)
             let link = entry.link + "?ref=campaign&id=42#section"
+            expectEqual(URLCleaning.clean(link, rules: restored)?.url ?? "", entry.link + "?id=42#section",
+                        "the stored rule cleans its host and preserves login, port, path and fragment")
             let otherSite = "https://unrelated.example/?ref=campaign&id=42"
+            expectEqual(URLCleaning.clean(otherSite, rules: restored)?.url ?? "", otherSite,
+                        "a saved site rule does not reach an unrelated host")
+            if let group = URLCleaning.ruleGroups(rules: restored).first(where: { $0.site == entry.host }) {
+                site.setSite(group, enabled: false)
+                let disabled = URLCleaning.rules(globalNames: site.globalNames, siteNames: site.siteNames,
+                                                 disabledNames: site.disabledNames)
+                expectEqual(URLCleaning.clean(link, rules: disabled)?.url ?? "", link,
+                            "a disabled stored site rule preserves the original link")
+            } else {
+                suite.expect(false, "the saved site rule has a group")
+            }
         }
         for invalidSite in ["not a host", ".example.com", "https://user@:8080/x", "example.com|ref"] {
             let site = URLCleanerSiteSwitchHost()
             site.siteDraft = invalidSite
             site.siteParameterDraft = "ref"
+            site.addSite()
             suite.expect(site.siteNames.isEmpty && site.siteDraft == invalidSite,
                          "invalid site creation keeps its draft and stores no rule")
         }
+        suite.expect(URLCleaning.siteKey(from: "not a host") == nil,
+               "text that is not a host is refused rather than stored")
+        expectEqual(URLCleaning.parameterName(from: " Ref ") ?? "", "ref",
+                    "a parameter name is trimmed and lowercased")
+        suite.expect(URLCleaning.parameterName(from: "a=b") == nil,
+               "a name a query cannot carry as one parameter is refused")
+        suite.expect(URLCleaning.tokens(from: "youtube.com|si, |ref") == ["youtube.com": ["si"], "": ["ref"]],
+               "stored tokens read back as site and global names")
+        expectEqual(URLCleaning.storageValue(forTokens: URLCleaning.tokens(from: "youtube.com|si, |ref")),
+                    "|ref,youtube.com|si", "tokens are stored in a stable order")
 
         suite.expect([DefaultsKey.urlCleanerCustomParameters,
                 DefaultsKey.urlCleanerSiteParameters,
@@ -318,6 +491,35 @@ enum RepositoryFeatureTests {
                         && SettingsBackupSupport.exportKeys().contains($0)
                 },
                "URL cleaner rules start empty and travel in Settings backups")
+        suite.expect(URLCleaning.clean("not a url") == nil,
+               "URL cleaner rejects plain text")
+        expectEqual(URLCleaning.clean("https://www.bilibili.com/video/BV1TY8J67EUB/?spm_id_from=333.1007.tianma.1-1-1.click&vd_source=3b2eea5")?.url ?? "",
+                    "https://www.bilibili.com/video/BV1TY8J67EUB/",
+                    "URL cleaner strips Bilibili share tracking")
+        expectEqual(URLCleaning.clean("https://www.bilibili.com/video/BV1xx411c7mD/?p=3&t=90&vd_source=abc")?.url ?? "",
+                    "https://www.bilibili.com/video/BV1xx411c7mD/?p=3&t=90",
+                    "URL cleaner keeps the Bilibili part number and playback position")
+        expectEqual(URLCleaning.clean("https://search.bilibili.com/all?keyword=swift&from_source=webtop_search")?.url ?? "",
+                    "https://search.bilibili.com/all?keyword=swift",
+                    "URL cleaner keeps the Bilibili search keyword")
+        expectEqual(URLCleaning.clean("https://youtu.be/TImSMeurR84?si=Xq1&t=42")?.url ?? "",
+                    "https://youtu.be/TImSMeurR84?t=42",
+                    "URL cleaner strips the YouTube share token and keeps the timestamp")
+        expectEqual(URLCleaning.clean("https://www.youtube.com/watch?v=TImSMeurR84")?.url ?? "",
+                    "https://www.youtube.com/watch?v=TImSMeurR84",
+                    "URL cleaner leaves a bare YouTube watch link alone")
+        expectEqual(URLCleaning.clean("https://x.com/user/status/1?s=20&t=abc")?.url ?? "",
+                    "https://x.com/user/status/1",
+                    "URL cleaner strips X share tracking")
+        expectEqual(URLCleaning.clean("https://example.com/?si=keep&t=keep&s=keep")?.url ?? "",
+                    "https://example.com/?si=keep&t=keep&s=keep",
+                    "site rules never leak onto other hosts")
+        expectEqual(URLCleaning.clean("https://open.spotify.com/track/abc?si=xyz")?.url ?? "",
+                    "https://open.spotify.com/track/abc",
+                    "site rules match subdomains")
+        expectEqual(URLCleaning.clean("https://www.reddit.com/r/swift/comments/abc/?%24deep_link=true&%243p=x&share_id=y&sort=new")?.url ?? "",
+                    "https://www.reddit.com/r/swift/comments/abc/?sort=new",
+                    "URL cleaner strips Reddit's deep-link tracking in either spelling")
 
         // MARK: URL cleaning is a pure deletion
 
@@ -329,10 +531,19 @@ enum RepositoryFeatureTests {
         // and on a link with nothing to remove it respells the whole query
         // and then reports a clean.
         let wrappedLink = "https://example.com/?redirect=https%3A%2F%2Fexample.org%2F%3Futm_source%3Dkeepme%26z%3D9&gclid=1"
+        let wrappedClean = URLCleaning.clean(wrappedLink)
+        expectEqual(wrappedClean?.url ?? "",
+                    "https://example.com/?redirect=https%3A%2F%2Fexample.org%2F%3Futm_source%3Dkeepme%26z%3D9",
+                    "cleaning a wrapper link takes the tracker out and leaves the wrapped target encoded")
+        suite.expect(wrappedClean?.removed == ["gclid"],
+               "a wrapper link reports only the tracker it really removed")
         // A link with nothing to remove must come back identical, or the
         // clipboard poll replaces the user's copy with a different, wrong one
         // and the UI calls it a clean.
         let nothingToRemove = "https://example.com/url?q=https%3A%2F%2Fexample.com%2Fpage%3Fa%3D1%26utm_source%3Dnews&sa=U"
+        suite.expect(URLCleaning.clean(nothingToRemove)?.url == nothingToRemove
+               && URLCleaning.outcome(for: URLCleaning.clean(nothingToRemove), input: nothingToRemove) == .unchanged,
+               "a link with no tracked parameter is returned byte for byte and reads as unchanged")
         for untouched in [
             "https://example.com/",
             "https://example.com/?",
@@ -341,9 +552,24 @@ enum RepositoryFeatureTests {
             "https://user:pw@example.com:8443/p?id=1",
             "https://[::1]:8443/p?id=1",
         ] {
+            suite.expect(URLCleaning.clean(untouched)?.url == untouched,
+                   "a link with no tracked parameter is never re-encoded, reordered or normalised: \(untouched)")
         }
+        expectEqual(URLCleaning.clean("https://example.com/?flag&utm_medium&utm_source=news&id=1")?.url ?? "",
+                    "https://example.com/?flag&id=1",
+                    "a pair with no equals sign is judged by its whole text and a valueless tracker still goes")
+        expectEqual(URLCleaning.clean("https://example.com/?%75tm_source=news&id=1")?.url ?? "",
+                    "https://example.com/?id=1",
+                    "a tracker name spelled percent-encoded is decoded before it is matched")
+        suite.expect(URLCleaning.clean("https://example.com/?utm_source=a&fbclid=b&utm_source=c")?.removed
+                == ["utm_source", "fbclid"],
+               "a name repeated in one link is still reported once")
 
         let unicodeURL = "https://éxample.com/cafe\u{0301}?x=%2f&q=é#re\u{0301}sume\u{0301}"
+        let unchangedUnicode = URLCleaning.clean(unicodeURL)
+        suite.expect(unchangedUnicode?.url.utf8.elementsEqual(unicodeURL.utf8) == true
+               && unchangedUnicode?.removed.isEmpty == true,
+               "a no-op preserves Unicode spelling and existing escapes byte for byte")
         let preservedURLCases = [
             ("https://example.com/p?x=%2f&q=é&utm_source=x", "https://example.com/p?x=%2f&q=é"),
             ("https://éxample.com/cafe\u{0301}?x=%2f&utm_source=x#re\u{0301}sume\u{0301}",
@@ -358,10 +584,55 @@ enum RepositoryFeatureTests {
             ("https://example.com/p#fragment?utm_source=x", "https://example.com/p#fragment?utm_source=x"),
         ]
         for (input, expected) in preservedURLCases {
+            suite.expect(URLCleaning.clean(input)?.url.utf8.elementsEqual(expected.utf8) == true,
+                   "cleaning preserves every surviving byte, including delimiters beside combining marks: \(input)")
         }
         for separator in ["\n", "\r\n", "\t", " ", "\u{00A0}"] {
+            suite.expect(URLCleaning.clean("https://a.example/x?utm_source=x\(separator)https://b.example/y") == nil,
+                   "automatic URL cleaning cannot discard a second link from a separated text copy")
         }
 
+        suite.expect(URLCleaning.canRewritePasteboard(types: [
+            "public.utf8-plain-text", "public.url", "public.url-name",
+            "NSStringPboardType", "NSURLPboardType",
+        ]), "a plain link copy can be rewritten")
+        suite.expect(!URLCleaning.canRewritePasteboard(types: []),
+               "an empty pasteboard is left alone")
+        suite.expect(URLCleaning.canRewritePasteboard(types: [
+            "public.utf8-plain-text", "public.html", "public.rtf", "com.apple.flat-rtfd",
+            "public.utf16-external-plain-text",
+        ]), "formatted copies of the same link are dropped by the rewrite, not protected")
+        suite.expect(URLCleaning.canRewritePasteboard(types: [
+            "public.utf8-plain-text", "public.url", "org.chromium.source-url",
+            "org.chromium.web-custom-data", "com.apple.WebKit.custom-pasteboard-data",
+            "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+        ]), "a browser's or a messaging app's private notes about the copy do not block the rewrite")
+        suite.expect(URLCleaning.canRewritePasteboard(types: [
+            "public.utf8-plain-text", "public.url", "com.apple.linkpresentation.metadata",
+        ]), "Safari's rich-link metadata can be rewritten with the link")
+        suite.expect(!URLCleaning.canRewritePasteboard(types: [
+            "public.utf8-plain-text", "public.url", "public.tiff", "public.png",
+        ]), "a copied picture with its source link as text is left alone")
+        suite.expect(!URLCleaning.canRewritePasteboard(types: [
+            "public.utf8-plain-text", "public.file-url", "NSFilenamesPboardType",
+        ]) && !URLCleaning.canRewritePasteboard(types: [
+            "public.utf8-plain-text", "NSFilenamesPboardType",
+        ]) && !URLCleaning.canRewritePasteboard(types: [
+            "public.utf8-plain-text", "com.apple.pasteboard.promised-file-url",
+            "com.apple.pasteboard.promised-file-content-type",
+        ]), "a copied or promised file is left alone")
+        suite.expect(!URLCleaning.canRewritePasteboard(types: [
+            "public.utf8-plain-text", "com.adobe.pdf",
+        ]) && !URLCleaning.canRewritePasteboard(types: [
+            "public.utf8-plain-text", "public.mpeg-4",
+        ]) && !URLCleaning.canRewritePasteboard(types: [
+            "public.utf8-plain-text", "com.apple.webarchive",
+        ]), "a document, a movie or a web archive next to the text is left alone")
+        suite.expect(!URLCleaning.canRewritePasteboard(types: [
+            "public.utf8-plain-text", "org.nspasteboard.ConcealedType",
+        ]) && !URLCleaning.canRewritePasteboard(types: [
+            "public.utf8-plain-text", "org.nspasteboard.TransientType",
+        ]), "a concealed or transient copy is never rewritten")
 
         // Automatic cleaning replaces the whole copy, so it only does so when
         // the copy is this one link and is still on the pasteboard.
@@ -388,6 +659,9 @@ enum RepositoryFeatureTests {
             pasteboard.html = html
             pasteboard.copiedDuringRead = copiedDuringRead
             URLCleanerPollHost.written = []
+            _ = URLCleanerPollHost.pollPasteboard(sinceChangeCount: 0, token: URLCleanerPollHost.PollToken())
+            suite.expect(URLCleanerPollHost.written == (expected ? ["https://x.com/a/status/1"] : []),
+                   "automatic cleaning \(expected ? "rewrites" : "leaves alone") \(copy): \(URLCleanerPollHost.written)")
         }
         // The app a copy names as its source stays named after the rewrite,
         // so the clipboard history does not credit the link to the app in front.
@@ -402,10 +676,18 @@ enum RepositoryFeatureTests {
             URLCleanerPollHost.written = []
             URLCleanerPollHost.writtenSources = []
             URLCleanerPollHost.writtenRemote = []
+            _ = URLCleanerPollHost.pollPasteboard(sinceChangeCount: 0, token: URLCleanerPollHost.PollToken())
             pasteboard.source = nil
+            suite.expect(URLCleanerPollHost.written == ["https://x.com/a/status/1"]
+                    && URLCleanerPollHost.writtenSources == ["com.example.writer"]
+                    && URLCleanerPollHost.writtenRemote == [false],
+                   "automatic cleaning keeps the source a copy names: \(URLCleanerPollHost.writtenSources)")
             pasteboard.types = ["public.utf8-plain-text", "com.apple.is-remote-clipboard"].map(URLCleanerPollHost.Kind.init(rawValue:))
             URLCleanerPollHost.written = []
             URLCleanerPollHost.writtenRemote = []
+            _ = URLCleanerPollHost.pollPasteboard(sinceChangeCount: 0, token: URLCleanerPollHost.PollToken())
+            suite.expect(URLCleanerPollHost.written == ["https://x.com/a/status/1"] && URLCleanerPollHost.writtenRemote == [true],
+                   "automatic cleaning keeps a copy from another device marked as one: \(URLCleanerPollHost.writtenRemote)")
         }
 
         // A title over the same link, an href the browser resolved and a
@@ -464,6 +746,10 @@ enum RepositoryFeatureTests {
             pasteboard.html = markupCase.html
             pasteboard.copiedDuringRead = false
             URLCleanerPollHost.written = []
+            _ = URLCleanerPollHost.pollPasteboard(sinceChangeCount: 0, token: URLCleanerPollHost.PollToken())
+            suite.expect(URLCleanerPollHost.written == markupCase.expected,
+                   "automatic cleaning \(markupCase.expected.isEmpty ? "leaves alone" : "rewrites") "
+                       + "\(markupCase.copy): \(URLCleanerPollHost.written)")
         }
 
         // Delayed providers can answer after the cleaner was turned off or
@@ -472,6 +758,8 @@ enum RepositoryFeatureTests {
                          "copy during metadata", "cancel during metadata"] {
             let pasteboard = URLCleanerPollHost.Pasteboard.general
             let token = URLCleanerPollHost.PollToken()
+            pasteboard.types = (chromiumTypes + [URLCleanerLinkMetadata.pasteboardType.rawValue])
+                .map(URLCleanerPollHost.Kind.init(rawValue:))
             pasteboard.items = 1
             pasteboard.text = pollLink
             pasteboard.html = titledCopy
@@ -480,8 +768,15 @@ enum RepositoryFeatureTests {
                 if scenario == "copy during source", kind == .source { pasteboard.changeCount += 1 }
                 if scenario == "cancel during source", kind == .source { token.isCancelled = true }
                 if scenario == "cancel during HTML", kind == .html { token.isCancelled = true }
+                if scenario == "copy during metadata", kind == URLCleanerLinkMetadata.pasteboardType {
+                    pasteboard.changeCount += 1
+                }
+                if scenario == "cancel during metadata", kind == URLCleanerLinkMetadata.pasteboardType {
+                    token.isCancelled = true
+                }
             }
             URLCleanerPollHost.written = []
+            _ = URLCleanerPollHost.pollPasteboard(sinceChangeCount: 0, token: token)
             pasteboard.onRead = nil
             suite.expect(URLCleanerPollHost.written.isEmpty,
                          "automatic cleaning preserves the clipboard after \(scenario)")
@@ -499,6 +794,7 @@ enum RepositoryFeatureTests {
             pasteboard.copiedDuringRead = false
             URLCleanerPollHost.written = []
             let started = Date()
+            _ = URLCleanerPollHost.pollPasteboard(sinceChangeCount: 0, token: URLCleanerPollHost.PollToken())
             let elapsed = Date().timeIntervalSince(started)
             suite.expect(elapsed < 0.25, "automatic cleaning reads a copy of \(shape) in one pass: \(elapsed) s")
         }
@@ -509,23 +805,103 @@ enum RepositoryFeatureTests {
             at: "Sources/Nook/Services/Homebrew/HomebrewManager.swift")
         let homebrewRunStreaming = homebrewManagerSource.components(separatedBy: "func runStreaming(")
             .dropFirst().first?.components(separatedBy: "private func appendLog").first ?? ""
+        suite.expect(homebrewRunStreaming.contains("brewSilenceTimeout")
+                && !homebrewRunStreaming.contains("waitUntilExit"),
+               "Homebrew operations wait on a bounded semaphore, not waitUntilExit")
 
+        suite.expect(HomebrewPackageKind.allCases == [.cask, .formula],
+               "Homebrew package kinds keep casks before formulae")
+        suite.expect(HomebrewCommandBuilder.isValidToken("jq"), "simple Homebrew token is valid")
+        suite.expect(HomebrewCommandBuilder.isValidToken("python@3.14"), "versioned formula token is valid")
+        suite.expect(HomebrewCommandBuilder.isValidToken("visual-studio-code"), "cask token is valid")
+        suite.expect(HomebrewCommandBuilder.isValidToken("homebrew/cask-fonts/font-iosevka"), "tapped token is valid")
+        suite.expect(!HomebrewCommandBuilder.isValidToken(""), "empty Homebrew token is invalid")
+        suite.expect(HomebrewCommandBuilder.untrustedTapName(fromOutput:
+            "Error: Refusing to load formula foo from untrusted tap someone/sometap.\nRun `brew trust someone/sometap` to trust it.")
+            == "someone/sometap",
+               "untrusted tap name is extracted from Homebrew's refusal")
+        suite.expect(HomebrewCommandBuilder.untrustedTapName(fromOutput: "Error: no such formula") == nil,
+               "other Homebrew errors extract no tap")
+        suite.expect(HomebrewCommandBuilder.untrustedTapName(fromOutput:
+            "from untrusted tap ../evil") == nil,
+               "a tap name that fails token validation is rejected")
+        let trustCommand = HomebrewCommandBuilder.trustTap(brewPath: "/opt/homebrew/bin/brew", tap: "someone/sometap")
+        suite.expect(trustCommand.arguments == ["trust", "--tap", "someone/sometap"],
+               "trust command targets the tap explicitly")
+        suite.expect(!HomebrewCommandBuilder.isValidToken("-bad"), "leading dash Homebrew token is invalid")
+        suite.expect(!HomebrewCommandBuilder.isValidToken("../bad"), "path traversal Homebrew token is invalid")
+        suite.expect(!HomebrewCommandBuilder.isValidToken("bad token"), "spaced Homebrew token is invalid")
 
         let brewPath = "/opt/homebrew/bin/brew"
+        let cask = HomebrewPackage(kind: .cask, name: "sample-tool",
+                                   displayName: "Sample Tool", desc: nil,
+                                   installedVersion: nil, stableVersion: nil, homepage: nil)
+        suite.expect(HomebrewCommandBuilder.search(brewPath: brewPath, kind: .formula, query: "jq").arguments
+               == ["search", "--formula", "jq"],
+               "formula search command uses separated arguments")
+        suite.expect(HomebrewCommandBuilder.outdated(brewPath: brewPath).arguments
+               == ["outdated", "--json=v2"],
+               "Homebrew outdated command uses read-only JSON v2 output")
+        suite.expect(HomebrewCommandBuilder.update(brewPath: brewPath).arguments
+               == ["update"],
+               "Homebrew update command refreshes Homebrew metadata")
+        suite.expect(HomebrewCommandBuilder.install(brewPath: brewPath, package: cask).arguments
+               == ["install", "--cask", "sample-tool"],
+               "cask install command uses --cask")
+        suite.expect(HomebrewCommandBuilder.uninstall(brewPath: brewPath, package: cask).arguments
+               == ["uninstall", "--cask", "sample-tool"],
+               "cask uninstall command uses --cask")
+        suite.expect(HomebrewCommandBuilder.upgrade(brewPath: brewPath, package: cask).arguments
+               == ["upgrade", "--cask", "sample-tool"],
+               "cask upgrade command uses --cask")
+        let formula = HomebrewPackage(kind: .formula, name: "jq",
+                                      displayName: "jq", desc: nil,
+                                      installedVersion: "1.8.1", stableVersion: nil, homepage: nil)
+        suite.expect(HomebrewCommandBuilder.upgrade(brewPath: brewPath, package: formula).arguments
+               == ["upgrade", "jq"],
+               "formula upgrade command uses separated arguments")
+        suite.expect(HomebrewCommandBuilder.upgradeAll(brewPath: brewPath).arguments
+               == ["upgrade"],
+               "Homebrew update all command upgrades all outdated packages")
 
         // brew exits non-zero when it could not do all of a run, not only when it
         // did none of it, so the installed and outdated lists have to be re-read
         // after a failed operation too. Read from the source: the refresh happens
         // inside a completion closure that no unit test can drive.
         let managerSource = homebrewManagerSource
+        suite.expect(!managerSource.isEmpty, "HomebrewManager source is readable for the refresh checks")
         let managerCode = managerSource
             .split(separator: "\n", omittingEmptySubsequences: false)
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
             .joined(separator: "\n")
         let refreshCalls = managerCode
             .components(separatedBy: "self.refreshInstalled(clearingError: false)").count - 1
+        suite.expect(refreshCalls == 3,
+               "the cancelled, needs-terminal and failed operation paths all re-read, "
+               + "found \(refreshCalls)")
         let guardedBannerClears = managerCode
             .components(separatedBy: "if clearingError { errorMessage = nil }").count - 1
+        suite.expect(guardedBannerClears == 2,
+               "both banner clears in refreshInstalled are behind its parameter, so the reason "
+               + "a failed operation gave survives the refresh that follows it, found "
+               + "\(guardedBannerClears)")
+        suite.expect(HomebrewOperation.Action.install.runningSystemImage == "arrow.down.circle.fill",
+               "Homebrew install status uses a download icon")
+        suite.expect(HomebrewOperation.Action.uninstall.runningSystemImage == "trash.circle.fill",
+               "Homebrew uninstall status uses a trash icon")
+        suite.expect(HomebrewOperation.Action.upgrade.runningSystemImage == "arrow.up.circle.fill",
+               "Homebrew package update status uses an update icon")
+        suite.expect(HomebrewOperation.Action.updateHomebrew.runningSystemImage == "arrow.triangle.2.circlepath",
+               "Homebrew metadata refresh status uses a refresh icon")
+        suite.expect(HomebrewOperation.Action.uninstall.clearsSelectionOnSuccess,
+               "Homebrew uninstall clears details for the package that left the installed list")
+        suite.expect(!HomebrewOperation.Action.install.clearsSelectionOnSuccess
+                && !HomebrewOperation.Action.upgrade.clearsSelectionOnSuccess,
+               "Homebrew install and upgrade preserve package details after success")
+        suite.expect(HomebrewCommandBuilder.needsTerminalFallback(output: "sudo: a terminal is required to read the password"),
+               "sudo terminal error triggers Homebrew terminal fallback")
+        suite.expect(HomebrewCommandBuilder.installerCommand == #"/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)""#,
+               "Homebrew installer command matches the official install script entrypoint")
         // The terminal handoff: a script the person's own terminal runs once in
         // their own shell, leaving nothing behind (issue #598).
         do {
@@ -536,14 +912,38 @@ enum RepositoryFeatureTests {
             // A stand-in login shell that writes down the arguments it was given.
             let shell = folder.appendingPathComponent("shell")
             let received = folder.appendingPathComponent("received")
+            try? "#!/bin/sh\nprintf '%s\\n' \"$@\" > \(HomebrewCommandBuilder.shellQuote(received.path))\n"
+                .write(to: shell, atomically: true, encoding: .utf8)
             try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: shell.path)
             let command = #"eval (/opt/homebrew/bin/brew shellenv fish); echo "it's $HOME" 'a\b'"#
+            let script = try? HomebrewTerminalScript.write(command: command, shellPath: shell.path, directory: folder)
+            let permissions = script
+                .flatMap { try? FileManager.default.attributesOfItem(atPath: $0.path)[.posixPermissions] as? NSNumber }
+            suite.expect(script?.pathExtension == "" && permissions?.intValue == 0o700,
+                   "the terminal script has no extension, so macOS opens it in the terminal the person chose, "
+                   + "and only they can read or run it")
+            if let script {
+                let process = Process()
+                process.executableURL = script
+                try? process.run()
+                process.waitUntilExit()
+            }
             let arguments = (try? String(contentsOf: received, encoding: .utf8))?
                 .split(separator: "\n", omittingEmptySubsequences: false).map(String.init) ?? []
+            suite.expect(arguments == ["-l", "-i", "-c", command, ""],
+                   "the terminal script hands the command, unchanged, to the person's own shell as a login "
+                   + "and interactive shell, the way Terminal ran it before, found \(arguments)")
+            suite.expect(script.map { !FileManager.default.fileExists(atPath: $0.path) } ?? false,
+                   "the terminal script deletes itself as it runs")
             do {
                 for shellPath in ["/bin/csh", "/bin/tcsh"] {
                     let output = folder.appendingPathComponent(URL(fileURLWithPath: shellPath).lastPathComponent)
+                    let command = "/usr/bin/printf '%s' 'terminal handoff' > "
+                        + HomebrewCommandBuilder.shellQuote(output.path)
+                    let script = try HomebrewTerminalScript.write(command: command,
+                                                                   shellPath: shellPath, directory: folder)
                     let process = Process()
+                    process.executableURL = script
                     let input = Pipe()
                     process.standardInput = input
                     try process.run()
@@ -552,10 +952,37 @@ enum RepositoryFeatureTests {
                     suite.expect(process.terminationStatus == 0
                                  && (try? String(contentsOf: output, encoding: .utf8)) == "terminal handoff",
                                  "the production terminal script runs commands in \(shellPath)")
+                    suite.expect(!FileManager.default.fileExists(atPath: script.path),
+                                 "the \(shellPath) terminal script removes itself")
                 }
             } catch {
+                suite.expect(false, "could not run the csh terminal handoff: \(error)")
             }
+            suite.expect((try? HomebrewTerminalScript.write(command: command, shellPath: shell.path,
+                                                            directory: folder.appendingPathComponent("missing"))) == nil,
+                   "a terminal script that cannot be written reports an error instead of opening nothing")
         }
+        expectEqual(HomebrewCommandBuilder.shellProfilePath(homeDirectory: "/Users/test", shellPath: "/bin/zsh"),
+                    "/Users/test/.zprofile",
+                    "Homebrew shell setup uses zprofile for zsh")
+        expectEqual(HomebrewCommandBuilder.shellProfilePath(homeDirectory: "/Users/test", shellPath: "/bin/bash"),
+                    "/Users/test/.bash_profile",
+                    "Homebrew shell setup uses bash_profile for bash")
+        expectEqual(HomebrewCommandBuilder.shellProfilePath(homeDirectory: "/Users/test", shellPath: "/opt/homebrew/bin/fish"),
+                    "/Users/test/.config/fish/config.fish",
+                    "Homebrew shell setup uses the interactive shell config")
+        expectEqual(HomebrewCommandBuilder.shellEnvLine(brewPath: brewPath, shellPath: "/bin/zsh"),
+                    #"eval "$(/opt/homebrew/bin/brew shellenv)""#,
+                    "Homebrew shell setup line uses brew shellenv")
+        expectEqual(HomebrewCommandBuilder.shellEnvLine(brewPath: brewPath, shellPath: "/opt/homebrew/bin/fish"),
+                    "eval (/opt/homebrew/bin/brew shellenv fish)",
+                    "Homebrew shell setup line matches the interactive shell")
+        expectEqual(HomebrewAnalytics.url(kind: .formula).absoluteString,
+                    "https://formulae.brew.sh/api/analytics/install-on-request/homebrew-core/30d.json",
+                    "Homebrew formula popularity uses install-on-request analytics")
+        expectEqual(HomebrewAnalytics.url(kind: .cask).absoluteString,
+                    "https://formulae.brew.sh/api/analytics/cask-install/homebrew-cask/30d.json",
+                    "Homebrew cask popularity uses cask install analytics")
         do {
             let originalLocale = MetricFormat.locale
             defer { MetricFormat.locale = originalLocale }
@@ -565,22 +992,146 @@ enum RepositoryFeatureTests {
                 ("pt_BR", "1,2K", "1,2M"),
             ] {
                 MetricFormat.locale = Locale(identifier: region)
+                expectEqual(HomebrewAnalytics.compactCount(999), "999",
+                            "Homebrew popularity under 1K stays plain in \(region)")
+                expectEqual(HomebrewAnalytics.compactCount(1_250), thousands,
+                            "Homebrew popularity compacts thousands in \(region)")
+                expectEqual(HomebrewAnalytics.compactCount(1_200_000), millions,
+                            "Homebrew popularity compacts millions in \(region)")
             }
         }
+        let shellSetupCommand = HomebrewCommandBuilder.shellConfigCommand(brewPath: brewPath,
+                                                                          homeDirectory: "/Users/test",
+                                                                          shellPath: "/bin/zsh")
+        suite.expect(shellSetupCommand.hasPrefix("/bin/sh -c ")
+                && shellSetupCommand.contains("PROFILE=/Users/test/.zprofile")
+                && shellSetupCommand.hasSuffix(#"; eval "$(/opt/homebrew/bin/brew shellenv)"; brew --version"#),
+               "Homebrew shell setup command targets the detected profile")
+        suite.expect(shellSetupCommand.contains(#"grep -qxF "$LINE""#),
+               "Homebrew shell setup command avoids duplicate profile lines")
+        let alternateShellSetupCommand = HomebrewCommandBuilder.shellConfigCommand(
+            brewPath: brewPath,
+            homeDirectory: "/Users/test",
+            shellPath: "/opt/homebrew/bin/fish"
+        )
+        suite.expect(alternateShellSetupCommand.hasPrefix("/bin/sh -c ")
+                && alternateShellSetupCommand.contains("/bin/mkdir -p /Users/test/.config/fish")
+                && alternateShellSetupCommand.hasSuffix("; eval (/opt/homebrew/bin/brew shellenv fish); brew --version"),
+               "Homebrew shell setup creates and activates the interactive shell config")
 
         // The login shell's exports reach brew through an allowlist (issue #1290).
+        let loginShell = HomebrewEnvironment.loginShellCommand(shellPath: "/bin/zsh")
+        suite.expect(loginShell.executable == "/bin/zsh"
+                && loginShell.arguments.contains("-l")
+                && loginShell.arguments.contains("-i")
+                && (loginShell.arguments.last?.hasSuffix("/usr/bin/env -0") ?? false)
+                && (loginShell.arguments.last?.contains(HomebrewEnvironment.dumpMarker) ?? false),
+               "Homebrew asks the user's shell as a login and interactive shell, so ~/.zshrc is read too, "
+               + "and marks where the NUL-separated environment starts")
         let envDump = Data(("HOME=/Users/test\0https_proxy=http://127.0.0.1:7890\0MULTI=a\nb\0"
                             + "EQUALS=x=y\0EMPTY=\0noequals\0Welcome back\nHOMEBREW_API_DOMAIN=https://mirror.example/api\0").utf8)
+        let parsedEnvironment = HomebrewEnvironment.parse(nullSeparated: envDump)
+        expectEqual(parsedEnvironment["https_proxy"] ?? "", "http://127.0.0.1:7890",
+                    "Homebrew environment parser reads a NAME=value entry")
+        expectEqual(parsedEnvironment["MULTI"] ?? "", "a\nb",
+                    "Homebrew environment parser keeps a newline inside a value; NUL is the only separator")
+        expectEqual(parsedEnvironment["EQUALS"] ?? "", "x=y",
+                    "Homebrew environment parser splits on the first equals sign only")
+        suite.expect(parsedEnvironment["EMPTY"] == "" && parsedEnvironment["noequals"] == nil,
+               "Homebrew environment parser keeps an empty value and drops an entry without one")
+        suite.expect(!parsedEnvironment.keys.contains { $0.contains("Welcome") || $0.hasPrefix("HOMEBREW_") },
+               "Homebrew environment parser drops an entry whose name is not an identifier, "
+               + "such as startup output glued to the variable behind it")
         // What a real `bash -i` does: "no job control in this shell" on the shared
         // pipe, with no NUL of its own, so the first variable rides in behind it.
+        let noisyDump = Data(("bash: no job control in this shell\nWelcome back\n"
+                              + HomebrewEnvironment.dumpMarker
+                              + "https_proxy=http://127.0.0.1:7890\0HOMEBREW_API_DOMAIN=https://mirror.example/api\0").utf8)
+        let parsedNoisy = HomebrewEnvironment.parse(nullSeparated: noisyDump)
+        expectEqual(parsedNoisy["https_proxy"] ?? "", "http://127.0.0.1:7890",
+                    "Homebrew keeps the first variable of the dump when a startup file printed before it")
+        expectEqual(parsedNoisy["HOMEBREW_API_DOMAIN"] ?? "", "https://mirror.example/api",
+                    "Homebrew reads the rest of a dump that startup output preceded")
+        suite.expect(parsedNoisy.count == 2,
+               "Homebrew takes nothing a startup file printed as a variable, found \(parsedNoisy.keys.sorted())")
+        let echoedMarker = Data(("startup echoed " + HomebrewEnvironment.dumpMarker + " itself\n"
+                                 + HomebrewEnvironment.dumpMarker + "no_proxy=localhost\0").utf8)
+        expectEqual(HomebrewEnvironment.parse(nullSeparated: echoedMarker)["no_proxy"] ?? "", "localhost",
+                    "Homebrew takes the last marker, so a startup file echoing it cannot cut the dump short")
+        let passedThrough = HomebrewEnvironment.passthrough([
+            "PATH": "/tmp/evil:/usr/bin", "DYLD_INSERT_LIBRARIES": "/tmp/evil.dylib", "HOME": "/Users/test",
+            "SHELL": "/bin/zsh", "HTTP_PROXY": "http://127.0.0.1:7890", "https_proxy": "http://127.0.0.1:7890",
+            "ALL_PROXY": "socks5://127.0.0.1:7891", "no_proxy": "localhost", "HOMEBREW_API_DOMAIN": "https://mirror.example/api",
+            "HOMEBREW_BOTTLE_DOMAIN": "https://mirror.example", "HOMEBREWX": "no", "homebrew_lower": "no",
+        ])
+        suite.expect(Set(passedThrough.keys) == ["https_proxy", "ALL_PROXY", "no_proxy",
+                                           "HOMEBREW_API_DOMAIN", "HOMEBREW_BOTTLE_DOMAIN"],
+               "Homebrew passes through only the proxy names brew itself keeps and HOMEBREW_* settings, "
+               + "found \(passedThrough.keys.sorted())")
+        suite.expect(HomebrewEnvironment.exportsFromLoginShell(shellPath: "").isEmpty
+                && HomebrewEnvironment.exportsFromLoginShell(shellPath: "/nonexistent/shell", timeout: 1).isEmpty,
+               "Homebrew contributes nothing when there is no login shell or it cannot start")
+        suite.expect(HomebrewEnvironment.exportsFromLoginShell(shellPath: "/bin/sh").keys
+                .allSatisfy(HomebrewEnvironment.isPassedThrough),
+               "Homebrew never hands a login shell's whole environment to brew")
+        let plainLogin = HomebrewEnvironment.loginShellCommand(shellPath: "/bin/zsh", interactive: false)
+        suite.expect(plainLogin.arguments.contains("-l") && !plainLogin.arguments.contains("-i")
+                && plainLogin.arguments.last == loginShell.arguments.last,
+               "Homebrew's fallback asks for the same dump from a plain login shell")
+        let resolvingEnvironment = HomebrewEnvironment.loginShellEnvironment(base: ["HOME": "/Users/test"])
+        suite.expect(HomebrewEnvironment.resolvingVariable == "NOOK_RESOLVING_ENVIRONMENT"
+                && resolvingEnvironment == ["HOME": "/Users/test", "NOOK_RESOLVING_ENVIRONMENT": "1"],
+               "Homebrew runs the login shell with NOOK_RESOLVING_ENVIRONMENT=1 on top of the app's environment")
         // A real zsh reading startup files from a scratch ZDOTDIR, so the user's own are never touched.
         let zdotdir = FileManager.default.temporaryDirectory
             .appendingPathComponent("nook-login-shell-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: zdotdir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: zdotdir) }
+        func startupExports(zshrc: String) -> [String: String] {
+            try? "export HOMEBREW_API_DOMAIN=https://mirror.example/api\n"
+                .write(to: zdotdir.appendingPathComponent(".zprofile"), atomically: true, encoding: .utf8)
+            try? zshrc.write(to: zdotdir.appendingPathComponent(".zshrc"), atomically: true, encoding: .utf8)
+            return HomebrewEnvironment.exportsFromLoginShell(
+                shellPath: "/bin/zsh",
+                baseEnvironment: ["HOME": zdotdir.path, "ZDOTDIR": zdotdir.path, "PATH": "/usr/bin:/bin"])
+        }
+        let zshrcExports = startupExports(zshrc: "export https_proxy=http://127.0.0.1:7890\n"
+                                          + "export HOMEBREW_SEEN_RESOLVING=$NOOK_RESOLVING_ENVIRONMENT\n")
+        suite.expect(zshrcExports["HOMEBREW_API_DOMAIN"] == "https://mirror.example/api"
+                && zshrcExports["https_proxy"] == "http://127.0.0.1:7890",
+               "Homebrew reads exports from both ~/.zprofile and ~/.zshrc, found \(zshrcExports.keys.sorted())")
+        expectEqual(zshrcExports["HOMEBREW_SEEN_RESOLVING"] ?? "", "1",
+                    "Homebrew's login shell exposes NOOK_RESOLVING_ENVIRONMENT to startup files")
         // A multiplexer autostart that fails without a terminal and exits, or an exec into another shell.
         for takeover in ["multiplexer_autostart_failed_without_a_terminal=1; exit 0", "exec /bin/sh -c true"] {
+            let fallbackExports = startupExports(zshrc: takeover + "\n")
+            expectEqual(fallbackExports["HOMEBREW_API_DOMAIN"] ?? "", "https://mirror.example/api",
+                        "Homebrew falls back to the plain login run when ~/.zshrc ends the shell early: \(takeover)")
         }
+        suite.expectClose(HomebrewProgressParser.progressFraction(in: "######## 42.5%") ?? -1,
+                    0.425,
+                    "Homebrew progress parser reads percentage output")
+        suite.expect(HomebrewProgressParser.phase(in: "==> Downloading https://example.com/file",
+                                            action: .install) == .downloading,
+               "Homebrew progress parser detects downloads")
+        suite.expect(HomebrewProgressParser.phase(in: "==> Installing Cask sample-tool",
+                                            action: .install) == .installing,
+               "Homebrew progress parser detects installs")
+        suite.expect(HomebrewProgressParser.phase(in: "==> Uninstalling Cask sample-tool",
+                                            action: .uninstall) == .uninstalling,
+               "Homebrew progress parser detects uninstalls")
+        suite.expect(HomebrewProgressParser.phase(in: "==> Upgrading sample-formula",
+                                            action: .upgrade) == .upgrading,
+               "Homebrew progress parser detects upgrades")
+        suite.expect(HomebrewProgressParser.phase(in: "Already up-to-date.",
+                                            action: .updateHomebrew) == .refreshing,
+               "Homebrew progress parser detects metadata refresh")
+        suite.expect(HomebrewProgressParser.activity(in: "\u{001B}[32m==> Moving App 'Sample.app'\u{001B}[0m")
+               == "Moving App 'Sample.app'",
+               "Homebrew progress parser cleans activity lines")
+        suite.expect(HomebrewProgressParser.visibleError(from: "$ brew install x\nError: Cask failed")
+               == "Error: Cask failed",
+               "Homebrew progress parser hides command lines from visible errors")
 
         let homebrewJSON = """
         {
@@ -623,12 +1174,38 @@ enum RepositoryFeatureTests {
           ]
         }
         """
+        let homebrewPackages = (try? HomebrewParser.parseInfoJSON(Data(homebrewJSON.utf8))) ?? []
+        suite.expect(homebrewPackages.count == 4, "Homebrew JSON parser keeps formulae and casks")
+        suite.expect(homebrewPackages.first?.kind == .cask,
+               "Homebrew JSON parser sorts casks before formulae")
+        suite.expect(homebrewPackages.first(where: { $0.name == "sample-formula" })?.installedVersion == "1.8.1",
+               "Homebrew parser reads installed formula version")
+        let tappedFormula = homebrewPackages.first { $0.name == "example/tap/tapped-formula" }
+        suite.expect(tappedFormula?.displayName == "example/tap/tapped-formula",
+               "Homebrew parser keeps the canonical name for a formula from a tap")
+        suite.expect(homebrewPackages.first(where: { $0.name == "sample-tool" })?.displayName == "Sample Tool",
+               "Homebrew parser reads cask display name")
+        let tappedCask = homebrewPackages.first { $0.name == "tapped-tool" }
+        suite.expect(tappedCask != nil,
+               "Homebrew parser identifies a cask from a tap by its short token")
+        suite.expect(tappedCask?.displayName == "Tapped Tool",
+               "Homebrew parser keeps the human-readable name for a cask from a tap")
+        let cleanCommandPackages = (try? HomebrewParser.parseInfoCommandOutput(homebrewJSON)) ?? []
+        suite.expect(cleanCommandPackages.count == 4,
+               "Homebrew command output parser keeps clean JSON")
         let noisyHomebrewOutput = """
         Warning: Skipping some beta metadata
         {"notice": "not package data"}
         \(homebrewJSON)
         Warning: A newer Homebrew beta changed an optional field
         """
+        let noisyCommandPackages = (try? HomebrewParser.parseInfoCommandOutput(noisyHomebrewOutput)) ?? []
+        suite.expect(noisyCommandPackages.count == 4,
+               "Homebrew command output parser accepts warnings around JSON")
+        suite.expect(noisyCommandPackages.first(where: { $0.name == "sample-tool" })?.installedVersion == "1.107.0",
+               "Homebrew command output parser keeps package data from noisy output")
+        suite.expect((try? HomebrewParser.parseInfoCommandOutput("Warning: no JSON here")) == nil,
+               "Homebrew command output parser rejects output without valid JSON")
         let outdatedJSON = """
         {
           "formulae": [
@@ -661,11 +1238,46 @@ enum RepositoryFeatureTests {
           ]
         }
         """
+        let outdatedPackages = (try? HomebrewParser.parseOutdatedJSON(Data(outdatedJSON.utf8))) ?? [:]
+        suite.expect(outdatedPackages.count == 4,
+               "Homebrew outdated parser keeps formulae and casks")
+        suite.expect(outdatedPackages["formula:fmt"]?.versionSummary == "12.1.0 -> 12.2.0",
+               "Homebrew outdated parser renders installed to current version")
+        suite.expect(outdatedPackages["cask:sample-tool"]?.isPinned == true,
+               "Homebrew outdated parser reads pinned status")
+        suite.expect(tappedFormula.flatMap { outdatedPackages[$0.id] }?.currentVersion == "2.0.0",
+               "Homebrew installed and outdated data use the same ID for tapped formulae")
+        suite.expect(tappedCask?.id == "cask:tapped-tool",
+               "Homebrew installed cask data stays on the short token brew outdated reports")
+        suite.expect(tappedCask.flatMap { outdatedPackages[$0.id] }?.currentVersion == "2.0.0",
+               "Homebrew installed and outdated data use the same short-token ID for tapped casks")
         let noisyOutdatedOutput = """
         Warning: Homebrew updated metadata
         {"notice": "not outdated data"}
         \(outdatedJSON)
         """
+        let noisyOutdatedPackages = (try? HomebrewParser.parseOutdatedCommandOutput(noisyOutdatedOutput)) ?? [:]
+        suite.expect(noisyOutdatedPackages["formula:fmt"]?.currentVersion == "12.2.0",
+               "Homebrew outdated command output parser accepts warnings around JSON")
+        let orderingPackages = [
+            HomebrewPackage(kind: .cask, name: "alpha-tool", displayName: "Alpha Tool",
+                            desc: nil, installedVersion: "1.0", stableVersion: nil, homepage: nil),
+            HomebrewPackage(kind: .cask, name: "beta-tool", displayName: "Beta Tool",
+                            desc: nil, installedVersion: "1.0", stableVersion: nil, homepage: nil,
+                            update: HomebrewPackageUpdate(kind: .cask, name: "beta-tool",
+                                                          installedVersions: ["1.0"],
+                                                          currentVersion: "2.0", isPinned: false)),
+            HomebrewPackage(kind: .formula, name: "gamma-tool", displayName: "Gamma Tool",
+                            desc: nil, installedVersion: "1.0", stableVersion: nil, homepage: nil,
+                            update: HomebrewPackageUpdate(kind: .formula, name: "gamma-tool",
+                                                          installedVersions: ["1.0"],
+                                                          currentVersion: "2.0", isPinned: false)),
+            HomebrewPackage(kind: .formula, name: "delta-tool", displayName: "Delta Tool",
+                            desc: nil, installedVersion: "1.0", stableVersion: nil, homepage: nil)
+        ]
+        suite.expect(HomebrewPackageOrdering.updatesFirst(orderingPackages).map(\.name)
+               == ["beta-tool", "gamma-tool", "alpha-tool", "delta-tool"],
+               "Homebrew installed packages keep all pending updates first without reordering either group")
         let dependencyJSON = """
         {
           "formulae": [
@@ -693,9 +1305,88 @@ enum RepositoryFeatureTests {
           ]
         }
         """
+        let dependencyPackages = (try? HomebrewParser.parseInfoJSON(Data(dependencyJSON.utf8))) ?? []
+        let folded = HomebrewDependencyGraph.fold(dependencyPackages, installed: dependencyPackages)
+        let flat = HomebrewDependencyGraph.display(dependencyPackages,
+                                                   installed: dependencyPackages,
+                                                   groupDependencies: false)
+        suite.expect(flat.rows.map(\.id) == dependencyPackages.map(\.id)
+                     && flat.rows.count == dependencyPackages.count
+                     && flat.dependencies.isEmpty
+                     && flat.orphans.isEmpty,
+                     "Homebrew flat mode retains every installed row in its incoming order and shows no nested duplicates or orphans")
+        let grouped = HomebrewDependencyGraph.display(dependencyPackages,
+                                                      installed: dependencyPackages,
+                                                      groupDependencies: true)
+        suite.expect(grouped.rows.map(\.id) == folded.rows.map(\.id)
+                     && Set(grouped.dependencies.keys) == Set(folded.dependencies.keys)
+                     && grouped.orphans.map(\.id) == folded.orphans.map(\.id),
+                     "Homebrew grouped mode preserves the existing dependency layout")
+        suite.expect(folded.rows.map(\.name) == ["cask-app", "app-a", "example/tap/app-b"]
+                     && folded.orphans.map(\.name) == ["orphan-lib"],
+                     "Homebrew keeps requested packages as rows and lists a dependency nothing needs as an orphan, found \(folded.rows.map(\.name)) and \(folded.orphans.map(\.name))")
+        suite.expect(folded.dependencies["formula:app-a"]?.map(\.name) == ["deep-lib", "shared-lib"],
+                     "Homebrew lists direct and transitive dependencies under a requested formula")
+        suite.expect(folded.dependencies["formula:example/tap/app-b"]?.map(\.name)
+                     == ["deep-lib", "example/tap/tap-lib", "shared-lib"],
+                     "Homebrew lists a shared dependency under each parent and resolves tapped names")
+        suite.expect(folded.dependencies["cask:cask-app"]?.map(\.name) == ["cask-lib"],
+                     "Homebrew lists a cask's formula dependencies under the cask")
+        let withUpdate = HomebrewPackageOrdering.updatesFirst(dependencyPackages.map { package in
+            var package = package
+            if package.name == "shared-lib" {
+                package.update = HomebrewPackageUpdate(kind: .formula, name: "shared-lib",
+                                                       installedVersions: ["2"], currentVersion: "3", isPinned: false)
+            }
+            return package
+        })
+        let updateFolded = HomebrewDependencyGraph.fold(withUpdate, installed: withUpdate)
+        let flatWithUpdate = HomebrewDependencyGraph.display(withUpdate,
+                                                             installed: withUpdate,
+                                                             groupDependencies: false)
+        suite.expect(flatWithUpdate.rows.map(\.id) == withUpdate.map(\.id)
+                     && flatWithUpdate.rows.first?.name == "shared-lib",
+                     "Homebrew flat mode keeps update-first ordering and includes dependencies as top-level rows")
+        suite.expect(updateFolded.rows.map(\.name) == ["app-a", "example/tap/app-b", "cask-app"]
+                     && updateFolded.dependencies["formula:app-a"]?.map(\.name) == ["deep-lib", "shared-lib"],
+                     "Homebrew keeps a dependency with an update under its parents and moves those parents up, found \(updateFolded.rows.map(\.name))")
+        let orphanUpdate = HomebrewPackageOrdering.updatesFirst(dependencyPackages.map { package in
+            var package = package
+            if package.name == "orphan-lib" {
+                package.update = HomebrewPackageUpdate(kind: .formula, name: "orphan-lib",
+                                                       installedVersions: ["6"], currentVersion: "7", isPinned: false)
+            }
+            return package
+        })
+        let orphanUpdateFolded = HomebrewDependencyGraph.fold(orphanUpdate, installed: orphanUpdate)
+        suite.expect(orphanUpdateFolded.orphans.map(\.name) == ["orphan-lib"]
+                     && !orphanUpdateFolded.rows.contains { $0.name == "orphan-lib" },
+                     "Homebrew keeps an orphan with an update in the unneeded group, found \(orphanUpdateFolded.rows.map(\.name))")
+        let formulaOnly = dependencyPackages.filter { $0.kind == .formula }
+        let flatFormulaOnly = HomebrewDependencyGraph.display(formulaOnly,
+                                                              installed: dependencyPackages,
+                                                              groupDependencies: false)
+        suite.expect(flatFormulaOnly.rows.count == formulaOnly.count
+                     && flatFormulaOnly.rows.allSatisfy { $0.kind == .formula },
+                     "Homebrew flat mode keeps the active filter and its displayed count")
+        let formulaOnlyFolded = HomebrewDependencyGraph.fold(formulaOnly, installed: dependencyPackages)
+        suite.expect(formulaOnlyFolded.rows.map(\.name).contains("cask-lib")
+                     && formulaOnlyFolded.orphans.map(\.name) == ["orphan-lib"],
+                     "Homebrew shows a cask's dependency as a row, not an orphan, when the filter hides the cask")
+        let oldBrewPackages = (try? HomebrewParser.parseInfoJSON(Data(dependencyJSON
+            .replacingOccurrences(of: "\"installed_on_request\": true,", with: "")
+            .replacingOccurrences(of: "\"installed_on_request\": false,", with: "").utf8))) ?? []
+        let oldBrewFolded = HomebrewDependencyGraph.fold(oldBrewPackages, installed: oldBrewPackages)
+        suite.expect(oldBrewFolded.rows.count == 8 && oldBrewFolded.dependencies.isEmpty && oldBrewFolded.orphans.isEmpty,
+                     "Homebrew keeps the flat list when brew does not report installed_on_request, found \(oldBrewFolded.rows.count)")
         suite.expect(Defaults.registeredDefaults[DefaultsKey.homebrewGroupDependencies] as? Bool == true
                      && SettingsBackupSupport.exportKeys().contains(DefaultsKey.homebrewGroupDependencies),
                      "Homebrew grouping remains the default and the alternative layout travels with settings backups")
+        let searchPackages = HomebrewParser.parseSearchOutput("sample-formula\nbad token\nsample-filter\nsample-tool\n",
+                                                              kind: .formula,
+                                                              installed: homebrewPackages)
+        suite.expect(searchPackages.map(\.name) == ["sample-formula", "sample-filter", "sample-tool"],
+               "Homebrew search parser keeps valid one-token results")
         let analyticsJSON = """
         {
           "category": "formula_install_on_request",
@@ -710,6 +1401,26 @@ enum RepositoryFeatureTests {
           }
         }
         """
+        let popularity = (try? HomebrewAnalytics.parse(Data(analyticsJSON.utf8), kind: .formula)) ?? [:]
+        suite.expect(popularity["sample-formula"]?.count == 21_557,
+               "Homebrew analytics parser prefers the exact formula count")
+        suite.expect(popularity["sample-filter"]?.rank == 1,
+               "Homebrew analytics parser ranks by count")
+        let rankedPackages = HomebrewAnalytics.enrichAndSort(searchPackages, popularity: popularity)
+        suite.expect(rankedPackages.map(\.name) == ["sample-filter", "sample-formula", "sample-tool"],
+               "Homebrew search results sort by popularity first")
+        suite.expect(rankedPackages.first?.popularity?.compactCount == "42K",
+               "Homebrew search results keep compact popularity")
+        var newlyInstalled = rankedPackages[0]
+        newlyInstalled.installedVersion = "2.0"
+        let afterInstall = HomebrewSearchResults.reconciled(rankedPackages, installed: [newlyInstalled])
+        suite.expect(afterInstall.first?.isInstalled == true
+                     && afterInstall.first?.popularity == rankedPackages.first?.popularity,
+                     "Homebrew search shows an installed package without losing its popularity")
+        let afterUninstall = HomebrewSearchResults.reconciled(afterInstall, installed: [])
+        suite.expect(afterUninstall.first?.isInstalled == false
+                     && afterUninstall.map(\.id) == rankedPackages.map(\.id),
+                     "Homebrew search returns to an installable result after uninstall")
 
         // MARK: Repository-wide source contracts
 
@@ -952,6 +1663,9 @@ enum RepositoryFeatureTests {
                "every event tap owner invalidates its port on teardown, across "
                + "\(tapOwners) scanned owners and \(relayedTapOwners) relayed ones: "
                + "\(tapOwnersWithoutInvalidate)")
+        suite.expect(mainRunLoopTapOwners > 0 && activeTapsOnMainRunLoop.isEmpty,
+               "only taps that just listen are served by the main run loop, across "
+               + "\(mainRunLoopTapOwners) scanned owners: \(activeTapsOnMainRunLoop)")
 
         // MARK: Localization source contracts
 
@@ -1301,6 +2015,8 @@ enum RepositoryFeatureTests {
                                                 encoding: .utf8)) ?? ""
         suite.expect(!selfUninstallSource.isEmpty && !uninstallScriptSource.isEmpty,
                "uninstall sources read back for uninstallation alignment check")
+        suite.expect(selfUninstallSource.contains("CleaningModeManager.shared.deactivateForSystemTeardown()"),
+               "permission reset removes the cleaning input tap synchronously")
         let queryHabitSupportSource = repository.source(
             at: "Sources/Nook/Services/CommandBar/CommandBarSupport.swift")
         let queryHabitServiceSource = repository.source(
@@ -1353,6 +2069,8 @@ enum RepositoryFeatureTests {
                 && selfUninstallSource.contains("adminPromptRecover")
                 && selfUninstallSource.contains("verification.status == 0"),
                "in-app uninstall aborts unless fans and normal sleep are restored before removal")
+        suite.expect(uninstallerSource.contains("SpacesOrderHold.restoreForRemoval()"),
+               "script uninstall puts back the Space rearranging setting before the preferences are deleted")
         suite.expect(uninstallScriptSource.contains("SleepDisabled"),
                "script uninstall reads the sleep setting back for itself")
         suite.expect(uninstallScriptSource.contains("spaces_read_domain \"$BUNDLE\"")
@@ -1373,8 +2091,20 @@ enum RepositoryFeatureTests {
         let brightnessTapCode = brightnessTapMethod.components(separatedBy: "\n")
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
             .joined(separator: "\n")
+        suite.expect(selfUninstallSource.contains("TextSnippetService.shared.suspend()")
+                && selfUninstallSource.contains("QuitProtectionService.shared.suspend()")
+                && selfUninstallSource.contains("BrightnessService.shared.suspendInputTaps()")
+                && selfUninstallSource.contains("BrightnessService.shared.resumeInputTaps()")
+                && brightnessTapCode.contains("inputTapsSuspended = true")
+                && brightnessTapCode.contains("removeKeyTap()")
+                && brightnessTapCode.contains("removeFunctionKeyTap()")
+                && !brightnessTapCode.contains("restoreManagedDisplays")
+                && !brightnessTapCode.contains("restoreAllGamma"),
+               "the permission teardown stops every persistent keyboard tap")
         let quitProtectionSource = repository.source(
             at: "Sources/Nook/Services/QuitProtection/QuitProtectionService.swift")
+        suite.expect(quitProtectionSource.contains("func suspend()"),
+               "quit protection exposes the teardown the permission reset calls")
 
         // MARK: Secure input
 

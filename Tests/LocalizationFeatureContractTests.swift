@@ -228,6 +228,10 @@ enum LocalizationFeatureContractTests {
                    && !strings.dockPreviewBackgroundOpacityGlassCaption.contains("—")
                    && strings.dockPreviewBackgroundOpacityGlassCaption != strings.dockPreviewBackgroundOpacityCaption,
                    "\(prefix) Dock Preview background explains why Liquid Glass turns it off")
+            let previewApps = FeatureStrings.windowPreviewExclusions(language)
+            suite.expect(!previewApps.dockAppScopeCaption.isEmpty
+                   && previewApps.dockAppScopeCaption != previewApps.caption,
+                   "\(prefix) Dock icon filtering and pausing thumbnail capture have distinct explanations")
             suite.expect(!strings.dockPreviewCurrentSpaceOnlyCaption.isEmpty
                    && !strings.dockPreviewCurrentSpaceOnlyCaption.contains("—")
                    && strings.dockPreviewCurrentSpaceOnlyCaption != strings.switcherCurrentSpaceOnlyCaption,
@@ -248,7 +252,10 @@ enum LocalizationFeatureContractTests {
                    "\(prefix) Dock Preview quit-on-close labels are present without em dash")
             suite.expect(!strings.switcherShortcutHintApps.isEmpty, "\(prefix) App Switcher app shortcut hint is present")
             suite.expect(!strings.switcherShortcutHintWindows.isEmpty, "\(prefix) App Switcher window shortcut hint is present")
+            suite.expect(GlobalShortcutRole.switcher.title(strings) != strings.switcherSection,
+                   "\(prefix) the cross-app switcher shortcut is named for apps, not after the window switcher")
             suite.expect(!strings.networkApps.isEmpty, "\(prefix) network app usage title is present")
+            suite.expect(!strings.networkAppsIdle.isEmpty, "\(prefix) network app idle text is present")
             suite.expect(!strings.monitorOpenActivityMonitor.isEmpty
                    && !strings.monitorOpenActivityMonitor.contains("—"),
                    "\(prefix) Activity Monitor action is present without em dash")
@@ -416,7 +423,19 @@ enum LocalizationFeatureContractTests {
         for language in AppLanguage.allCases {
             let code = language == .enUS ? "en" : language.rawValue
             suite.expect(bundleLocalizations.contains(code), "Info.plist declares \(code) as a bundle localization")
+            let finderName = "Nook · " + FeatureStrings.finderNewFile(language).title
+            suite.expect(infoStrings("Resources/FinderNewFileExtension", code) == ["CFBundleDisplayName": finderName],
+                         "the \(code) extension name agrees with the Finder menu")
+            let prompts = language == .enUS
+                ? (infoPlist ?? [:]).compactMapValues { $0 as? String }
+                : infoStrings("Resources", code)
+            let systemAudio = prompts["NSAudioCaptureUsageDescription"] ?? ""
+            suite.expect(systemAudio.contains("Dynamic Island") && systemAudio.contains("AirPlay"),
+                         "\(code) names the music bars and AirPlay in the system audio prompt")
             guard language != .enUS else { continue }
+            suite.expect(!prompts.isEmpty && Set(prompts.keys) == usageKeys && prompts.allSatisfy { key, value in
+                !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && value != (infoPlist?[key] as? String)
+            }, "\(code) translates every permission prompt without overriding other bundle metadata")
         }
         for key in ["NSAudioCaptureUsageDescription", "NSMicrophoneUsageDescription"] {
             let prompt = infoPlist?[key] as? String ?? ""

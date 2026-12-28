@@ -283,6 +283,8 @@ if (( TEST )); then
         Sources/Nook/Services/MainThreadGate.swift
         Sources/Nook/Services/MainHandledTap.swift
         Sources/Nook/Services/EventTap.swift
+        Sources/Nook/Core/QuitProtectionSupport.swift
+        Sources/Nook/Core/QuitProtectionStrings.swift
         Sources/Nook/Core/CalendarPermissionReader.swift
         Sources/Nook/Core/Defaults.swift
         Sources/Nook/Core/DefaultsChangeObserver.swift
@@ -348,6 +350,8 @@ if (( TEST )); then
         Sources/Nook/Services/Notch/HaloRing.swift
         Sources/Nook/Services/Notch/NotchStyle.swift
         Sources/Nook/Services/Notch/NotchRoom.swift
+        Sources/Nook/Services/Notch/NotchDesk.swift
+        Sources/Nook/Core/NotchDeskStrings.swift
         Sources/Nook/Core/NotchRoomStrings.swift
         Sources/Nook/Services/Notch/NotchPinControl.swift
         Sources/Nook/Services/Notch/NotchBrowserSupport.swift
@@ -367,8 +371,6 @@ if (( TEST )); then
         Sources/Nook/Services/Notch/NotchAudioLevelSupport.swift
         Sources/Nook/Services/Notch/NotchVolumeKeyGate.swift
         Sources/Nook/Services/Notch/NotchMusicSupport.swift
-        Sources/Nook/Services/NowPlaying/NowPlayingSupport.swift
-        Sources/Nook/Services/AgentUsage/LoginShellEnvironment.swift
         Sources/Nook/UI/Notch/NotchDecorativeClock.swift
         Sources/Nook/Services/Notch/NotchBrowserArtworkSupport.swift
         Sources/Nook/UI/Notch/NotchEqualizerBars.swift
@@ -382,10 +384,12 @@ if (( TEST )); then
         Sources/Nook/Services/Notch/NotchPlaybackCommand.swift
         Sources/Nook/Services/Notch/NotchMusicCommandWriter.swift
         Sources/Nook/Core/FeatureCatalog.swift
+        Sources/Nook/Core/FeatureStages.swift
         Sources/Nook/Core/FeaturePresets.swift
         Sources/Nook/Core/FeatureHubStrings.swift
         Sources/Nook/Core/MixerScreenSharingStrings.swift
         Sources/Nook/Core/ShortcutSettingsStrings.swift
+        Sources/Nook/Core/SwitcherShortcutStrings.swift
         Sources/Nook/Core/SettingsBackupSupport.swift
         Sources/Nook/Core/BackupStrings.swift
         Sources/Nook/Core/SnippetStrings.swift
@@ -398,7 +402,15 @@ if (( TEST )); then
         Sources/Nook/Core/RecorderStrings.swift
         Sources/Nook/Core/RecorderShareStrings.swift
         Sources/Nook/Core/CameraPreviewStrings.swift
+        Sources/Nook/Core/WallpaperStrings.swift
+        Sources/Nook/Services/Wallpaper/WallpaperSupport.swift
+        Sources/Nook/UI/MenuPanel/WallpaperThumbnailView.swift
         Sources/Nook/Core/ScratchpadStrings.swift
+        Sources/Nook/Core/FinderRenameStrings.swift
+        Sources/Nook/Core/FinderNewFileStrings.swift
+        Sources/Nook/Core/FinderNewFileSupport.swift
+        Sources/FinderNewFileExtension/FinderNewFileExtension.swift
+        Sources/Nook/Services/Finder/FinderNewFileCreator.swift
         Sources/Nook/Core/CommandBarStrings.swift
         Sources/Nook/Core/FeedbackStrings.swift
         Sources/Nook/Core/RadialMenuStrings.swift
@@ -411,14 +423,18 @@ if (( TEST )); then
         Sources/Nook/Core/CPUCoreStrings.swift
         Sources/Nook/Core/MonitorLayoutStrings.swift
         Sources/Nook/Core/KeepAwakeStrings.swift
+        Sources/Nook/Core/BluetoothSleepStrings.swift
         Sources/Nook/Core/PermissionGuideStrings.swift
         Sources/Nook/Core/PermissionSupport.swift
         Sources/Nook/Core/FanControlStrings.swift
         Sources/Nook/Core/ConnectedDevicesStrings.swift
         Sources/Nook/Services/FanControl/FanControlSupport.swift
         Sources/Nook/Services/FanControl/FanControlResumeSupport.swift
+        Sources/Nook/Services/Snippets/TextSnippetSupport.swift
+        Sources/Nook/Services/RadialMenu/RadialMenuSupport.swift
         Sources/Nook/Services/QuickTools/ScratchpadSupport.swift
         Sources/Nook/Services/QuickTools/ScratchpadStore.swift
+        Sources/Nook/Services/KillProcess/KillProcessSupport.swift
         Sources/Nook/Services/Recorder/RecorderSupport.swift
         Sources/Nook/Services/Recorder/RecorderSampleTiming.swift
         Sources/Nook/Services/Recorder/RecorderWriter.swift
@@ -455,28 +471,51 @@ if (( TEST )); then
         Sources/Nook/Core/Localization.swift
         Sources/Nook/Core/Localizations/Strings+*.swift
         Sources/Nook/Core/FeatureStrings.swift
+        Sources/Nook/Core/KillProcessStrings.swift
+        Sources/Nook/Core/PortManagerStrings.swift
+        Sources/Nook/Core/WhatsAppDownloadStrings.swift
+        Sources/Nook/Core/WhatsAppOrganizerStrings.swift
         Sources/Nook/Core/ReleaseNotes.swift
         Sources/Nook/Core/ReleaseDigest.swift
         Sources/Nook/Core/ReleaseChangeAliases.swift
         Sources/Nook/Core/WhatsNewStrings.swift
+        Sources/Nook/Core/URLCleaning.swift
+        Sources/Nook/Services/URLCleanerLinkMetadata.swift
         Sources/Nook/Services/GeneralPasteboardAccess.swift
         Sources/Nook/Services/Clipboard/ClipboardHistoryWrite.swift
         Sources/Nook/Services/Audio/AirPlayRouteManager.swift
         Sources/Nook/Services/Audio/MixerRoutingSupport.swift
+        Sources/Nook/Services/Audio/MusicLaunchSupport.swift
+        Sources/Nook/Services/Bluetooth/BluetoothSleepSupport.swift
         Sources/Nook/UI/MenuPanel/MixerPercentNativeTextField.swift
         Sources/Nook/UI/MenuPanel/MixerAppDragSource.swift
         Sources/Nook/Services/Audio/BoostLimiter.swift
         Sources/Nook/Services/Audio/MixerRender.swift
         Sources/Nook/Services/Audio/PreciseVolumeRollerSupport.swift
+        Sources/Nook/Services/DockPreview/DockPreviewSupport.swift
+        Sources/Nook/Services/DockPreview/DockAutohideHold.swift
+        Sources/Nook/Services/SpacesOrder/SpacesOrderHold.swift
+        Sources/Nook/Services/Homebrew/HomebrewSupport.swift
+        Sources/Nook/Services/Homebrew/HomebrewEnvironment.swift
+        Sources/Nook/Services/Homebrew/HomebrewManager.swift
+        Sources/Nook/UI/MenuPanel/PanelHomebrewFilterPicker.swift
+        Sources/Nook/UI/HomebrewOperationStatusView.swift
+        Sources/Nook/Services/AppUpdates/AppUpdatesSupport.swift
+        Sources/Nook/Services/AppUpdates/AppUpdateFeedSupport.swift
         Sources/Nook/Core/AppUpdateStrings.swift
+        Sources/Nook/Core/DiskImageInstallerStrings.swift
+        Sources/Nook/Services/DiskImageInstaller/DiskImageInstallerSupport.swift
         Sources/Nook/UI/NonModalAlert.swift
         Sources/Nook/Services/Clipboard/ClipboardHistorySupport.swift
         Sources/Nook/Services/ThumbnailCache.swift
         Sources/Nook/Core/ColorValue.swift
         Sources/Nook/Services/Clipboard/ClipboardAutoClearSupport.swift
+        Sources/Nook/Services/AutoQuit/AutoQuitSupport.swift
+        Sources/Nook/Core/AutoQuitDockAppsStrings.swift
         Sources/Nook/Services/Shelf/ShelfSupport.swift
         Sources/Nook/Services/Shelf/ShelfFilePromiseTransfer.swift
         Sources/Nook/Core/ShelfPromiseDeliveryStrings.swift
+        Sources/Nook/Services/Finder/FinderRenameSupport.swift
         Sources/Nook/Services/Update/UpdateInstallerSupport.swift
         Sources/Nook/Services/Update/UpdateServiceSupport.swift
         Sources/Nook/Services/InstalledApps.swift
@@ -491,12 +530,32 @@ if (( TEST )); then
         Sources/Nook/App/MenuBarAllowanceSupport.swift
         Sources/Nook/App/ReopenRequestSupport.swift
         Sources/Nook/App/StatusItemAnchorSupport.swift
-        Sources/Nook/Services/AppIdentitySupport.swift
+        Sources/Nook/Services/DockClick/DockClickSupport.swift
+        Sources/Nook/Services/Finder/CutPasteProgressSupport.swift
+        Sources/Nook/Services/Finder/CutPastePrivilegeSupport.swift
+        Sources/Nook/Services/Finder/FinderCutPasteKeySupport.swift
+        Sources/Nook/Services/Finder/FinderPasteImageSupport.swift
+        Sources/Nook/Services/MiddleClick/MiddleClickSupport.swift
+        Sources/Nook/Services/MouseNavigation/MouseNavigationSupport.swift
+        Sources/Nook/Services/MouseNavigation/MouseNavigationKeys.swift
+        Sources/Nook/Services/MouseButtons/MouseButtonShortcutSupport.swift
+        Sources/Nook/Services/MouseButtons/MouseSpacesGestureSupport.swift
+        Sources/Nook/Services/MouseClickDebounce/MouseClickDebounceSupport.swift
+        Sources/Nook/Services/MouseExceptions/MouseAppExceptionSupport.swift
+        Sources/Nook/Services/MouseExceptions/MouseAppExceptions.swift
         Sources/Nook/Services/WindowServerSupport.swift
+        Sources/Nook/Services/WindowMaximizerSupport.swift
+        Sources/Nook/Core/MouseButtonStrings.swift
         Sources/Nook/Core/MouseClickDebounceStrings.swift
+        Sources/Nook/Core/MouseExceptionStrings.swift
         Sources/Nook/Core/ClipboardIgnoredAppsStrings.swift
         Sources/Nook/Core/ClipboardRetentionStrings.swift
+        Sources/Nook/Core/WindowLayoutIgnoredAppsStrings.swift
+        Sources/Nook/Services/WindowLayout/WindowLayoutIgnoredApps.swift
+        Sources/Nook/Core/WindowPreviewExclusionStrings.swift
+        Sources/Nook/Core/WindowMaximizerExclusionStrings.swift
         Sources/Nook/Core/DiskExclusionStrings.swift
+        Sources/Nook/Core/SwitcherAppRulesStrings.swift
         Sources/Nook/Services/QuickTools/QuickToolsSupport.swift
         Sources/Nook/Services/CommandBar/CommandBarSupport.swift
         Sources/Nook/Services/CommandBar/CommandBarPreferences.swift
@@ -527,6 +586,10 @@ if (( TEST )); then
         Sources/Nook/Services/QuickTools/RecentCaptureStore.swift
         Sources/Nook/Services/QuickTools/ScreenshotSharingSupport.swift
         Sources/Nook/Services/QuickTools/WindowActivationPolicy.swift
+        Sources/Nook/Services/KeyboardDebounce/KeyboardDebounceSupport.swift
+        Sources/Nook/Services/SuperKey/SuperKeySupport.swift
+        Sources/Nook/Services/SuperKey/SuperKeyMappingGuard.swift
+        Sources/Nook/Core/SuperKeyStrings.swift
         Sources/Nook/Core/InputSourceSelection.swift
         Sources/Nook/Services/SessionActivity.swift
         Sources/Nook/Services/SessionActivitySupport.swift
@@ -535,10 +598,18 @@ if (( TEST )); then
         Sources/Nook/Services/ScrollWheelSupport.swift
         Sources/Nook/Services/HorizontalWheelScrolling.swift
         Sources/Nook/UI/DragSelectionWheel.swift
+        Sources/Nook/Services/SmoothScrollSupport.swift
+        Sources/Nook/Services/MouseAcceleration/MouseAccelerationSupport.swift
+        Sources/Nook/Services/FocusFollowsMouse/FocusFollowsMouseSupport.swift
         Sources/Nook/Services/AssistiveKeyboard.swift
-        Sources/Nook/Services/Windows/WindowServerCaptureQueue.swift
-        Sources/Nook/Services/Windows/WindowCaptureSupport.swift
-        Sources/Nook/Services/SpaceHopSupport.swift
+        Sources/Nook/Services/Switcher/SwitcherModels.swift
+        Sources/Nook/Services/Switcher/WindowServerCaptureQueue.swift
+        Sources/Nook/Services/Switcher/SwitcherSupport.swift
+        Sources/Nook/Services/Switcher/SwitcherExclusiveFullscreenWatch.swift
+        Sources/Nook/Services/Switcher/SpaceHopSupport.swift
+        Sources/Nook/Services/Switcher/WindowUseOrder.swift
+        Sources/Nook/Services/Switcher/SwitcherFocusBurst.swift
+        Sources/Nook/Services/Switcher/WindowEnumeratorAccessibilityPrefetch.swift
         Sources/Nook/Services/Metrics/MetricFormat.swift
         Sources/Nook/Services/Metrics/VMStatisticsDecoder.swift
         Sources/Nook/Services/KeepAwakeAutomationSupport.swift
@@ -548,6 +619,7 @@ if (( TEST )); then
         Sources/Nook/Services/BoundedProcessRunner.swift
         Sources/Nook/Services/DetachedProcess.swift
         Sources/Nook/Services/ShellSupport.swift
+        Sources/Nook/Services/PortManager/PortManagerSupport.swift
         Sources/Nook/Services/Metrics/NetworkProcessSupport.swift
         Sources/Nook/Services/Metrics/NetworkSampler.swift
         Sources/Nook/Services/Metrics/NetworkAddressService.swift
@@ -561,13 +633,26 @@ if (( TEST )); then
         Sources/Nook/Services/Metrics/MaxCapacityProbe.swift
         Sources/Nook/Services/Metrics/TemperatureSensorSelector.swift
         Sources/Nook/Services/Metrics/SustainedAlertGate.swift
+        Sources/Nook/Services/WindowLayout/WindowLayoutSupport.swift
+        Sources/Nook/Services/WindowLayout/WindowStageManagerSupport.swift
         Sources/Nook/Core/WindowStageManagerStrings.swift
+        Sources/Nook/Core/WindowEdgeSnapRestoreStrings.swift
+        Sources/Nook/Services/WindowLayout/WindowGestureSupport.swift
+        Sources/Nook/Core/WindowDirectionalStrings.swift
         Sources/Nook/Core/PointerDisplayStrings.swift
         Sources/Nook/Core/GraphScaleStrings.swift
         Sources/Nook/Core/NotchLowBatteryStrings.swift
+        Sources/Nook/Services/CleaningMode/CleaningUnlockCounter.swift
+        Sources/Nook/Services/CleaningMode/CleaningMouseReleaseGate.swift
+        Sources/Nook/Services/Display/ExtraBrightnessSupport.swift
         Sources/Nook/Services/Display/BrightnessSupport.swift
         Sources/Nook/Services/Display/MonitorVolumeKeySettings.swift
         Sources/Nook/Services/Display/LidDimmingSupport.swift
+        Sources/Nook/Services/Cleaner/CleanerSupport.swift
+        Sources/Nook/Services/Cleaner/CleanerPolicy.swift
+        Sources/Nook/Services/Cleaner/CleanerSchedule.swift
+        Sources/Nook/Services/Uninstall/UninstallerSupport.swift
+        Sources/Nook/Services/ManagedDownloads/WhatsAppDownloadSupport.swift
         Sources/Nook/Core/SecureInputSupport.swift
         Tests/*.swift
         build/generated-tests/*.swift
@@ -576,7 +661,7 @@ if (( TEST )); then
     write_swift_output_file_map "$TEST_OUTPUT_FILE_MAP" "$TEST_OBJECT_DIR" "${TEST_SOURCES[@]}"
     echo "▸ Building & running tests against $(basename "$SDK")…"
     swiftc -Onone -incremental -enable-batch-mode -j "$(sysctl -n hw.logicalcpu)" \
-        -module-name NookTests -output-file-map "$TEST_OUTPUT_FILE_MAP" \
+        -module-name NookTests -D NOOK_ALL_FEATURES -output-file-map "$TEST_OUTPUT_FILE_MAP" \
         -target "$TARGET" -sdk "$SDK" "${SDK_COMPAT_FLAGS[@]}" \
         "${VM_STATISTICS_COMPAT_FLAGS[@]}" "${HID_EVENT_SYSTEM_FLAGS[@]}" \
         "${CORE_AUDIO_TAP_FLAGS[@]}" "${GIF_CODEC_FLAGS[@]}" \
@@ -585,6 +670,8 @@ if (( TEST )); then
     ./build/metrics-tests "${TEST_ARGS[@]}" || test_status=$?
     if (( ${#TEST_ARGS} == 0 )); then
         ./Tests/PreferenceCleanupTests.sh || test_status=1
+        ./Tests/UninstallSpacesTests.sh || test_status=1
+        ./Tests/FinderExtensionUninstallTests.sh || test_status=1
         ./Tests/DeveloperInstallIsolationTests.sh || test_status=1
     fi
     discard_test_preferences || test_status=1
@@ -615,6 +702,19 @@ swiftc "${APP_OPTIMIZATION_FLAGS[@]}" -incremental -enable-batch-mode -j "$(sysc
     "${BUILD_VARIANT_FLAGS[@]}" \
     "${APP_SOURCES[@]}" "${GIF_CODEC_OBJECTS[@]}" -o "build/$EXECUTABLE"
 xcrun dyld_info -imports "build/$EXECUTABLE" | awk -f Tests/AudioTapImports.awk
+
+# Its stage in docs/ROOMS.md has not come, so the app ships without it.
+FINDER_NEW_FILE_READY=0
+if (( FINDER_NEW_FILE_READY )); then
+echo "▸ Compiling Finder New File extension…"
+swiftc -O -parse-as-library -application-extension -emit-executable \
+    -target "$TARGET" -sdk "$SDK" "${SDK_COMPAT_FLAGS[@]}" "${BUILD_VARIANT_FLAGS[@]}" \
+    Sources/FinderNewFileExtension/FinderNewFileExtension.swift \
+    Sources/Nook/Core/FinderNewFileSupport.swift \
+    Sources/Nook/Core/FinderNewFileStrings.swift \
+    -framework AppKit -framework FinderSync -Xlinker -e -Xlinker _NSExtensionMain \
+    -o build/NookFinderNewFile
+fi
 
 echo "▸ Compiling protected fan helper…"
 swiftc -O -target "$TARGET" -sdk "$SDK" "${SDK_COMPAT_FLAGS[@]}" "${BUILD_VARIANT_FLAGS[@]}" \
@@ -687,6 +787,17 @@ cp Resources/agent-prices.json "$STAGE/Contents/Resources/agent-prices.json"
 cp Resources/com.elhassanemhd.Nook.fan-control.plist \
     "$STAGE/Contents/Library/LaunchDaemons/$FAN_HELPER_ID.plist"
 cp Resources/Info.plist "$STAGE/Contents/Info.plist"
+FINDER_EXTENSION="$STAGE/Contents/PlugIns/NookFinderNewFile.appex"
+if (( FINDER_NEW_FILE_READY )); then
+mkdir -p "$FINDER_EXTENSION/Contents/MacOS" "$FINDER_EXTENSION/Contents/Resources"
+cp build/NookFinderNewFile "$FINDER_EXTENSION/Contents/MacOS/"
+cp Resources/FinderNewFileExtension/Info.plist "$FINDER_EXTENSION/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $APP_BUNDLE_ID.finder-new-file" "$FINDER_EXTENSION/Contents/Info.plist"
+for lproj in Resources/FinderNewFileExtension/*.lproj(N); do
+    cp -R "$lproj" "$FINDER_EXTENSION/Contents/Resources/"
+done
+cp -R Resources/FinderNewFileTemplates "$STAGE/Contents/Resources/"
+fi
 cp CHANGELOG.md "$STAGE/Contents/Resources/CHANGELOG.md"
 for lproj in Resources/*.lproj(N); do
     cp -R "$lproj" "$STAGE/Contents/Resources/"
@@ -758,6 +869,12 @@ DEVID="$(developer_id_identity)"
 # Both builds use the same read-only domain for menu presentation; only
 # the bundle identifier differs. File requests are authenticated separately.
 cp "$ENTITLEMENTS" "$STAGE/Contents/Resources/Signing.entitlements"
+FINDER_MENU_ENTITLEMENTS="$FINDER_EXTENSION/Contents/Resources/Signing.entitlements"
+if (( FINDER_NEW_FILE_READY )); then
+cp Resources/FinderNewFileExtension/Entitlements.plist "$FINDER_MENU_ENTITLEMENTS"
+/usr/libexec/PlistBuddy -c 'Add :com.apple.security.temporary-exception.shared-preference.read-only array' "$FINDER_MENU_ENTITLEMENTS"
+/usr/libexec/PlistBuddy -c "Add :com.apple.security.temporary-exception.shared-preference.read-only:0 string $APP_BUNDLE_ID.finder-new-file-menu" "$FINDER_MENU_ENTITLEMENTS"
+fi
 codesign_app() {
     local target="$1"
     if [[ -n "$DEVID" ]]; then

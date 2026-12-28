@@ -25,20 +25,71 @@ enum ScrollSpeedTests {
             DefaultsKey.scrollSpeedEnabled, DefaultsKey.scrollSpeedModifier,
             DefaultsKey.scrollSpeedMultiplier, DefaultsKey.scrollSpeedExceptions,
         ]), "backup and restore include every scroll-speed setting")
+        suite.expect(AppFeature.scrollSpeed.enabledKeys == [DefaultsKey.scrollSpeedEnabled]
+                && AppFeature.scrollSpeed.permissions == [.accessibility]
+                && AppFeature.availabilityDefaults[AppFeature.scrollSpeed.availabilityKey] as? Bool == false
+                && AppFeature.scrollSpeed.settingsDestination.sectionAnchor == .scrollSpeed,
+                     "scroll speed is an opt-in Accessibility feature with its own Mouse card")
+        suite.expect(MouseExceptionScope.scrollSpeed.feature == .scrollSpeed
+                && MouseExceptionScope.scrollSpeed.defaultsKey == DefaultsKey.scrollSpeedExceptions,
+                     "scroll speed keeps its own apps-to-leave-alone list")
 
+        let disabled = ScrollSpeedPreferences(
+            isAvailable: false,
+            boolFor: { _ in true },
+            stringFor: { _ in ScrollHorizontalModifier.option.rawValue },
+            intFor: { _ in 4 })
+        suite.expect(disabled.modifier == nil,
+                     "uninstalling the feature stands speed down even when its switch is on")
 
+        let prefs = ScrollSpeedPreferences(
+            isAvailable: true,
+            boolFor: { $0 == DefaultsKey.scrollSpeedEnabled },
+            stringFor: { $0 == DefaultsKey.scrollSpeedModifier
+                ? ScrollHorizontalModifier.option.rawValue : nil },
+            intFor: { $0 == DefaultsKey.scrollSpeedMultiplier ? 4 : 0 })
+        suite.expect(prefs.modifier == .option && prefs.multiplier == 4,
+                     "installed speed preferences resolve the chosen modifier and factor")
 
+        for modifier in ScrollHorizontalModifier.allCases {
+            let event = wheel(flags: modifier.flag)
+            let claim = prefs.matchingModifier(for: event, horizontalModifier: nil,
+                                               isExcepted: false, targetsOwnWindow: false)
+            suite.expect(claim == (modifier == .option ? .option : nil),
+                         "speed claims only its own modifier")
+        }
 
         var exceptionChecks = 0, windowChecks = 0
         func excepted() -> Bool { exceptionChecks += 1; return false }
         func ownWindow() -> Bool { windowChecks += 1; return false }
+        for event in [wheel(flags: []), wheel(flags: [.maskAlternate, .maskShift]),
+                      wheel(flags: .maskAlternate, line: 0, point: 0, fixed: 0)] {
+            suite.expect(prefs.matchingModifier(for: event, horizontalModifier: nil,
+                                isExcepted: excepted(), targetsOwnWindow: ownWindow()) == nil,
+                         "plain, multi-modifier and empty ticks keep their flags")
+        }
         let vertical = wheel(flags: .maskAlternate)
+        suite.expect(disabled.matchingModifier(for: vertical, horizontalModifier: nil,
+                         isExcepted: excepted(), targetsOwnWindow: ownWindow()) == nil
+                     && prefs.matchingModifier(for: vertical, horizontalModifier: .option,
+                         isExcepted: excepted(), targetsOwnWindow: ownWindow()) == nil
+                     && exceptionChecks == 0 && windowChecks == 0,
+                     "uninstalled speed, nonmatching ticks and real horizontal shortcuts skip all speed target lookups")
+        suite.expect(prefs.matchingModifier(for: vertical, horizontalModifier: nil,
+                         isExcepted: true, targetsOwnWindow: ownWindow()) == nil && windowChecks == 0,
+                     "an excepted speed tick needs no second window lookup")
         let invalidKeys: [String?] = [nil, "unknown"]
         for stored in invalidKeys {
+            let recovered = ScrollSpeedPreferences(isAvailable: true, boolFor: { _ in true },
+                                                  stringFor: { _ in stored }, intFor: { _ in 3 })
+            suite.expect(recovered.modifier == .option, "missing or unknown speed keys use the displayed Option default")
         }
 
         let runtime = (try? String(contentsOfFile: "Sources/Nook/App/FeatureRuntime.swift",
                                    encoding: .utf8)) ?? ""
+        suite.expect(runtime.contains(
+            ".scrollSpeed: { ScrollInverter.shared.syncWithPreferences() }"),
+                     "changing speed availability re-syncs the shared wheel tap")
     }
 
     private static func wheel(flags: CGEventFlags, line: Int64 = 1,

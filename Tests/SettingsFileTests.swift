@@ -61,6 +61,10 @@ enum SettingsFileTests {
                 Backup.apply(settings: exported, in: defaults)
                 suite.expect(defaults.integer(forKey: delayKey) == 20,
                              "restoring a backup replaces the local Keep Awake power disconnect delay")
+                let restored = TextSnippetSupport.decode(defaults.data(forKey: DefaultsKey.textSnippets))
+                suite.expect(restored.count == 1 && restored[0].replacement == "Hello"
+                             && restored[0].showsInLibrary && restored[0].folder.isEmpty,
+                             "the existing backup path restores a snippet from before library options existed")
             } else { suite.expect(false, "explicit export can be read as a backup") }
             // Saving from the Advanced page writes this snapshot to the file the
             // next launch reads, so saving and relaunching must change nothing,
@@ -96,6 +100,10 @@ enum SettingsFileTests {
                          && !SettingsBackupSupport.matchesPortableValue(ordered, local: different, key: DefaultsKey.screenshotWatermarkStyle)
                          && !SettingsBackupSupport.matchesPortableValue(ordered, local: reordered, key: DefaultsKey.appearance),
                          "only JSON settings compare by content even when nested object keys change order")
+            let featureKey = AppFeature.textSnippets.availabilityKey
+            let partial = try plist([DefaultsKey.appearance: "dark", featureKey: true,
+                                     "futureSetting": ["new": "value"]], version: " 1 ")
+            try partial.write(to: target, options: .atomic)
             try manager.setAttributes([.posixPermissions: 0o444], ofItemAtPath: target.path)
             defaults.set("light", forKey: DefaultsKey.appearance)
             defaults.set("unrelated", forKey: DefaultsKey.screenshotWatermarkStyle)
@@ -108,11 +116,22 @@ enum SettingsFileTests {
                          && defaults.string(forKey: DefaultsKey.screenshotWatermarkStyle) == "unrelated"
                          && defaults.stringArray(forKey: DefaultsKey.windowLayoutIgnoredApps) == pathsOnly,
                          "a partial linked plist changes only declared settings and keeps local snippets")
+            suite.expect(features == [featureKey] && defaults.bool(forKey: featureKey)
+                         && defaults.bool(forKey: AppFeature.mixer.availabilityKey),
+                         "first-run onboarding keeps both the declared choice and unspecified essential features")
             defaults.set("light", forKey: DefaultsKey.appearance)
+            for flag in ["--export-settings", "--import-settings", "--selftest", "--uninstall",
+                         SuperKeyMappingGuard.cleanupArgument, "--mouse-acceleration-cleanup"] {
+                suite.expect(launch(["Nook", flag]).isEmpty, "\(flag) leaves the declarative file alone")
+            }
             suite.expect(launch(bundle: nil).isEmpty && launch(running: true).isEmpty
                          && defaults.string(forKey: DefaultsKey.appearance) == "light",
                          "a bare binary and a second app instance leave local preferences alone")
+            _ = launch()
             let afterLaunch = try Data(contentsOf: target)
+            suite.expect(afterLaunch == partial && defaults.object(forKey: "futureSetting") == nil
+                         && defaults.string(forKey: DefaultsKey.appearance) == "dark",
+                         "a read-only source reasserts declared settings and preserves unknown keys on disk")
             if geteuid() != 0 {
                 suite.expect(!Backup.write(to: link, from: defaults), "explicit export respects a read-only linked target")
                 try manager.setAttributes([.posixPermissions: 0o000], ofItemAtPath: target.path)
@@ -121,6 +140,8 @@ enum SettingsFileTests {
                              "a failed read cannot authorize any settings changes")
                 try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path)
                 let afterFailure = try Data(contentsOf: target)
+                suite.expect(afterFailure == partial, "an unreadable original survives the failed load")
+            } else {
                 try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path)
             }
             try exerciseProfiles(at: target, defaults: defaults, launch: { _ = launch() }, suite: suite)
@@ -139,6 +160,10 @@ enum SettingsFileTests {
             try invalid.write(to: target, options: .atomic)
             defaults.set("light", forKey: DefaultsKey.appearance)
             _ = launch()
+            suite.expect(defaults.string(forKey: DefaultsKey.appearance) == "light"
+                         && defaults.data(forKey: DefaultsKey.textSnippets) == snippets
+                         && defaults.bool(forKey: DefaultsKey.hasOnboarded),
+                         "wrong types cannot replace local libraries or restart onboarding")
 
             let localPresets = try JSONEncoder().encode([RecorderEditPreset(name: "Work", document: RecorderEditDocument())])
             defaults.set(localPresets, forKey: DefaultsKey.recorderEditorPresets)
@@ -164,11 +189,18 @@ enum SettingsFileTests {
             try plist([DefaultsKey.switcherShowWindowlessFinder: false,
                        DefaultsKey.screenshotOpenEditorDirectly: true]).write(to: target, options: .atomic)
             _ = launch()
+            suite.expect(defaults.string(forKey: DefaultsKey.switcherWindowlessApps) ==
+                            SwitcherWindowlessApps.migrated(showsWindowlessFinder: false).rawValue
+                         && defaults.string(forKey: DefaultsKey.screenshotDefaultAction) == ScreenshotDefaultAction.edit.rawValue,
+                         "a settings file using the former Finder and capture options configures the current pickers")
 
             try exerciseExternalEdits(of: target, defaults: defaults, launch: { _ = launch() }, suite: suite)
+            try partial.write(to: target, options: .atomic)
             if let imported = Backup.readSettings(at: target) {
                 defaults.set(15, forKey: delayKey)
                 Backup.apply(settings: imported, in: defaults)
+                suite.expect(defaults.integer(forKey: delayKey) == 0,
+                             "restoring a backup from before the Keep Awake delay resets it to zero")
                 suite.expect(defaults.data(forKey: DefaultsKey.textSnippets) == nil,
                              "an explicit full restore still clears omitted exportable settings")
                 suite.expect(defaults.string(forKey: DefaultsKey.notchDisplay) == "pointer",

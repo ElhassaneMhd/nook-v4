@@ -4278,12 +4278,100 @@ enum ScreenshotFeatureTests {
                "the default radial menu shortcut is control option command space")
         suite.expect(Defaults.registeredDefaults[DefaultsKey.radialMenuAtPointer] as? Bool == true,
                "the radial menu opens at the pointer by default")
+        suite.expect(Defaults.registeredDefaults[DefaultsKey.radialMenuMouseButton] as? String == "off",
+               "the side button trigger ships off")
+        suite.expect(Defaults.registeredDefaults[DefaultsKey.radialMenuActivationMode] as? String == "pressOrHold",
+               "the radial menu preserves its adaptive gesture by default")
+        suite.expect(RadialMenuActivationMode.sanitized("press") == .press
+                && RadialMenuActivationMode.sanitized("hold") == .hold
+                && RadialMenuActivationMode.sanitized(nil) == .pressOrHold
+                && RadialMenuActivationMode.sanitized("future-mode") == .pressOrHold,
+               "the radial activation mode decodes known values and safely falls back")
+        suite.expect(!RadialMenuActivationMode.press.startsHeld(
+                    requestedHold: true, hasHeldButton: false, shortcutHasModifiers: true)
+                && RadialMenuActivationMode.hold.startsHeld(
+                    requestedHold: true, hasHeldButton: false, shortcutHasModifiers: true)
+                && RadialMenuActivationMode.pressOrHold.startsHeld(
+                    requestedHold: false, hasHeldButton: true, shortcutHasModifiers: false)
+                && !RadialMenuActivationMode.hold.startsHeld(
+                    requestedHold: false, hasHeldButton: false, shortcutHasModifiers: true),
+               "only hold-capable summons enter the held phase")
+        suite.expect(RadialMenuActivationMode.pressOrHold.releaseAction(hasSelection: false) == .stayOpen
+                && RadialMenuActivationMode.hold.releaseAction(hasSelection: false) == .dismiss
+                && RadialMenuActivationMode.hold.releaseAction(hasSelection: true) == .select,
+               "release keeps the adaptive wheel, dismisses an empty strict hold, or selects its target")
+        suite.expect(RadialMenuSupport.shortcutIsStillHeld(modifiersHeld: true, superKeyHeld: false)
+                && RadialMenuSupport.shortcutIsStillHeld(modifiersHeld: false, superKeyHeld: true)
+                && !RadialMenuSupport.shortcutIsStillHeld(modifiersHeld: false, superKeyHeld: false),
+               "the radial hold follows physical modifiers or the virtual super key")
+        suite.expect(RadialMenuMouseTrigger.sanitized("back") == .back
+                && RadialMenuMouseTrigger.sanitized("forward").buttonNumber == 4
+                && RadialMenuMouseTrigger.back.buttonNumber == 3
+                && MouseButtonShortcutSupport.buttonRange.allSatisfy {
+                    RadialMenuMouseTrigger.sanitized(
+                        RadialMenuMouseTrigger.button($0).rawValue).buttonNumber == $0
+                }
+                && RadialMenuMouseTrigger.sanitized(nil) == .off
+                && RadialMenuMouseTrigger.sanitized("teleport") == .off
+                && RadialMenuMouseTrigger.sanitized("button:2") == .off
+                && RadialMenuMouseTrigger.sanitized("button:32") == .off
+                && RadialMenuMouseTrigger.off.buttonNumber == nil,
+               "the mouse trigger round-trips every extra button and falls back to off")
+        suite.expect(RadialMenuMouseTrigger.back.buttonNumber == MouseNavigationSupport.backButtonNumber
+                && RadialMenuMouseTrigger.forward.buttonNumber == MouseNavigationSupport.forwardButtonNumber,
+               "the wheel and mouse navigation agree on which button is which")
+        suite.expect(!RadialMenuSupport.claimsMouseButton(3) && !RadialMenuSupport.claimsMouseButton(4),
+               "with the feature off no side button is claimed away from navigation")
+        suite.expect(Defaults.registeredDefaults[DefaultsKey.panelControlRadialMenu] as? Bool == true,
+               "the radial menu panel row ships visible like its siblings")
+        suite.expect(Defaults.registeredDefaults[DefaultsKey.radialMenuItems] == nil,
+               "the items blob has no registered default so a fresh install detects the starter wheel")
+        suite.expect(GlobalShortcutRole.radialMenu.requiredEnableKeys == [DefaultsKey.radialMenuEnabled]
+                && GlobalShortcutRole.radialMenu.feature == .radialMenu,
+               "the radial menu shortcut role gates on the feature toggle")
 
+        // MARK: Capture tool shortcuts
 
+        suite.expect(ScreenCaptureTool.screenshot.dedicatedShortcut.role == .screenshot
+                && ScreenCaptureTool.screenshot.dedicatedShortcut.enabledKey
+                    == DefaultsKey.screenshotShortcutEnabled,
+               "the screenshot tool keeps the old general shortcut's keys as its own")
+        suite.expect(ScreenCaptureTool.allCases.map { $0.dedicatedShortcut.role }
+                == [.screenshot, .screenRecorder, .screenOCR, .colorPicker, .screenshotScrolling, .screenQR],
+               "every capture tool owns a shortcut role, in tool order")
+        suite.expect(ScreenCaptureTool.qr.feature == .screenOCR
+                && ScreenCaptureTool.qr.dedicatedShortcut.enabledKey == DefaultsKey.screenQRShortcutEnabled
+                && GlobalShortcutRole.screenQR.defaultShortcut == .screenQRDefault
+                && GlobalShortcutRole.screenQR.storageKey == DefaultsKey.screenQRShortcut
+                && Defaults.registeredDefaults[DefaultsKey.screenQRShortcutEnabled] as? Bool == false
+                && SettingsBackupSupport.exportKeys().contains(DefaultsKey.screenQRShortcut)
+                && SettingsBackupSupport.exportKeys().contains(DefaultsKey.screenQRShortcutEnabled),
+               "QR scanning reuses screen text and keeps its own shortcut, off until enabled")
+        suite.expect(ScreenCaptureTool.text.textCaptureRead(dedicatedTextShortcut: true)
+                    == ScreenCaptureTool.TextCaptureRead.text
+                && ScreenCaptureTool.text.textCaptureRead(dedicatedTextShortcut: false)
+                    == ScreenCaptureTool.TextCaptureRead.combined
+                && ScreenCaptureTool.qr.textCaptureRead(dedicatedTextShortcut: false)
+                    == ScreenCaptureTool.TextCaptureRead.qr
+                && ScreenCaptureTool.qr.textCaptureRead(dedicatedTextShortcut: true)
+                    == ScreenCaptureTool.TextCaptureRead.qr
+                && ScreenCaptureTool.screenshot.textCaptureRead(dedicatedTextShortcut: true) == nil,
+               "the text shortcut reads OCR only, a QR selection stays codes only, and other text captures keep combined detection")
+        // The keys a tool registers have to be the ones its settings row writes.
+        // Three roles once had a row and no registrar, so the key was recorded
         // and the combination did nothing (issue #708).
+        suite.expect(ScreenCaptureTool.allCases.allSatisfy { tool in
+                let keys = tool.dedicatedShortcut
+                return keys.role.requiredEnableKeys == [keys.enabledKey]
+                    && keys.role.feature == tool.feature
+               },
+               "a capture tool registers exactly the keys its own settings row reads")
         suite.expect(GlobalShortcutRole.captureRoles(in: GlobalShortcutRole.allCases)
                 == GlobalShortcutRole.captureDisplayOrder,
                "every role of a capture feature reaches the shortcuts page, in display order")
+        suite.expect(GlobalShortcutRole.captureRoles(in: [.colorPicker, .screenshot, .commandBar])
+                == [.screenshot, .colorPicker],
+               "capture roles are reordered for display and other roles fall away")
         GlobalShortcut.refreshLayoutLabels()
     }
 
@@ -4565,12 +4653,30 @@ enum ScreenshotFeatureTests {
 /// held by a plain fixture.
 enum RadialMenuProfileDeletionContract {
     class Fixture {
+        var profiles: [RadialMenuProfile] = []
         var selectedProfileID: UUID?
         var openSubmenuID: UUID?
+        var dragging: RadialMenuItem?
         var persisted = 0
         func persist() { persisted += 1 }
     }
 
     static func run(_ suite: TestSuite) {
+        let settings = Settings()
+        let first = RadialMenuProfile(name: "First")
+        let second = RadialMenuProfile(name: "Second")
+        let third = RadialMenuProfile(name: "Third")
+        settings.profiles = [first, second, third]
+        settings.selectedProfileID = third.id
+        settings.deleteProfile(id: first.id)
+        suite.expect(settings.profiles.map(\.id) == [second.id, third.id] && settings.persisted == 1,
+                     "the confirmed profile is deleted even after the selection moved to another one")
+        settings.deleteProfile(id: first.id)
+        suite.expect(settings.profiles.count == 2 && settings.persisted == 1,
+                     "a confirmation for a profile that is already gone deletes nothing")
+        settings.deleteProfile(id: second.id)
+        settings.deleteProfile(id: third.id)
+        suite.expect(settings.profiles.map(\.id) == [third.id] && settings.selectedProfileID == third.id,
+                     "the last profile is never deleted and stays selected")
     }
 }

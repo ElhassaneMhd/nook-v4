@@ -144,5 +144,20 @@ static func run(_ suite: TestSuite) {
 
     let directional = GlobalShortcut(keyCode: Int64(kVK_F18), modifiers: [.control, .option, .command])
     let ordinary = GlobalShortcut.windowLayoutLeftDefault
+    suite.expect(WindowLayoutShortcutConflict.find(directional, directional: directional,
+                                             actionShortcut: { _ in nil }) == .directional,
+           "directional window shortcut is detected with ordinary shortcuts disabled")
+    suite.expect(WindowLayoutShortcutConflict.find(directional, directional: nil,
+                                             actionShortcut: { _ in nil }) == nil,
+           "disabling the directional owner releases its combination")
+    suite.expect(WindowLayoutShortcutConflict.find(ordinary, directional: directional,
+                                             actionShortcut: { $0 == .leftHalf ? ordinary : nil }) == .action(.leftHalf),
+           "ordinary window actions remain protected alongside the directional shortcut")
+    suite.expect(WindowLayoutShortcutConflict.find(ordinary, directional: directional, excluding: .leftHalf,
+                                             actionShortcut: { $0 == .leftHalf ? ordinary : nil }) == nil,
+           "a window action may retain its own shortcut without a false self-conflict")
+    suite.expect(WindowLayoutShortcutConflict.find(directional, directional: nil,
+                                             actionShortcut: { $0 == .leftHalf ? directional : nil }) == .action(.leftHalf),
+           "editing the directional shortcut still detects a different ordinary owner")
 }
 }

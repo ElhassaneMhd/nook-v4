@@ -91,13 +91,46 @@ enum LocalizationTests {
         suite.expect([0, 1, 2, 21].map(devices.formattedCount) == [
             "0 apparaten verbonden", "1 apparaat verbonden", "2 apparaten verbonden", "21 apparaten verbonden"
         ], "Dutch uses a singular device name only for one")
+        let downloads = FeatureStrings.whatsAppDownloads(.nl)
+        let organizer = WhatsAppOrganizerStrings.localized(.nl)
+        suite.expect(String(format: downloads.daysFormat, 1) == "Dagen: 1"
+                     && String(format: organizer.minutesFormat, 1) == "1 min",
+                     "Dutch retention and delay pickers accept a single day or minute")
+        suite.expect(String(format: downloads.resultsFormat, 1, "3 MB") == "Bevestigde bestanden: 1 · 3 MB",
+                     "Dutch download counts keep the size alongside a single file")
         let agents = FeatureStrings.notchAgents(.nl)
         suite.expect(agents.tokens("1") == "Tokens: 1" && agents.tokens("21") == "Tokens: 21",
                      "Dutch token counts work for single and multiple tokens")
         suite.expect(String(format: strings.homebrewPopularityFormat, "1", "30") == "Installaties: 1 in 30 dagen",
                      "Dutch Homebrew popularity can show a single install in the reporting period")
+        let finder = FeatureStrings.finderNewFile(.nl)
+        suite.expect(finder.title == "Nieuw bestand" && finder.text == "Tekstdocument"
+                     && FinderNewFileStrings.localized("nl").title == finder.title
+                     && FinderNewFileStrings.localized("unknown").title == FeatureStrings.finderNewFile(.enUS).title,
+                     "Finder accepts the host language and falls back to English for an unknown code")
     }
 
+    static func systemLanguageChecks(_ suite: TestSuite) {
+        let examples: [(String, AppLanguage)] = [
+            ("ca", .ca), ("ca-ES", .ca), ("ca-AD", .ca), ("CA_fr", .ca), ("ca_IT", .ca),
+            ("cad", .enUS), ("cad-US", .enUS), ("cad_US", .enUS), ("en-CA", .enUS), ("zz_CA", .enUS),
+            ("cs", .cs), ("cs-CZ", .cs), ("cs-SK", .cs), ("CS_us", .cs),
+            ("csb-PL", .enUS), ("csb_PL", .enUS), ("cz", .enUS), ("en-CZ", .enUS),
+            ("nl", .nl), ("nl-NL", .nl), ("nl-BE", .nl), ("NL_be", .nl),
+            ("nla", .enUS), ("nla-NL", .enUS), ("en-NL", .enUS), ("", .enUS),
+            ("pt-BR", .ptBR), ("PT_pt", .ptBR), ("de-AT", .de), ("sk", .sk),
+            ("zh", .zhHans), ("zh-Hans-CN", .zhHans), ("zh-HK", .zhHK),
+            ("zh-Hant-HK", .zhHK), ("zh_Hant_HK", .zhHK), ("zh-TW", .zhTW), ("zh-Hant", .zhTW)
+        ]
+        for (tag, expected) in examples {
+            let actual = AppLanguage.systemLanguage(for: tag)
+            suite.expect(actual == expected, "\(tag) resolved to \(actual.rawValue), expected \(expected.rawValue)")
+        }
+        for language in AppLanguage.allCases {
+            suite.expect(AppLanguage.systemLanguage(for: language.rawValue) == language,
+                         "the system tag for \(language.rawValue) still selects that language")
+        }
+    }
 
     static func catalanChecks(_ suite: TestSuite) {
         let language = AppLanguage.systemLanguage(for: "ca-AD")
@@ -130,22 +163,144 @@ enum LocalizationTests {
         suite.expect(strings.pastePlainName == "Enganxa text pla"
                      && FeatureStrings.clipboard(language).title == "Porta-retalls",
                      "Clipboard History uses the existing Catalan plain text action")
+        let finder = FeatureStrings.finderNewFile(language)
+        suite.expect(finder.restoreInstructions.contains("Mostra > Personalitza la barra d’eines")
+                     && finder.restoreInstructions.contains(finder.title) && strings.menuEdit == "Edita",
+                     "Catalan toolbar recovery names the Finder menu and the button to restore")
+        suite.expect(finder.title == "Nou arxiu" && FinderNewFileKind.text.title(finder) == "Document de text (.txt)"
+                     && FinderNewFileStrings.localized("ca").title == finder.title
+                     && FinderNewFileStrings.localized("cad-US").title == FeatureStrings.finderNewFile(.enUS).title,
+                     "Finder uses the host's Catalan code and defaults to English for unknown codes")
         let recorder = FeatureStrings.recorder(language)
         let fast = RecorderSupport.sanitizedQuality("fast")
         let fps = RecorderSupport.exportFrameRate(captured: 60, quality: fast)
+        suite.expect(fast == .fast && fps == RecorderSupport.fastFrameRate
+                     && recorder.qualityChoice(fast) == "Ràpida (fins a \(fps) fps)",
+                     "Catalan Fast shows the export rate, got \(recorder.qualityChoice(fast))")
+        suite.expect(recorder.qualityChoice(.small) == "Arxiu petit (dimensions a la meitat, mín. 32 px)"
+                     && recorder.qualityChoice(RecorderSupport.sanitizedQuality(nil)) == "Equilibrada (qualitat i velocitat)"
+                     && recorder.qualityChoice(.high) == "Alta (prioritza els detalls)",
+                     "Catalan recording presets describe their tradeoffs and default to Balanced")
+        let devices = FeatureStrings.connectedDevices(language)
+        suite.expect([0, 1, 2, 21].map(devices.formattedCount) == [
+            "0 dispositius connectats", "1 dispositiu connectat", "2 dispositius connectats", "21 dispositius connectats"
+        ], "Catalan device accessibility values use the singular only for one")
+        let downloads = FeatureStrings.whatsAppDownloads(language)
+        let operations = WhatsAppDownloadStrings.operational(language)
+        check(operations, against: WhatsAppDownloadStrings.operational(.enUS), name: "downloadActions/ca", suite: suite)
+        let catalog = fields(downloads)
+        let actions = fields(operations)
+        suite.expect(actions.count == 13 && actions.allSatisfy { catalog[$0.key] == $0.value },
+                     "All Catalan WhatsApp actions use the same text as the downloads catalog")
+        suite.expect(String(format: downloads.daysFormat, 1) == "Dies: 1"
+                     && String(format: WhatsAppOrganizerStrings.localized(language).minutesFormat, 1) == "1 min",
+                     "Catalan retention and delay choices allow one day or minute")
+        suite.expect(String(format: operations.notificationFormat, 1, "8 MB", 3)
+                     == "Arxius traslladats a la paperera: 1 (8 MB). Errors: 3.",
+                     "Catalan WhatsApp notifications distinguish one moved file from failed files")
+        suite.expect(String(format: operations.resultsFormat, 1, "3 MB") == "Arxius confirmats: 1 · 3 MB"
+                     && String(format: WhatsAppOrganizerStrings.localized(language).resultFormat, 1, 2, 0)
+                        == "Moguts: 1 · Duplicats: 2 · Errors: 0",
+                     "Catalan download summaries keep counts and sizes in the right order")
         let agents = FeatureStrings.notchAgents(language)
         suite.expect(agents.tokens("1") == "Segments: 1" && agents.tokens("21") == "Segments: 21"
                      && String(format: strings.homebrewPopularityFormat, "1", "30") == "Instal·lacions: 1 en 30 dies",
                      "Catalan handles one token and one install")
+        suite.expect(FeatureStrings.radialMenu(language).urlPlaceholder == "example.com"
+                     && FeatureStrings.snippets(language).replacementPlaceholder.hasSuffix("@example.com"),
+                     "Catalan link and email examples use reserved domains")
     }
 
+    static func czechChecks(_ suite: TestSuite) {
+        let language = AppLanguage.systemLanguage(for: "cs-CZ")
+        let strings = Strings.localized(language)
+        let editMenuTitle = Strings.editMenuTitle(language)
+        suite.expect(editMenuTitle == "Úpravy", "Czech Edit menu should say Úpravy, got \(editMenuTitle)")
+        suite.expect(strings.menuEdit == "Upravit", "Czech edit controls should say Upravit, got \(strings.menuEdit)")
+        suite.expect(strings.menuZoom == "Přepnout velikost",
+                     "Czech Window > Zoom should say Přepnout velikost, got \(strings.menuZoom)")
+        suite.expect(language.rawValue == "cs" && language.displayName == "Čeština"
+                     && CommandBarSystemSettingsSupport.resourceFolder(for: language) == "cs",
+                     "Czech selects its native name and System Settings resources")
+        var month = Date.FormatStyle.dateTime.month(.wide)
+            .locale(language.formattingLocale(system: Locale(identifier: "en_US")))
+        month.timeZone = TimeZone(identifier: "UTC")!
+        suite.expect(Date(timeIntervalSince1970: 0).formatted(month) == "leden",
+                     "Czech month names survive a different system region")
+        suite.expect(SettingsSearchSupport.matches(query: "MULTIMEDIALNI KLAVESY", title: strings.musicBlockTitle)
+                     && SettingsSearchSupport.matches(query: "metriku", title: strings.monitorMenuBarReadingClicks)
+                     && !SettingsSearchSupport.matches(query: "metriku", title: strings.musicBlockTitle),
+                     "Czech search distinguishes media keys from menu bar metrics without diacritics")
+        suite.expect(strings.musicBlockCaption.contains("Zpřístupnění")
+                     && strings.musicBlockCaption.contains("tlačítka") && strings.musicBlockCaption.contains("nasazení"),
+                     "Music can still open on pressing or putting on wireless headphones")
+        suite.expect("\(strings.keepAwakeEndsIn) 12:00" == "Skončí za 12:00",
+                     "Keep Awake introduces the remaining duration")
+        suite.expect(String(format: strings.homebrewPopularityFormat, "1", "30") == "Počet instalací: 1 za 30 dní",
+                     "Homebrew can show a single install in Czech")
+        let clipboard = FeatureStrings.clipboard(language)
+        let alerts = FeatureStrings.monitorAlerts(language)
+        suite.expect(clipboard.caption.contains("zkopírovaný text") && !clipboard.caption.contains("CPU")
+                     && strings.pastePlainName == "Vložit jako čistý text",
+                     "Clipboard History describes saved text and offers plain text paste")
+        suite.expect(alerts.caption.contains("12 sekund") && alerts.caption.contains("6 hodinách")
+                     && alerts.caption.contains("polovinu"),
+                     "Monitor explains short spikes, the disk cooldown and the early warning")
+        let snippets = FeatureStrings.snippets(language)
+        suite.expect(snippets.dateTimeTimezoneDeviceDefault == "Výchozí podle zařízení"
+                     && snippets.replacementPlaceholder.hasSuffix("@example.com")
+                     && FeatureStrings.radialMenu(language).urlPlaceholder == "example.com",
+                     "Snippets uses the device time zone and both editors use reserved example addresses")
+        let finder = FeatureStrings.finderNewFile(language)
+        suite.expect(finder.restoreInstructions.contains("Zobrazení > Upravit panel nástrojů")
+                     && finder.restoreInstructions.contains(finder.title) && finder.restoreInstructions.contains("Hotovo"),
+                     "Czech toolbar recovery should name the Finder menu, item and Done button, got \(finder.restoreInstructions)")
+        suite.expect(finder.title == "Nový soubor" && FinderNewFileKind.text.title(finder) == "Textový dokument (.txt)"
+                     && FinderNewFileStrings.localized("cs").title == finder.title
+                     && FinderNewFileStrings.localized("csb-PL").title == FeatureStrings.finderNewFile(.enUS).title,
+                     "Finder uses the host's exact Czech code and falls back to English for unknown codes")
+        let recorder = FeatureStrings.recorder(language)
+        let fast = RecorderSupport.sanitizedQuality("fast")
+        suite.expect(fast == .fast && RecorderSupport.exportFrameRate(captured: 60, quality: fast) == RecorderSupport.fastFrameRate
+                     && recorder.qualityChoice(fast) == "Rychlá (až \(RecorderSupport.fastFrameRate) fps)",
+                     "Czech Fast interpolates the configured frame rate")
+        suite.expect(recorder.qualityChoice(.small) == "Malý soubor (poloviční rozměry, min. 32 px)"
+                     && recorder.qualityChoice(RecorderSupport.sanitizedQuality(nil)) == "Vyvážená (kvalita a rychlost)"
+                     && recorder.qualityChoice(.high) == "Vysoká (upřednostní detaily)",
+                     "Czech recording presets retain their own hints and default to Balanced")
+        let downloads = FeatureStrings.whatsAppDownloads(language)
+        let operations = WhatsAppDownloadStrings.operational(language)
+        let catalog = fields(downloads)
+        let mismatches = fields(operations).filter { catalog[$0.key] != $0.value }.keys.sorted()
+        suite.expect(mismatches.isEmpty, "WhatsApp actions must match Czech downloads: \(mismatches)")
+        let notification = String(format: operations.notificationFormat, 3, "8 MB", 1)
+        suite.expect(notification == "Soubory přesunuté do Koše: 3 (8 MB). Selhalo: 1.",
+                     "Czech WhatsApp cleanup distinguishes moved and failed files, got \(notification)")
+        suite.expect(String(format: downloads.resultsFormat, 1, "3 MB") == "Potvrzené soubory: 1 · 3 MB"
+                     && String(format: WhatsAppDownloadStrings.operational(.sk).resultsFormat, 1, "3 MB")
+                        == "Potvrdené súbory: 1 · 3 MB",
+                     "Czech and Slovak download summaries keep their own wording")
+    }
 
     static func dutchChecks(_ suite: TestSuite) {
         dutchOutputChecks(suite)
         suite.expect(AppLanguage.nl.rawValue == "nl" && AppLanguage.nl.displayName == "Nederlands",
                      "Dutch is selectable by its native name and language tag")
+        suite.expect(AppLanguage.nl.countAgreement == .oneAndMany,
+                     "Dutch uses singular only for one")
+        var dutchMonthStyle = Date.FormatStyle.dateTime.month(.wide)
+            .locale(AppLanguage.nl.formattingLocale(system: Locale(identifier: "en_US")))
+        dutchMonthStyle.timeZone = TimeZone(identifier: "UTC")!
+        let dutchMonth = Date(timeIntervalSince1970: 0).formatted(dutchMonthStyle)
+        suite.expect(dutchMonth == "januari", "Dutch date names stay Dutch with a different system region")
         let recorder = FeatureStrings.recorder(.nl)
         let fast = RecorderSupport.sanitizedQuality("fast")
+        suite.expect(fast == .fast && recorder.qualityChoice(fast) == "Snel (tot \(RecorderSupport.fastFrameRate) fps)",
+                     "Dutch Fast shows the configured frame rate in the preset menu")
+        suite.expect(recorder.qualityChoice(.small) == "Klein bestand (halve afmetingen, min. 32 px)"
+                     && recorder.qualityChoice(RecorderSupport.sanitizedQuality(nil)) == "Evenwichtig (kwaliteit en snelheid)"
+                     && recorder.qualityChoice(.high) == "Hoog (nadruk op details)",
+                     "Dutch quality choices pair each preset with its own tradeoff and default to Balanced")
         let strings = Strings.localized(.nl)
         suite.expect(CommandBarSystemSettingsSupport.resourceFolder(for: .nl) == "nl"
                      && SettingsSearchSupport.matches(query: "MEDIATOETSEN", title: strings.musicBlockTitle)
@@ -154,10 +309,52 @@ enum LocalizationTests {
                      "Dutch search uses localized settings terms and distinguishes music from menu bar metrics")
     }
 
+    static func recorderQualityChecks(_ suite: TestSuite) {
+        let narrow = RecorderSupport.outputSize(source: CGSize(width: 48, height: 256), quality: .small)
+        let short = RecorderSupport.outputSize(source: CGSize(width: 256, height: 48), quality: .small)
+        let minimum = Int(narrow.width)
+        suite.expect(narrow == CGSize(width: 32, height: 128) && short == CGSize(width: 128, height: 32),
+                     "Small file halves each dimension down to the minimum on either axis")
+        let hints: [AppLanguage: (limit: String, dimensions: String, editor: String)] = [
+            .enUS: ("up to ", "half the width and height, min. \(minimum) px", "from the editor"),
+            .nl: ("tot ", "halve afmetingen, min. \(minimum) px", "vanuit de editor"),
+            .ptBR: ("até ", "largura e altura ÷ 2, mín. \(minimum) px", "pelo editor"),
+            .tr: ("en fazla ", "en ve boy yarıya iner, en az \(minimum) px", "düzenleyiciden"),
+            .ru: ("до ", "½ ширины и высоты, от \(minimum) пикс.", "из редактора"),
+            .es: ("hasta ", "ancho y alto ÷ 2, mín. \(minimum) px", "desde el editor"),
+            .ca: ("fins a ", "dimensions a la meitat, mín. \(minimum) px", "des de l’editor"),
+            .sk: ("najviac ", "polovičné rozmery, min. \(minimum) px", "z editora"),
+            .cs: ("až ", "poloviční rozměry, min. \(minimum) px", "z editoru"),
+            .de: ("bis zu ", "halbe Breite und Höhe, mind. \(minimum) px", "aus dem Editor"),
+            .fr: ("jusqu’à ", "dimensions ÷ 2, min. \(minimum) px", "depuis l’éditeur"),
+            .it: ("fino a ", "dimensioni dimezzate, min. \(minimum) px", "dall’editor"),
+            .ja: ("最大", "幅と高さを半分に、最小\(minimum) px", "エディタから"),
+            .ko: ("최대 ", "가로와 세로를 절반으로, 최소 \(minimum)px", "편집기에서"),
+            .zhHans: ("最高 ", "宽高减半，最小 \(minimum) 像素", "从编辑器导出"),
+            .zhTW: ("最高 ", "寬高減半，最小 \(minimum) 像素", "從編輯器匯出"),
+            .zhHK: ("最高 ", "闊度和高度減半，最小 \(minimum) 像素", "從編輯器匯出"),
+            .uk: ("до ", "½ ширини й висоти, від \(minimum) пікс.", "з редактора"),
+        ]
+        let cap = RecorderSupport.exportFrameRate(captured: 60, quality: .fast)
+        suite.expect(Set(hints.keys) == Set(AppLanguage.allCases), "check every recorder translation")
+        for (language, expected) in hints {
+            let recorder = FeatureStrings.recorder(language)
+            let rate = String(format: recorder.frameRateFormat, cap)
+            suite.expect(recorder.qualityChoice(.fast) == "\(recorder.qualityFast) (\(expected.limit)\(rate))",
+                         "Fast describes the frame rate cap in \(language.rawValue)")
+            suite.expect(recorder.qualityChoice(.small) == "\(recorder.qualitySmall) (\(expected.dimensions))",
+                         "Small file describes the scale and minimum side in \(language.rawValue)")
+            suite.expect(recorder.qualityCaption.contains(expected.editor),
+                         "The quality setting refers to editor exports in \(language.rawValue)")
+        }
+    }
 
     static func run(_ suite: TestSuite) {
+        recorderQualityChecks(suite)
         formattingChecks(suite)
+        systemLanguageChecks(suite)
         catalanChecks(suite)
+        czechChecks(suite)
         dutchChecks(suite)
         suite.expect(Set(languages.map { $0.0 }) == Set(AppLanguage.allCases)
                      && languages.count == AppLanguage.allCases.count,
@@ -190,6 +387,23 @@ enum LocalizationTests {
                              "disk picker translates every field in \(language.rawValue)")
             }
             check(strings, against: Strings.enUS, name: "strings/\(language.rawValue)", suite: suite)
+            let additional: [(String, (AppLanguage) -> Any)] = [
+                ("settingsNavigation", { SettingsNavigationStrings.localized($0) }),
+                ("mixerScreenSharing", { MixerScreenSharingStrings.localized($0) }),
+                ("imageConverter", { MediaImageConverterStrings.localized($0) }),
+                ("directionalLayout", { WindowDirectionalStrings.localized($0) }),
+                ("stageManager", { WindowStageManagerStrings.localized($0) }),
+                ("edgeSnapRestore", { WindowEdgeSnapRestoreStrings.localized($0) }),
+                ("pointerDisplay", { PointerDisplayStrings.localized($0) }),
+                ("graphScale", { GraphScaleStrings.localized($0) }),
+                ("notchLowBattery", { NotchLowBatteryStrings.localized($0) }),
+                ("downloadOrganizer", { WhatsAppOrganizerStrings.localized($0) }),
+                ("shelfDelivery", { ShelfPromiseDeliveryStrings.localized($0) }),
+            ]
+            for (name, factory) in factories + additional {
+                check(factory(language), against: factory(.enUS),
+                      name: "\(name)/\(language.rawValue)", suite: suite)
+            }
         }
     }
 }
