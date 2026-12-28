@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows
 - Helpers in Keep: text snippets, paste as plain text, clean links, cut and paste in Finder, a rename shortcut, New File in Finder and a disk image installer.
 - Sound in Play: a shortcut to switch the sound output, preferred audio devices, and a music app blocker.
 - Display in Mac: extra brightness on XDR displays, and Bluetooth off while the Mac sleeps.
+- Upkeep in Mac: a cleaner, an uninstaller, app updates, Homebrew, stopping a process, open ports, quitting apps, cleaning mode, wallpapers and a radial menu. Each tool has a button on its row that opens it.
 - New File in Finder needs its extension allowed in System Settings. Its row says so and takes you there.
 - Island styles: Dark, Light and Glass, in Island settings. The open island and Halo take the style, and the bar around the camera stays black with icons in the style's color.
 - Browser: a page to search or open an address, with its own logins, separate from Safari. It remembers your last page and opens links to video files in Video.
@@ -24,6 +25,7 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 - The open island is wider under the compact and spacious sizes, to hold the tabs. A width you set by hand is kept.
 - Pages are grouped by room. The order you chose holds inside each one.
+- The cleaner asks before it empties the Trash, which cannot be undone.
 - The round buttons beside the island are off until you add them in Island settings. Buttons you arranged yourself stay.
 
 ## [4.0.0] - 2026-12-23

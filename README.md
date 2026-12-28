@@ -35,6 +35,7 @@ Nook turns the dark area around the notch into a small, live surface. It stays o
 - **Rooms.** Tabs beside the camera group the island’s pages: Now, Keep, Play, Desk and Mac. [How they work](docs/ROOMS.md).
 - **Desk.** Window switcher and layouts, Dock previews, scroll and mouse button tools, a super key and a quit guard. Each one stays off until you turn it on.
 - **Helpers.** Text snippets, plain paste, clean links, cut, rename and new files in Finder, and a disk image installer. They are off until you turn them on, as are the sound and display extras in Play and Mac.
+- **Upkeep.** Clean caches, uninstall apps with their leftovers, update apps, stop a stuck process and more. Files are listed first and go to the Trash. Off until you turn it on.
 - **Halo.** Hold Option-H for a ring of island pages around the pointer, point at one and let go to open it.
 - **Quick tools.** Screenshots, screen recording, text recognition, a color picker, camera preview and a scratchpad.
 

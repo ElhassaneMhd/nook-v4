@@ -29,6 +29,6 @@ Nook's own layout. The island is one black frame around the camera with an inset
 4. Mac upkeep: quit apps, cleaning mode, cleaner, uninstaller, Homebrew, app updates, radial menu, wallpaper, stop a process, open ports. (10 features)
 5. Settings, the menu bar panel, welcome, capture and recorder windows in the same look, and new artwork.
 
-Stages 1, 2 and 3 are done. `FeatureStages.swift` lists the features whose stage has not come; the app hides them and cannot start them. Take a feature off that list when its page is ready and tested.
+Stages 1 to 4 are done, so every feature has its page.
 
-Every feature that returns starts turned off. Anything that removes files lists them first and moves them to the Trash.
+Every feature that returns starts turned off. Anything that removes files lists them first and moves them to the Trash. Emptying the Trash is permanent and asks again. A cleaning schedule, if you set one, moves only the safe finds and skips the list.
