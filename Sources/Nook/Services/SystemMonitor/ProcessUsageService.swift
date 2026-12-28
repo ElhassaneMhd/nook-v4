@@ -166,9 +166,43 @@ final class ProcessUsageService {
 
     /// CPU/GPU rows may be named "pid N"; check the executable as well as the
     /// cached process identity before offering a destructive action.
-    func canForceQuit(_ row: ProcessUsage) -> Bool { false }
+    func canForceQuit(_ row: ProcessUsage) -> Bool {
+        guard AppFeature.killProcess.isAvailable,
+              let startedAt = row.startedAt,
+              KillProcessService.startTime(for: row.pid) == startedAt,
+              let executable = Self.executableName(row.pid) else { return false }
+        return !KillProcessSupport.isProtected(pid: row.pid, name: executable)
+            && !KillProcessSupport.isProtected(pid: row.pid, name: row.name)
+    }
 
-    func confirmForceQuit(_ row: ProcessUsage, inNotch: Bool) {}
+    func confirmForceQuit(_ row: ProcessUsage, inNotch: Bool) {
+        guard canForceQuit(row), let startedAt = row.startedAt else { return }
+        let strings = FeatureStrings.killProcess(L10n.shared.language)
+        let title = String(format: strings.confirmForceKillFormat, row.name)
+        let cancel = L10n.shared.s.uninstallerCancel
+        if inNotch {
+            DispatchQueue.main.async { [weak self] in
+                guard NSAlert.confirmAboveIsland(title, message: "", action: strings.forceKillButton,
+                                                 destructive: true, cancel: cancel) else { return }
+                self?.forceQuit(row, startedAt: startedAt)
+            }
+            return
+        }
+        let alert = NSAlert()
+        alert.alertStyle = .critical
+        alert.messageText = title
+        alert.addButton(withTitle: strings.forceKillButton).hasDestructiveAction = true
+        // Escape cancels in every language, as in the island's confirmation.
+        alert.addButton(withTitle: cancel).keyEquivalent = "\u{1b}"
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        forceQuit(row, startedAt: startedAt)
+    }
+
+    private func forceQuit(_ row: ProcessUsage, startedAt: UInt64) {
+        guard canForceQuit(row) else { return }
+        KillProcessService.shared.kill(pid: row.pid, name: row.name, startedAt: startedAt, force: true)
+    }
 
     private static func executableName(_ pid: pid_t) -> String? {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
@@ -293,7 +327,7 @@ final class ProcessUsageService {
                 self.stopNetworkSampler()
                 return
             }
-            let sampleStartedAt: UInt64? = false ? mach_absolute_time() : nil
+            let sampleStartedAt: UInt64? = AppFeature.killProcess.isAvailable ? mach_absolute_time() : nil
             let samples = NetworkProcessSupport.currentActivitySamples()
             guard self.networkSamplerIsCurrent(generation) else { return }
             guard self.networkLeaseIsCurrent() else {
@@ -388,7 +422,7 @@ final class ProcessUsageService {
         cpuLoading = true
         cacheLock.unlock()
 
-        let sampleStartedAt: UInt64? = false ? mach_absolute_time() : nil
+        let sampleStartedAt: UInt64? = AppFeature.killProcess.isAvailable ? mach_absolute_time() : nil
         let current = Self.cpuTimePerPid()
         cpuSampleLock.lock()
         let previous = previousCPUSample
@@ -469,7 +503,7 @@ final class ProcessUsageService {
         memoryLoading = true
         cacheLock.unlock()
 
-        let sampleStartedAt: UInt64? = false ? mach_absolute_time() : nil
+        let sampleStartedAt: UInt64? = AppFeature.killProcess.isAvailable ? mach_absolute_time() : nil
         let result = Shell.run("/bin/ps", ["-Aceo", "pid,rss,comm", "-m"])
         // ps enumerates and ranks the candidates; rss (KiB) is only the
         // fallback value. The figure shown is the kernel's physical
@@ -528,7 +562,7 @@ final class ProcessUsageService {
         var totals: [pid_t: Double] = [:]
         var fallbackNames: [pid_t: String] = [:]
         var unsafeOwners: Set<pid_t> = []
-        let identityCutoff = false ? sampleStartedAt : nil
+        let identityCutoff = AppFeature.killProcess.isAvailable ? sampleStartedAt : nil
 
         for row in rows {
             let owner = ResponsibleProcess.owner(of: row.pid)
@@ -569,7 +603,7 @@ final class ProcessUsageService {
         var totals: [pid_t: (down: Double, up: Double)] = [:]
         var fallbackNames: [pid_t: String] = [:]
         var unsafeOwners: Set<pid_t> = []
-        let identityCutoff = false ? sampleStartedAt : nil
+        let identityCutoff = AppFeature.killProcess.isAvailable ? sampleStartedAt : nil
 
         for sample in samples {
             let owner = ResponsibleProcess.owner(of: sample.pid)
@@ -604,7 +638,16 @@ final class ProcessUsageService {
     private func withForceQuitIdentity(_ rows: [ProcessUsage],
                                        sampleStartedAt: UInt64?,
                                        unsafeOwners: Set<pid_t>) -> [ProcessUsage] {
-        rows
+        guard AppFeature.killProcess.isAvailable, let sampleStartedAt else { return rows }
+        return rows.enumerated().map { index, row in
+            guard index < maximumCachedRows, !unsafeOwners.contains(row.pid),
+                  let startedAt = KillProcessService.startTime(for: row.pid),
+                  Self.processExisted(row.pid, before: sampleStartedAt) else { return row }
+            return ProcessUsage(pid: row.pid, name: row.name, value: row.value,
+                                networkDownBytesPerSec: row.networkDownBytesPerSec,
+                                networkUpBytesPerSec: row.networkUpBytesPerSec,
+                                startedAt: startedAt)
+        }
     }
 
     /// Kernel boot-relative time avoids wall-clock changes during a sample.
@@ -649,7 +692,7 @@ final class ProcessUsageService {
         gpuLoading = true
         cacheLock.unlock()
 
-        let sampleStartedAt: UInt64? = false ? mach_absolute_time() : nil
+        let sampleStartedAt: UInt64? = AppFeature.killProcess.isAvailable ? mach_absolute_time() : nil
         let current = Self.gpuTimePerPid()
         gpuSampleLock.lock()
         let previous = previousGPUSample

@@ -35,7 +35,7 @@ enum FeaturePreset: String, CaseIterable, Identifiable {
                     .monitorCPU, .monitorGPU, .monitorMemory,
                     .monitorNetwork, .monitorDisk, .monitorPower]
         case .windows:
-            return []
+            return [.switcher, .windowLayout, .dockPreview, .dockClick, .windowMaximizer]
         case .battery:
             // The lean monitor: battery, memory pressure and the processor,
             // with nothing that listens to input events.
@@ -90,8 +90,36 @@ enum FeatureEnergyProfile: String {
 extension AppFeature {
     var energyProfile: FeatureEnergyProfile {
         switch self {
-        case .shelf:
+        case .scrollInverter, .scrollHorizontal, .scrollZoom, .focusFollowsMouse, .smoothScroll, .linearScroll, .scrollSpeed, .windowMaximizer, .middleClick,
+             .mouseNavigation, .mouseButtonShortcuts, .mouseClickDebounce,
+             .dockPreview, .dockClick, .shelf:
             return .mouse
+        case .keyboardDebounce, .finderCutPaste, .finderRename, .quitWindowProtection, .musicBlock:
+            return .keyboard
+        // The switcher's tap also takes clicks and scrolls, and the Super key
+        // stamps its modifiers on mouse presses from a second tap.
+        case .switcher, .superKey, .textSnippets, .autoQuit:
+            return .inputs
+        case .windowLayout:
+            let edgeSnapRuns = UserDefaults.standard.bool(forKey: DefaultsKey.windowEdgeSnapEnabled)
+                && !WindowEdgeSnapZone.enabledZones(
+                    from: UserDefaults.standard.string(
+                        forKey: DefaultsKey.windowEdgeSnapDisabledZones)
+                ).isEmpty
+            let pointerTapRuns = UserDefaults.standard.bool(forKey: DefaultsKey.windowGestureEnabled)
+                || edgeSnapRuns
+            let modifierTapRuns = UserDefaults.standard.bool(forKey: DefaultsKey.windowDirectionalEnabled)
+                && UserDefaults.standard.string(forKey: DefaultsKey.windowDirectionalShortcut)
+                    .flatMap(WindowDirectionalTrigger.init(storageValue:))
+                    .map { if case .modifiers = $0 { return true }; return false } == true
+            if modifierTapRuns { return .inputs }
+            return pointerTapRuns ? .pointer : .idle
+        case .radialMenu:
+            // A side button or the trackpad tap on any wheel keeps an input
+            // tap running; shortcut-only costs nothing at rest.
+            return RadialMenuSupport.opensFromMouseOrTrackpad(
+                UserDefaults.standard.data(forKey: DefaultsKey.radialMenuProfiles))
+                ? .mouse : .idle
         case .notchNotifications, .notchGestures, .notchTimer, .notchQueue, .notchDownloads: return .idle
         // It reads only while something is being watched, and stops on its own.
         case .notchWatch: return .idle
@@ -102,8 +130,9 @@ extension AppFeature {
         // Log changes arrive as file events; a timer keeps countdowns and
         // limits current while the section is on.
         case .notch, .notchCalendar, .notchLyrics, .notchLiveEqualizer, .notchAgents: return .periodic
-        case .clipboardHistory, .monitorCPU, .monitorGPU, .monitorMemory, .monitorNetwork, .monitorDisk,
-             .monitorPower, .connectedDevices:
+        case .clipboardHistory, .urlCleaner, .extraBrightness,
+             .monitorCPU, .monitorGPU, .monitorMemory,
+             .monitorNetwork, .monitorDisk, .monitorPower, .connectedDevices:
             return .periodic
         case .mixer:
             return UserDefaults.standard.bool(forKey: DefaultsKey.preciseVolumeRollerEnabled)
@@ -120,9 +149,17 @@ extension AppFeature {
                 || BrightnessSupport.KeyStep.sanitized(
                     defaults.string(forKey: DefaultsKey.brightnessKeyStep)) != .standard
                 ? .keyboard : .idle
-        case .micMute, .keepAwake, .quickLauncher, .quickToggles, .colorPicker, .screenOCR, .mediaTools, .screenshot,
-             .cameraPreview, .scratchpad, .commandBar, .screenRecorder, .fanControl:
+        case .mouseAcceleration, .spacesOrder, .pastePlain, .finderNewFile, .soundOutputSwitcher, .audioPriority, .micMute,
+             .bluetoothSleep, .keepAwake, .quickLauncher, .quickToggles, .quitApps, .colorPicker,
+             .screenOCR, .cleaningMode, .mediaTools, .cleaner, .uninstaller, .homebrew, .screenshot,
+             .cameraPreview, .scratchpad, .commandBar, .screenRecorder, .wallpaper, .fanControl,
+             .diskImageInstaller, .killProcess, .portManager:
             return .idle
+        case .appUpdates:
+            // The list is on demand; only a background schedule keeps a timer.
+            return AppUpdatesSupport.CheckFrequency.sanitized(
+                UserDefaults.standard.string(forKey: DefaultsKey.appUpdatesCheckFrequency)) == .off
+                ? .idle : .periodic
         }
     }
 }

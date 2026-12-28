@@ -206,6 +206,7 @@ enum CommandBarCatalog {
                                          automationDenied: automationDenied)
             entries = includingEnglishNames(entries, english: english)
         }
+        entries.append(contentsOf: snippetEntries(bar))
         entries.append(contentsOf: linkEntries(
             CommandBarLinks.decode(UserDefaults.standard.data(forKey: DefaultsKey.commandBarLinks)),
             bar: bar))
@@ -241,6 +242,8 @@ enum CommandBarCatalog {
     /// uses, so a row and its heading never disagree.
     static func groupTitle(_ group: FeatureGroup, hub: FeatureHubStrings) -> String {
         switch group {
+        case .windowsDock: return hub.groupWindowsDock
+        case .mouseKeyboard: return hub.groupMouseKeyboard
         case .clipboardFiles: return hub.groupClipboardFiles
         case .sound: return hub.groupSound
         case .energyDisplay: return hub.groupEnergyDisplay
@@ -283,6 +286,31 @@ enum CommandBarCatalog {
 
         return AppFeature.allCases.flatMap { feature -> [CommandBarEntry] in
             guard feature.isAvailable else { return [] }
+            if feature == .scrollInverter {
+                return [
+                    entry(for: feature,
+                          key: DefaultsKey.scrollInverterEnabled,
+                          name: s.invertVerticalScroll,
+                          id: "toggle.scrollInverter.vertical"),
+                    entry(for: feature,
+                          key: DefaultsKey.scrollInverterHorizontalEnabled,
+                          name: s.invertHorizontalScroll,
+                          id: "toggle.scrollInverter.horizontal"),
+                ]
+            }
+            if feature == .mouseButtonShortcuts {
+                let buttons = FeatureStrings.mouseButtons(language)
+                return [
+                    entry(for: feature,
+                          key: DefaultsKey.mouseButtonShortcutsEnabled,
+                          name: feature.hubTitle(s, hub: hub, language: language),
+                          id: "toggle.mouseButtonShortcuts"),
+                    entry(for: feature,
+                          key: DefaultsKey.mouseSpacesGestureEnabled,
+                          name: buttons.spacesEnableLabel,
+                          id: "toggle.mouseButtonShortcuts.spacesGesture"),
+                ]
+            }
             // Two keys means two different switches; which one a single row
             // would flip is a guess, and a guess here changes the person's Mac.
             guard feature.enabledKeys.count == 1,
@@ -431,6 +459,15 @@ enum CommandBarCatalog {
                 confirmationPrompt: String(format: clipboard.clearRecentConfirmFormat, recentIDs.count),
                 run: { _ in ClipboardHistoryService.shared.clearRecent(recentIDs) }))
         }
+        if AppFeature.textSnippets.isAvailable {
+            entries.append(CommandBarEntry(
+                id: "action.snippetLibrary",
+                title: FeatureStrings.snippets(language).libraryTitle,
+                subtitle: area(.textSnippets),
+                icon: .symbol("text.append"),
+                shortcut: roleShortcut(.snippetLibrary),
+                run: { _ in afterBeat { SnippetLibraryService.shared.show() } }))
+        }
         if AppFeature.scratchpad.isAvailable {
             entries.append(CommandBarEntry(
                 id: "action.scratchpad",
@@ -460,6 +497,25 @@ enum CommandBarCatalog {
                 shortcut: enabled ? roleShortcut(.shelf) : nil,
                 trouble: enabled ? nil : .needsSetup(featureTitle: s.shelfName, page: .shelf),
                 run: { _ in afterBeat { ShelfService.shared.summon() } }))
+        }
+        if AppFeature.pastePlain.isAvailable {
+            entries.append(CommandBarEntry(
+                id: "action.pastePlain",
+                title: s.pastePlainName,
+                subtitle: area(.pastePlain, under: s.pastePlainName),
+                icon: .symbol("doc.plaintext"),
+                shortcut: roleShortcut(.pastePlain),
+                trouble: accessibilityTrouble(),
+                run: { _ in afterBeat { PastePlainService.shared.performPastePlain() } }))
+        }
+        if AppFeature.cleaningMode.isAvailable {
+            entries.append(CommandBarEntry(
+                id: "action.cleaningMode",
+                title: s.cleaningMenuItem,
+                subtitle: area(.cleaningMode, under: s.cleaningMenuItem),
+                icon: .symbol("keyboard"),
+                trouble: accessibilityTrouble(),
+                run: { _ in afterBeat(0.1) { CleaningModeManager.shared.activate() } }))
         }
 
         if AppFeature.keepAwake.isAvailable {
@@ -564,7 +620,7 @@ enum CommandBarCatalog {
                 }))
         }
 
-        if false, AppFeature.mixer.isAvailable {
+        if AppFeature.soundOutputSwitcher.isAvailable, AppFeature.mixer.isAvailable {
             let devices = AppVolumeMixer.shared.outputDevices.filter(\.canBeDefaultOutput)
             for device in devices {
                 entries.append(CommandBarEntry(
@@ -635,9 +691,117 @@ enum CommandBarCatalog {
                 run: { _ in QuickTogglesService.shared.emptyTrashConfirmed() }))
         }
 
+        if AppFeature.quitApps.isAvailable {
+            let quitText = FeatureStrings.quickToggles(L10n.shared.language)
+            // Both open the Quit apps window, which is the confirmation.
+            entries.append(CommandBarEntry(
+                id: "action.quitAllApps",
+                title: quitText.quitAllTitle,
+                subtitle: area(.quitApps),
+                icon: .symbol("xmark.app"),
+                shortcut: roleShortcut(.quitAll),
+                run: { _ in QuickTogglesService.shared.showQuitApps(scope: .all) }))
+            entries.append(CommandBarEntry(
+                id: "action.quitAllExceptFront",
+                title: quitText.quitOthersTitle,
+                subtitle: area(.quitApps),
+                icon: .symbol("xmark.app"),
+                shortcut: roleShortcut(.quitAllExceptFront),
+                run: { _ in QuickTogglesService.shared.showQuitApps(scope: .allExceptFront) }))
+        }
 
+        if AppFeature.urlCleaner.isAvailable {
+            entries.append(CommandBarEntry(
+                id: "action.cleanURL",
+                title: bar.actionCleanURL,
+                subtitle: area(.urlCleaner),
+                keywords: s.urlCleanerName,
+                icon: .symbol("link"),
+                run: { _ in cleanClipboardURL() }))
+        }
 
+        if AppFeature.windowLayout.isAvailable {
+            let layoutText = FeatureStrings.windowLayout(language)
+            let layoutArea = area(.windowLayout)
+            let axTrouble = accessibilityTrouble()
+            for action in WindowLayoutAction.allCases {
+                // The two ways of taking the whole screen answer to each
+                // other's names: someone typing "full screen" means either.
+                var keywords = layoutText.title
+                if action == .maximize { keywords += " " + layoutText.fullScreen }
+                if action == .fullScreen { keywords += " " + layoutText.maximize }
+                entries.append(CommandBarEntry(
+                    id: "action.layout.\(action.rawValue)",
+                    title: action.title(layoutText),
+                    subtitle: layoutArea,
+                    keywords: keywords,
+                    icon: .symbol(action.symbolName),
+                    shortcut: action.savedShortcut,
+                    trouble: axTrouble,
+                    run: { _ in
+                        afterBeat {
+                            if case .failure = WindowLayoutService.shared.apply(action) {
+                                NSSound.beep()
+                            }
+                        }
+                    }))
+            }
+        }
 
+        if AppFeature.appUpdates.isAvailable {
+            entries.append(CommandBarEntry(
+                id: "action.appUpdates",
+                title: bar.actionCheckAppUpdates,
+                subtitle: area(.appUpdates),
+                keywords: FeatureStrings.appUpdates(language).pageTitle,
+                icon: .symbol("arrow.down.app"),
+                run: { _ in
+                    AppUpdatesService.shared.check()
+                    openSettings(at: .appUpdates)
+                }))
+        }
+        if AppFeature.cleaner.isAvailable {
+            entries.append(CommandBarEntry(
+                id: "action.cleaner",
+                title: s.cleanerName,
+                subtitle: area(.cleaner, under: s.cleanerName),
+                icon: .symbol("sparkle"),
+                run: { _ in openSettings(at: .cleaner) }))
+        }
+        if AppFeature.uninstaller.isAvailable {
+            entries.append(CommandBarEntry(
+                id: "action.uninstaller",
+                title: s.uninstallerName,
+                subtitle: area(.uninstaller, under: s.uninstallerName),
+                icon: .symbol("trash"),
+                run: { _ in openSettings(at: .uninstaller) }))
+            if UserDefaults.standard.bool(forKey: DefaultsKey.uninstallerCommandBarEnabled) {
+                entries.append(CommandBarEntry(
+                    id: "uninstall.browse",
+                    title: s.uninstallerCommandBarBrowseTitle,
+                    subtitle: s.uninstallerName,
+                    icon: .symbol("trash"),
+                    // A habit boost on this row could otherwise outweigh the
+                    // Finder selection's fixed rank bias after enough clicks,
+                    // putting the wrong "Uninstall" row first; a plain
+                    // navigation entry has no business competing on habit.
+                    countsUsage: false,
+                    keepsBarOpen: true,
+                    run: { _ in
+                        let service = CommandBarService.shared
+                        service.query = ""
+                        service.setCategory(.uninstallApps)
+                    }))
+                entries.append(CommandBarEntry(
+                    id: "uninstall.finder",
+                    title: s.uninstallerCommandBarFinderTitle,
+                    subtitle: s.uninstallerName,
+                    icon: .symbol("app.badge"),
+                    countsUsage: false,
+                    keepsBarOpen: true,
+                    run: { _ in CommandBarService.shared.uninstallFinderSelection() }))
+            }
+        }
         if AppFeature.quickLauncher.isAvailable {
             entries.append(CommandBarEntry(
                 id: "action.quickLauncher",
@@ -655,6 +819,20 @@ enum CommandBarCatalog {
             icon: .symbol("face.smiling"),
             keepsBarOpen: true,
             run: { _ in CommandBarService.shared.openEmojiGrid() }))
+        if AppFeature.killProcess.isAvailable,
+           UserDefaults.standard.bool(forKey: DefaultsKey.killProcessCommandBarEnabled) {
+            let killStrings = FeatureStrings.killProcess(language)
+            entries.append(CommandBarEntry(
+                id: CommandBarPreferences.killProcessBrowserRowID,
+                title: killStrings.pageTitle,
+                subtitle: killStrings.browseSubtitle,
+                icon: .symbol("xmark.octagon"),
+                keepsBarOpen: true,
+                run: { _ in
+                    CommandBarService.shared.setCategory(.killProcess)
+                    CommandBarService.shared.query = ""
+                }))
+        }
         let feedback = FeatureStrings.feedback(language)
         entries.append(CommandBarEntry(
             id: "action.feedback.bug",
@@ -757,7 +935,7 @@ enum CommandBarCatalog {
         // These actions only navigate. Checking for app updates also starts a scan,
         // so its preferences get their own navigation row.
         let navigationActions: [SettingsPage: String] = [
-            .general: "action.openSettings",
+            .general: "action.openSettings", .cleaner: "action.cleaner", .uninstaller: "action.uninstaller",
         ]
         return rows.compactMap { item in
             let keywords = SettingsSearchSupport.commandKeywords([item.title] + (labels[item.id] ?? []))
@@ -844,6 +1022,27 @@ enum CommandBarCatalog {
         }
     }
 
+    // MARK: - Snippets
+
+    private static func snippetEntries(_ bar: CommandBarFeatureStrings) -> [CommandBarEntry] {
+        guard AppFeature.textSnippets.isAvailable,
+              let data = UserDefaults.standard.data(forKey: DefaultsKey.textSnippets)
+        else { return [] }
+        return TextSnippetSupport.decode(data)
+            .filter { $0.enabled && !$0.name.isEmpty }
+            .map { snippet in
+                CommandBarEntry(
+                    id: "snippet.\(snippet.id.uuidString)",
+                    title: snippet.name,
+                    subtitle: bar.kindSnippet,
+                    keywords: snippet.trigger + " " + snippet.folder,
+                    icon: .symbol("text.append"),
+                    trouble: Permissions.shared.accessibility ? nil : .needsPermission,
+                    run: { _ in
+                        SnippetLibraryService.shared.insert(snippet)
+                    })
+            }
+    }
 
     // MARK: - Installed apps
 
@@ -950,6 +1149,119 @@ enum CommandBarCatalog {
                     running.activate()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
                         running.terminate()
+                    }
+                })
+        }
+    }
+
+    /// One row per running process, so typing its name finds and can kill it
+    /// directly. Force Kill, Kill All and Kill Process Tree live in the row's
+    /// Actions panel, the same place Force Quit and Restart live for apps.
+    static func killProcessEntries(_ processes: [KillProcessEntry],
+                                   killStrings: KillProcessFeatureStrings) -> [CommandBarEntry] {
+        processes.filter { !$0.isProtected }.map { process in
+            CommandBarEntry(
+                id: "kill.\(process.pid)",
+                title: process.name,
+                subtitle: String(format: killStrings.pidLabelFormat, process.pid),
+                keywords: process.path,
+                icon: process.bundleURL.map { .appIcon(path: $0.path) } ?? .symbol("xmark.octagon"),
+                confirmationPrompt: String(format: killStrings.confirmKillFormat, process.name),
+                countsUsage: false,
+                run: { _ in
+                    KillProcessService.shared.kill(process, force: false)
+                })
+        }
+    }
+
+    /// One row per installed app the uninstaller will take, offered only
+    /// inside the "Uninstall Application" category browse - never in the flat
+    /// search pool, since a few hundred destructive rows have no business
+    /// sitting in a list someone might arrow through by accident. Selecting
+    /// one opens the full leftover-files review, the same as picking the app
+    /// straight from Finder does. `uninstallable` holds the ids its own check
+    /// accepted during the background scan.
+    static func uninstallEntries(_ apps: [InstalledApps.InstalledApp],
+                                 uninstallable: Set<String>,
+                                 bar: CommandBarFeatureStrings) -> [CommandBarEntry] {
+        guard AppFeature.uninstaller.isAvailable,
+              UserDefaults.standard.bool(forKey: DefaultsKey.uninstallerCommandBarEnabled)
+        else { return [] }
+        let ownBundleID = Bundle.main.bundleIdentifier
+        return apps.filter {
+            !$0.isSystem && $0.bundleID != ownBundleID && uninstallable.contains($0.id)
+        }.map { app in
+            CommandBarEntry(
+                id: "uninstall.\(app.id)",
+                stableKey: app.bundleID.map { "uninstall.bundle.\($0)" } ?? "uninstall.\(app.id)",
+                title: app.name,
+                subtitle: bar.kindApp,
+                keywords: app.alternateNames.joined(separator: " "),
+                icon: .appIcon(path: app.url.path),
+                revealPath: app.url.path,
+                uninstallAppURL: app.url,
+                run: { _ in })
+        }
+    }
+
+    /// One row for whatever single app is selected in Finder's Applications
+    /// folder, so uninstalling it never needs the bar's own picker first.
+    /// An app the uninstaller would refuse gets no row.
+    static func uninstallSelectionEntries(urls: [URL], automationDenied: Bool) -> [CommandBarEntry] {
+        guard AppFeature.uninstaller.isAvailable,
+              UserDefaults.standard.bool(forKey: DefaultsKey.uninstallerCommandBarEnabled),
+              urls.count == 1, let url = urls.first,
+              url.pathExtension.lowercased() == "app",
+              InstalledApps.isInApplicationsFolder(url),
+              UninstallerSupport.selection(for: url) != nil
+        else { return [] }
+        let bar = FeatureStrings.commandBar(L10n.shared.language)
+        var name = FileManager.default.displayName(atPath: url.path)
+        if name.hasSuffix(".app") { name.removeLast(4) }
+        return [CommandBarEntry(
+            id: "selection.uninstall",
+            title: String(format: bar.uninstallAppFormat, name),
+            subtitle: L10n.shared.s.uninstallerName,
+            keywords: String(format: FeatureStrings.commandBar(.enUS).uninstallAppFormat, name),
+            icon: .appIcon(path: url.path),
+            trouble: automationDenied ? .needsPermission : nil,
+            revealPath: url.path,
+            uninstallAppURL: url,
+            run: { _ in })]
+    }
+
+    /// One row per open window, so a person with six windows of the same app
+    /// can name the one they want. Titles come from the window server, which
+    /// only fills them in with Screen Recording granted; without it there is
+    /// nothing honest to show and the caller skips this entirely.
+    static func windowEntries(_ windows: [SwitcherItem],
+                              bar: CommandBarFeatureStrings) -> [CommandBarEntry] {
+        windows.compactMap { window in
+            let title = window.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            // A window whose only name is its app repeats the app row.
+            guard !title.isEmpty,
+                  title.caseInsensitiveCompare(window.appName) != .orderedSame else { return nil }
+            let pid = window.pid
+            let windowID = window.windowID
+            let appName = window.appName
+            return CommandBarEntry(
+                id: "window.\(window.id)",
+                title: title,
+                subtitle: appName.isEmpty ? bar.kindWindow : appName,
+                keywords: bar.kindWindow + " " + appName,
+                icon: NSRunningApplication(processIdentifier: pid)?.bundleURL
+                    .map { .appIcon(path: $0.path) } ?? .symbol("macwindow"),
+                countsUsage: false,
+                run: { _ in
+                    // Capture before the beat: the bar never activates, so this
+                    // is still the app in front, and a switch during the delay
+                    // must not become the handoff source for a later reclaim.
+                    let handoffSourcePID = NSWorkspace.shared.frontmostApplication?.processIdentifier
+                    afterBeat(0.1) {
+                        WindowActivator.activate(pid: pid,
+                                                 windowID: windowID,
+                                                 appName: appName,
+                                                 handoffSourcePID: handoffSourcePID)
                     }
                 })
         }
@@ -1339,6 +1651,23 @@ enum CommandBarCatalog {
             keepsBarOpen: true,
             run: { _ in useInSearch(text) }))
 
+        if AppFeature.urlCleaner.isAvailable,
+           let cleaned = URLCleanerService.shared.clean(text), cleaned.url != text {
+            entries.append(CommandBarEntry(
+                id: "selection.cleanLink",
+                title: bar.actionCleanURL,
+                subtitle: kind,
+                keywords: [L10n.shared.s.urlCleanerName, Strings.enUS.urlCleanerName,
+                           english.actionCleanURL].joined(separator: " "),
+                icon: .symbol("link"),
+                run: { _ in
+                    URLCleanerService.shared.copy(cleaned.url)
+                    QuickToolHUD.show(icon: "link", message: cleaned.removed.isEmpty
+                        ? L10n.shared.s.urlCleanerCleaned
+                        : String(format: L10n.shared.s.urlCleanerRemovedFormat,
+                                 cleaned.removed.joined(separator: ", ")))
+                }))
+        }
 
         // Retyping a whole document would be slower than doing it by hand, and
         // the case rows only earn their place when the case would change.
@@ -1567,6 +1896,37 @@ enum CommandBarCatalog {
         SettingsRouter.shared.request(destination, targetFeature: targetFeature,
                                       sidebarFeature: sidebarFeature)
         appDelegate()?.openSettingsWindow()
+    }
+
+    /// Reads through the shared lane like every other clipboard row: a direct
+    /// main-thread read races the lane's readers and freezes the app on a
+    /// promised flavour nobody is left to render (issue #887).
+    private static func cleanClipboardURL() {
+        GeneralPasteboardAccess.shared.async({
+            NSPasteboard.general.string(forType: .string)
+        }, then: { raw in
+            let s = L10n.shared.s
+            guard let raw,
+                  !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                QuickToolHUD.show(icon: "link", message: s.urlCleanerNoURL)
+                return
+            }
+            let cleaned = URLCleanerService.shared.clean(raw)
+            switch URLCleaning.outcome(for: cleaned, input: raw) {
+            case .notAURL:
+                QuickToolHUD.show(icon: "link", message: s.urlCleanerNoURL)
+            case .unchanged:
+                QuickToolHUD.show(icon: "checkmark.circle", message: s.urlCleanerNoChange)
+            case .rewritten:
+                cleaned.map { URLCleanerService.shared.copy($0.url) }
+                QuickToolHUD.show(icon: "link", message: s.urlCleanerCleaned)
+            case .removed(let names):
+                cleaned.map { URLCleanerService.shared.copy($0.url) }
+                QuickToolHUD.show(icon: "link",
+                                  message: String(format: s.urlCleanerRemovedFormat,
+                                                  names.joined(separator: ", ")))
+            }
+        })
     }
 
     /// Brightness lands on the display under the pointer, the screen where

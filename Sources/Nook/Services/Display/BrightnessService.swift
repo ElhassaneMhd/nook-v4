@@ -1495,7 +1495,7 @@ final class BrightnessService: ObservableObject {
 
     private func installKeyTap() {
         guard !tapsAreSuspended(), keyTap == nil else { return }
-        let systemDefined = CGEventType(rawValue: SystemDefinedEvent.typeRawValue)!
+        let systemDefined = CGEventType(rawValue: CleaningSystemKeyEvent.systemDefinedEventTypeRawValue)!
         let callback: MainHandledTap.Callback = { _, type, event, userInfo in
             guard let userInfo else { return Unmanaged.passUnretained(event) }
             let service = Unmanaged<BrightnessService>.fromOpaque(userInfo).takeUnretainedValue()
@@ -1925,7 +1925,7 @@ final class BrightnessService: ObservableObject {
             }
             return Unmanaged.passUnretained(event)
         }
-        guard type.rawValue == SystemDefinedEvent.typeRawValue,
+        guard type.rawValue == CleaningSystemKeyEvent.systemDefinedEventTypeRawValue,
               let nsEvent = NSEvent(cgEvent: event) else { return Unmanaged.passUnretained(event) }
         if BrightnessSupport.isKeyboardLightPress(subtype: Int(nsEvent.subtype.rawValue), data1: nsEvent.data1) {
             let modifiers = nsEvent.modifierFlags

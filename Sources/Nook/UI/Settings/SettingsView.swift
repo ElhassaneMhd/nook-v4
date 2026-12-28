@@ -9,6 +9,7 @@ import SwiftUI
 private final class SettingsDirectoryCache {
     private struct Key: Equatable {
         let language: AppLanguage
+        let superKeySource: SuperKeySource
         let featureRevision: Int
     }
 
@@ -20,12 +21,14 @@ private final class SettingsDirectoryCache {
     private var searchItems: [SettingsSearchItem] = []
 
     func navigation(strings: Strings, language: AppLanguage,
-                    featureRevision: Int,
+                    superKeySource: SuperKeySource, featureRevision: Int,
                     isAvailable: (AppFeature) -> Bool) -> [SettingsSidebarSection] {
-        let key = Key(language: language, featureRevision: featureRevision)
+        let key = Key(language: language, superKeySource: superKeySource,
+                      featureRevision: featureRevision)
         if navigationKey != key {
             sections = SettingsDirectory.sidebarSections(
-                strings, language: language, isAvailable: isAvailable)
+                strings, language: language, superKeySource: superKeySource,
+                isAvailable: isAvailable)
             items = sections.flatMap(\.items)
             navigationKey = key
         }
@@ -33,12 +36,13 @@ private final class SettingsDirectoryCache {
     }
 
     func search(strings: Strings, language: AppLanguage,
-                featureRevision: Int,
+                superKeySource: SuperKeySource, featureRevision: Int,
                 state: SettingsSearchState) -> [SettingsSearchItem] {
-        let key = Key(language: language, featureRevision: featureRevision)
+        let key = Key(language: language, superKeySource: superKeySource,
+                      featureRevision: featureRevision)
         if searchKey != key || searchState != state {
             searchItems = SettingsDirectory.searchItems(
-                strings, language: language, state: state)
+                strings, language: language, superKeySource: superKeySource, state: state)
             searchKey = key
             searchState = state
         }
@@ -53,6 +57,8 @@ struct SettingsView: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var router = SettingsRouter.shared
     @ObservedObject private var features = FeatureRuntime.shared
+    @AppStorage(DefaultsKey.superKeySource) private var superKeySourceRaw =
+        SuperKeySource.capsLock.rawValue
     @State private var searchQuery = ""
     @State private var searchState: SettingsSearchState?
     @State private var activeSearchIndex: Int?
@@ -88,6 +94,7 @@ struct SettingsView: View {
     private var sidebarSections: [SettingsSidebarSection] {
         directoryCache.navigation(
             strings: l10n.s, language: l10n.language,
+            superKeySource: SuperKeySource.sanitized(superKeySourceRaw),
             featureRevision: features.revision,
             isAvailable: { features.isAvailable($0) })
     }
@@ -137,6 +144,7 @@ struct SettingsView: View {
                     query: searchQuery,
                     items: directoryCache.search(
                         strings: l10n.s, language: l10n.language,
+                        superKeySource: SuperKeySource.sanitized(superKeySourceRaw),
                         featureRevision: features.revision, state: searchState ?? .current),
                     isAvailable: { features.isAvailable($0) }))
         }()
@@ -571,22 +579,41 @@ struct SettingsView: View {
         switch router.page {
         case .general:
             if let anchor = router.destination.sectionAnchor,
-               [.panelConfiguration, .mixer].contains(anchor),
+               [.panelConfiguration, .mixer, .soundOutputSwitcher,
+                .audioPriority, .musicBlocking].contains(anchor),
                sidebarItems.contains(where: { $0.destination == router.destination }) {
                 GeneralToolSettings(anchor: anchor)
             } else {
                 GeneralSettings()
             }
         case .features: FeatureHubSettings()
+        case .textSnippets: TextSnippetsSettings()
         case .notch: NotchSettings()
         case .notchMascot: NotchMascotSettings()
+        case .radialMenu: RadialMenuSettings()
         case .commandBar: CommandBarSettings()
         case .energy: EnergySettings(focus: router.destination.sectionAnchor)
         case .monitor: MonitorSettings()
+        case .mouse: MouseSettings()
+        case .switcher: SwitcherSettings()
+        case .dock: DockSettings()
+        case .keyDebounce: KeyboardDebounceSettings()
+        case .superKey: SuperKeySettings()
+        case .cutPaste: CutPasteSettings()
+        case .autoQuit: AutoQuitSettings()
+        case .quitProtection: QuitProtectionSettings()
+        case .uninstaller: UninstallerView()
+        case .killProcess: KillProcessView()
+        case .portManager: PortManagerView()
+        case .urlCleaner: URLCleanerSettings()
+        case .cleaner: CleanerSettings()
+        case .homebrew: HomebrewSettings()
+        case .appUpdates: AppUpdatesSettings()
         case .media: MediaSettings(host: mediaHost)
         case .clipboard: ClipboardSettings()
         case .quickTools: QuickToolsSettings()
         case .screenshot: ScreenCaptureSettings()
+        case .windowLayout: WindowLayoutSettings()
         case .shelf: ShelfSettings()
         case .shortcuts: ShortcutsSettings()
         case .advanced: AdvancedSettings()

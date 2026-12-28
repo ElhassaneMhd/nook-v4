@@ -8,7 +8,7 @@ import Foundation
 /// below and the unit tests can reason about pages without pulling UI in.
 enum SettingsPage: Hashable {
     case general, features, energy, monitor
-    case media, clipboard, shelf, quickTools, screenshot, commandBar, notch, notchMascot
+    case mouse, switcher, dock, keyDebounce, superKey, cutPaste, autoQuit, quitProtection, cleaner, uninstaller, urlCleaner, homebrew, appUpdates, media, clipboard, windowLayout, shelf, quickTools, textSnippets, screenshot, radialMenu, commandBar, killProcess, portManager, notch, notchMascot
     case shortcuts, advanced, about, releaseNotes, support
 }
 
@@ -18,11 +18,35 @@ enum SettingsPage: Hashable {
 enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case panelConfiguration
     case mixer
+    case audioPriority
+    case musicBlocking
     case keepAwake
     case brightness
+    case extraBrightness
+    case bluetoothSleep
+    case scrollDirection
+    case scrollZoom
+    case focusFollowsMouse
+    case smoothScroll
+    case linearScroll
+    case scrollSpeed
+    case mouseAcceleration
+    case mouseNavigation
+    case mouseButtonShortcuts
+    case middleClick
+    case mouseClickDebounce
+    case switcher
+    case dock
+    case dockClick
+    case spacesOrder
+    case finderCutPaste
+    case finderRename
+    case finderNewFile
     case clipboardHistory
+    case pastePlain
     case quickLauncher
     case quickToggles
+    case quitApps
     case screenshot
     case screenshotScrolling
     case screenRecorder
@@ -31,23 +55,36 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case screenQR
     case micMute
     case cameraPreview
+    case wallpaper
     case scratchpad
+    case cleaningMode
+    case soundOutputSwitcher
     case keyboardBrightnessShortcuts
     case fanControl
     case monitorAlerts
+    case windowMaximizer
 
     var page: SettingsPage {
         switch self {
-        case .panelConfiguration, .mixer:
+        case .panelConfiguration, .mixer, .audioPriority, .musicBlocking,
+             .soundOutputSwitcher:
             return .general
-        case .keepAwake, .brightness: return .energy
-        case .clipboardHistory: return .clipboard
-        case .quickLauncher, .quickToggles, .micMute, .cameraPreview, .scratchpad:
+        case .keepAwake, .brightness, .extraBrightness, .bluetoothSleep: return .energy
+        case .scrollDirection, .scrollZoom, .focusFollowsMouse, .smoothScroll, .linearScroll, .scrollSpeed, .mouseAcceleration, .mouseNavigation, .mouseButtonShortcuts,
+             .middleClick, .mouseClickDebounce:
+            return .mouse
+        case .switcher: return .switcher
+        case .dock, .dockClick, .spacesOrder: return .dock
+        case .finderCutPaste, .finderRename, .finderNewFile: return .cutPaste
+        case .clipboardHistory, .pastePlain: return .clipboard
+        case .quickLauncher, .quickToggles, .quitApps, .micMute, .cameraPreview, .wallpaper, .scratchpad,
+             .cleaningMode:
             return .quickTools
         case .screenshot, .screenshotScrolling, .screenRecorder, .colorPicker, .screenOCR, .screenQR:
             return .screenshot
         case .keyboardBrightnessShortcuts: return .shortcuts
         case .fanControl, .monitorAlerts: return .monitor
+        case .windowMaximizer: return .windowLayout
         }
     }
 }
@@ -289,30 +326,101 @@ extension AppFeature {
     /// Settings destination before the project compiles.
     var settingsDestination: FeatureSettingsDestination {
         switch self {
+        case .switcher: return FeatureSettingsDestination(.switcher, sectionAnchor: .switcher)
+        case .dockPreview: return FeatureSettingsDestination(.dock, sectionAnchor: .dock)
+        case .dockClick: return FeatureSettingsDestination(.dock, sectionAnchor: .dockClick)
+        case .spacesOrder: return FeatureSettingsDestination(.dock, sectionAnchor: .spacesOrder)
+        case .windowMaximizer:
+            return FeatureSettingsDestination(.windowLayout, sectionAnchor: .windowMaximizer)
+        case .windowLayout: return FeatureSettingsDestination(.windowLayout)
+        case .autoQuit: return FeatureSettingsDestination(.autoQuit)
+        case .quitWindowProtection: return FeatureSettingsDestination(.quitProtection)
+
+        case .scrollInverter, .scrollHorizontal:
+            return FeatureSettingsDestination(.mouse, sectionAnchor: .scrollDirection)
+        case .scrollZoom:
+            return FeatureSettingsDestination(.mouse, sectionAnchor: .scrollZoom)
+        case .focusFollowsMouse:
+            return FeatureSettingsDestination(.mouse, sectionAnchor: .focusFollowsMouse)
+        case .smoothScroll:
+            return FeatureSettingsDestination(.mouse, sectionAnchor: .smoothScroll)
+        case .linearScroll:
+            return FeatureSettingsDestination(.mouse, sectionAnchor: .linearScroll)
+        case .scrollSpeed:
+            return FeatureSettingsDestination(.mouse, sectionAnchor: .scrollSpeed)
+        case .mouseAcceleration:
+            return FeatureSettingsDestination(.mouse, sectionAnchor: .mouseAcceleration)
+        case .mouseNavigation:
+            return FeatureSettingsDestination(.mouse, sectionAnchor: .mouseNavigation)
+        case .mouseButtonShortcuts:
+            return FeatureSettingsDestination(.mouse, sectionAnchor: .mouseButtonShortcuts)
+        case .middleClick:
+            return FeatureSettingsDestination(.mouse, sectionAnchor: .middleClick)
+        case .mouseClickDebounce:
+            return FeatureSettingsDestination(.mouse, sectionAnchor: .mouseClickDebounce)
+        case .keyboardDebounce: return FeatureSettingsDestination(.keyDebounce)
+        case .textSnippets: return FeatureSettingsDestination(.textSnippets)
+        case .superKey: return FeatureSettingsDestination(.superKey)
+
         case .clipboardHistory:
             return FeatureSettingsDestination(.clipboard, sectionAnchor: .clipboardHistory)
+        case .pastePlain:
+            return FeatureSettingsDestination(.clipboard, sectionAnchor: .pastePlain)
+        case .finderCutPaste:
+            return FeatureSettingsDestination(.cutPaste, sectionAnchor: .finderCutPaste)
+        case .finderRename:
+            return FeatureSettingsDestination(.cutPaste, sectionAnchor: .finderRename)
+        case .finderNewFile:
+            return FeatureSettingsDestination(.cutPaste, sectionAnchor: .finderNewFile)
         case .shelf: return FeatureSettingsDestination(.shelf)
+        case .urlCleaner: return FeatureSettingsDestination(.urlCleaner)
+        case .diskImageInstaller: return FeatureSettingsDestination(.features)
+
         case .mixer:
             return FeatureSettingsDestination(.general, sectionAnchor: .mixer)
+        case .soundOutputSwitcher:
+            return FeatureSettingsDestination(.general, sectionAnchor: .soundOutputSwitcher)
+        case .audioPriority:
+            return FeatureSettingsDestination(.general, sectionAnchor: .audioPriority)
         case .micMute:
             return FeatureSettingsDestination(.quickTools, sectionAnchor: .micMute)
+        case .musicBlock:
+            return FeatureSettingsDestination(.general, sectionAnchor: .musicBlocking)
+
         case .keepAwake:
             return FeatureSettingsDestination(.energy, sectionAnchor: .keepAwake)
         case .brightness:
             return FeatureSettingsDestination(.energy, sectionAnchor: .brightness)
+        case .extraBrightness:
+            return FeatureSettingsDestination(.energy, sectionAnchor: .extraBrightness)
+        case .bluetoothSleep:
+            return FeatureSettingsDestination(.energy, sectionAnchor: .bluetoothSleep)
+
         case .quickLauncher:
             return FeatureSettingsDestination(.quickTools, sectionAnchor: .quickLauncher)
         case .quickToggles:
             return FeatureSettingsDestination(.quickTools, sectionAnchor: .quickToggles)
+        case .quitApps:
+            return FeatureSettingsDestination(.quickTools, sectionAnchor: .quitApps)
         case .colorPicker:
             return FeatureSettingsDestination(.screenshot, sectionAnchor: .colorPicker)
         case .screenOCR:
             return FeatureSettingsDestination(.screenshot, sectionAnchor: .screenOCR)
+        case .cleaningMode:
+            return FeatureSettingsDestination(.quickTools, sectionAnchor: .cleaningMode)
         case .mediaTools: return FeatureSettingsDestination(.media)
+        case .cleaner: return FeatureSettingsDestination(.cleaner)
+        case .uninstaller: return FeatureSettingsDestination(.uninstaller)
+        case .killProcess: return FeatureSettingsDestination(.killProcess)
+        case .portManager: return FeatureSettingsDestination(.portManager)
+        case .homebrew: return FeatureSettingsDestination(.homebrew)
+        case .appUpdates: return FeatureSettingsDestination(.appUpdates)
         case .screenshot:
             return FeatureSettingsDestination(.screenshot, sectionAnchor: .screenshot)
         case .cameraPreview:
             return FeatureSettingsDestination(.quickTools, sectionAnchor: .cameraPreview)
+        case .wallpaper:
+            return FeatureSettingsDestination(.quickTools, sectionAnchor: .wallpaper)
         case .notch: return FeatureSettingsDestination(.notch)
         case .notchCalendar: return FeatureSettingsDestination(notch: .module(.calendar))
         case .notchNotifications: return FeatureSettingsDestination(notch: .module(.notifications))
@@ -325,6 +433,7 @@ extension AppFeature {
         case .notchAgents: return FeatureSettingsDestination(notch: .module(.agents))
         case .notchWatch: return FeatureSettingsDestination(notch: .module(.watch))
         case .notchMascot: return FeatureSettingsDestination(.notchMascot)
+        case .radialMenu: return FeatureSettingsDestination(.radialMenu)
         case .scratchpad:
             return FeatureSettingsDestination(.quickTools, sectionAnchor: .scratchpad)
         case .commandBar: return FeatureSettingsDestination(.commandBar)
@@ -351,16 +460,35 @@ enum FeatureVisibilitySupport {
     /// always shows (General, Shortcuts, About and friends).
     static func features(for page: SettingsPage) -> [AppFeature] {
         switch page {
-        case .energy: return [.keepAwake, .brightness]
+        case .energy: return [.keepAwake, .brightness, .extraBrightness, .bluetoothSleep]
         case .monitor: return monitorFeatures
-        case .clipboard: return [.clipboardHistory]
+        case .mouse: return [.scrollInverter, .scrollHorizontal, .scrollZoom, .focusFollowsMouse, .smoothScroll, .linearScroll, .scrollSpeed, .mouseAcceleration, .mouseNavigation, .mouseButtonShortcuts,
+                             .middleClick, .mouseClickDebounce]
+        case .switcher: return [.switcher]
+        case .dock: return [.dockPreview, .dockClick, .spacesOrder]
+        case .windowLayout: return [.windowLayout, .windowMaximizer]
+        case .autoQuit: return [.autoQuit]
+        case .quitProtection: return [.quitWindowProtection]
+        case .clipboard: return [.clipboardHistory, .pastePlain, .finderCutPaste]
+        case .cutPaste: return [.finderCutPaste, .finderRename, .finderNewFile]
         case .shelf: return [.shelf]
         case .media: return [.mediaTools]
-        case .quickTools: return [.quickLauncher, .quickToggles, .micMute,
-                                  .cameraPreview, .scratchpad]
+        case .quickTools: return [.quickLauncher, .quickToggles, .quitApps, .micMute,
+                                  .cameraPreview, .wallpaper, .scratchpad, .cleaningMode]
+        case .urlCleaner: return [.urlCleaner]
+        case .cleaner: return [.cleaner]
+        case .homebrew: return [.homebrew]
+        case .appUpdates: return [.appUpdates]
+        case .uninstaller: return [.uninstaller]
+        case .killProcess: return [.killProcess]
+        case .portManager: return [.portManager]
+        case .keyDebounce: return [.keyboardDebounce]
+        case .superKey: return [.superKey]
+        case .textSnippets: return [.textSnippets]
         case .screenshot: return [.screenshot, .screenRecorder, .screenOCR, .colorPicker]
         case .notch: return [.notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchAgents, .notchWatch, .notchMascot]
         case .notchMascot: return [.notchMascot]
+        case .radialMenu: return [.radialMenu]
         case .commandBar: return [.commandBar]
         case .general, .features, .shortcuts, .advanced, .about, .releaseNotes, .support:
             return []

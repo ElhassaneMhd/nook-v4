@@ -36,7 +36,10 @@ struct DisplayBrightnessShortcutControls: View {
             ForEach([GlobalShortcutRole.displayBrightnessDecrease, .displayBrightnessIncrease]) { role in
                 ShortcutPreferenceRow(role: role, isEnabled: enabled, label: role.title(l10n.s),
                                       includeInactiveConflicts: true,
-                                      additionalConflict: { _ in nil }) {
+                                      additionalConflict: { shortcut in
+                    guard AppFeature.windowLayout.isAvailable else { return nil }
+                    return WindowLayoutService.shared.shortcutConflictTitle(shortcut, excluding: nil)
+                }) {
                     brightness.syncWithPreferences()
                 }
                 .padding(.leading, showsSettingsRow ? settingsRowTextInset : 0)

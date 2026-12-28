@@ -204,7 +204,7 @@ final class RecorderButton: NSButton {
                 return
             }
             if let captured {
-                guard captured.intersection([.control, .option, .command]).rawValue.nonzeroBitCount >= 2 else {
+                guard captured.isValidWindowDirectionalTrigger else {
                     invalidAction?()
                     return
                 }
@@ -305,6 +305,7 @@ final class RecorderButton: NSButton {
 
 struct ShortcutPreferenceRow: View {
     @ObservedObject private var l10n = L10n.shared
+    @ObservedObject private var superKey = SuperKeyService.shared
 
     private let role: GlobalShortcutRole
     private let isEnabled: Bool
@@ -464,7 +465,12 @@ struct ShortcutPreferenceRow: View {
         save(role.defaultShortcut)
     }
 
-    private var superKeyAlternative: String? { nil }
+    private var superKeyAlternative: String? {
+        guard showsSuperKeyAlternative, let assignedShortcut else { return nil }
+        return assignedShortcut.superKeyAlternative(
+            sourceLabel: FeatureStrings.superKey(l10n.language).sourceLabel(superKey.source),
+            superKeyModifiers: superKeyModifiers)
+    }
 
     private func save(_ shortcut: GlobalShortcut) {
         if let conflict = GlobalShortcutRole.conflict(for: shortcut,

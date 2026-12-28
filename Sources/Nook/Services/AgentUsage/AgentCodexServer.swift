@@ -79,7 +79,7 @@ enum AgentCodexServer {
     /// A Terminal window's PATH, which runs the person's shell startup files:
     /// asked only when they look again for a Codex that was not found.
     static func loginShellPath() -> String? {
-        LoginShellEnvironment.exports()["PATH"]
+        HomebrewEnvironment.loginShellExports(shellPath: HomebrewCommandBuilder.currentShellPath)["PATH"]
     }
 
     /// An app opened from Finder has only the system folders on its PATH,

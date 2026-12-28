@@ -105,8 +105,18 @@ struct QuickLauncherView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 switch item {
+                case .homebrew:
+                    PanelHomebrewView { launcher.closeUtility() }
                 case .media:
                     PanelMediaView(host: mediaHost) { launcher.closeUtility() }
+                case .urlCleaner:
+                    PanelURLCleanerView { launcher.closeUtility() }
+                case .uninstaller:
+                    PanelUninstallerView { launcher.closeUtility() }
+                case .cleaner:
+                    PanelCleanerView { launcher.closeUtility() }
+                case .windowLayout:
+                    PanelWindowLayoutView { launcher.closeUtility() }
                 case .toggles:
                     PanelQuickTogglesView { launcher.closeUtility() }
                 default:
@@ -495,7 +505,13 @@ struct QuickLauncherView: View {
         case .screenOCR: return l10n.s.ocrName
         case .colorPicker: return l10n.s.colorPickerName
         case .clipboard: return FeatureStrings.clipboard(l10n.language).title
+        case .windowLayout: return FeatureStrings.windowLayout(l10n.language).title
+        case .cleaning: return l10n.s.cleaningMenuItem
+        case .homebrew: return l10n.s.homebrewName
         case .media: return l10n.s.mediaName
+        case .urlCleaner: return l10n.s.urlCleanerName
+        case .uninstaller: return l10n.s.uninstallerName
+        case .cleaner: return l10n.s.cleanerName
         case .screenshot: return FeatureStrings.screenshot(l10n.language).pageTitle
         case .screenRecorder:
             let strings = FeatureStrings.recorder(l10n.language)
@@ -513,7 +529,13 @@ struct QuickLauncherView: View {
         case .screenOCR: return "text.viewfinder"
         case .colorPicker: return "eyedropper"
         case .clipboard: return "doc.on.clipboard"
+        case .windowLayout: return "rectangle.3.group"
+        case .cleaning: return "keyboard"
+        case .homebrew: return "shippingbox"
         case .media: return "photo.on.rectangle.angled"
+        case .urlCleaner: return "link"
+        case .uninstaller: return "trash"
+        case .cleaner: return "sparkle"
         case .screenshot: return "camera.viewfinder"
         case .screenRecorder: return recorder.isRecording ? "stop.circle" : "record.circle"
         case .cameraPreview: return "web.camera"

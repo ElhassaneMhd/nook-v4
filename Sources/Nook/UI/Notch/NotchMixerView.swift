@@ -362,6 +362,7 @@ private struct NotchMixerOptions: View {
     @Binding var editingVolumeID: String?
     @ObservedObject private var mixer = AppVolumeMixer.shared
     @ObservedObject private var input = AudioInputDeviceManager.shared
+    @ObservedObject private var audioPriority = AudioPriorityService.shared
     @ObservedObject private var micMute = MicMuteService.shared
     @ObservedObject private var l10n = L10n.shared
     private var outputDevices: [MixerOutputDevice] { mixer.outputDevices.filter(\.canBeDefaultOutput) }
@@ -377,7 +378,7 @@ private struct NotchMixerOptions: View {
         MixerRoutingSupport.selectedInputDeviceUID(
             preferredUID: input.preferredInputDeviceUID,
             currentUID: input.currentInputDeviceUID,
-            priorityIsActive: false)
+            priorityIsActive: audioPriority.inputPriorityEnabled)
     }
 
     var body: some View {
@@ -421,14 +422,17 @@ private struct NotchMixerOptions: View {
         row(l10n.s.mixerInputTitle, symbol: micMute.controlSymbol) {
             NotchDeviceMenu(title: l10n.s.mixerInputTooltip, current: microphoneName, width: 200, lines: 1, alignment: .trailing,
                             items: [NotchMenuItem(title: l10n.s.mixerOutputDefault, checked: selectedMicrophoneUID == nil) {
-                                guard !false else { return }
+                                guard !audioPriority.inputPriorityEnabled else { return }
                                 input.setPreferredInputDeviceUID(nil)
                             }] + input.inputDevices.map { device in
                                 NotchMenuItem(title: device.name, checked: device.uid == selectedMicrophoneUID) {
-                                    input.setPreferredInputDeviceUID(device.uid)
-                                
+                                    if audioPriority.inputPriorityEnabled {
+                                        input.setCurrentInputDeviceUID(device.uid)
+                                    } else {
+                                        input.setPreferredInputDeviceUID(device.uid)
+                                    }
                                 }
-                            } + (!false
+                            } + (!audioPriority.inputPriorityEnabled
                                  && input.preferredUnavailable && input.preferredInputDeviceUID != nil
                                  ? [NotchMenuItem(title: l10n.s.mixerInputUnavailable, checked: true)] : []))
         }
@@ -469,7 +473,7 @@ private struct NotchMixerOptions: View {
         }
         if input.inputDevices.isEmpty {
             message(l10n.s.mixerInputNoDevices, systemImage: "mic.slash")
-        } else if !false, input.preferredUnavailable {
+        } else if !audioPriority.inputPriorityEnabled, input.preferredUnavailable {
             message(l10n.s.mixerInputFallback, systemImage: "mic.badge.xmark")
         } else if let lastError = input.lastError {
             message(String(format: l10n.s.mixerInputErrorFormat, lastError), systemImage: "exclamationmark.triangle")

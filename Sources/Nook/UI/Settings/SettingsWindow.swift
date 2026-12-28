@@ -16,10 +16,19 @@ class SettingsWindow: NSWindow {
         // The commands other apps declare for Back and Forward, so the key macOS
         // moves them to on this keyboard is the one the side buttons look for.
         menu.addItem(NSMenuItem(title: strings.back, action: #selector(goBack(_:)),
-                                keyEquivalent: "["))
+                                keyEquivalent: MouseNavigationSupport.commandCharacter(for: .back)))
         menu.addItem(NSMenuItem(title: strings.forward, action: #selector(goForward(_:)),
-                                keyEquivalent: "]"))
+                                keyEquivalent: MouseNavigationSupport.commandCharacter(for: .forward)))
         return menu
+    }
+
+    /// The Go item for a direction, wherever `navigationMenu` sits in `mainMenu`.
+    static func navigationItem(for direction: MouseNavigationDirection, in mainMenu: NSMenu) -> NSMenuItem? {
+        let action = direction == .back ? #selector(goBack(_:)) : #selector(goForward(_:))
+        for menu in mainMenu.items.compactMap(\.submenu) {
+            if let item = menu.items.first(where: { $0.action == action }) { return item }
+        }
+        return nil
     }
 
     private var canNavigate: Bool {
@@ -52,13 +61,18 @@ class SettingsWindow: NSWindow {
         switch event.type {
         case .otherMouseDown:
             let button = Int64(event.buttonNumber)
-            // Mouse side buttons: 3 is back, 4 is forward.
-            guard canNavigate, button == 3 || button == 4 else {
+            guard canNavigate,
+                  let direction = MouseNavigationSupport.direction(forButtonNumber: button),
+                  !RadialMenuSupport.claimsMouseButton(button),
+                  !MouseButtonShortcutSupport.claimsButton(button) else {
                 super.sendEvent(event)
                 return
             }
             navigationButtons.insert(event.buttonNumber)
-            if button == 3 { goBack(nil) } else { goForward(nil) }
+            switch direction {
+            case .back: goBack(nil)
+            case .forward: goForward(nil)
+            }
         case .otherMouseUp:
             // Keep the entire gesture together, even if navigation changes focus.
             if navigationButtons.remove(event.buttonNumber) != nil { return }

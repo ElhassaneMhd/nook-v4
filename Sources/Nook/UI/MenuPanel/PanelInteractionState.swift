@@ -28,7 +28,23 @@ final class PanelInteractionState {
         viewKeepsPopoverOpen
             || isPresentingPopoverModal
             || AirPlayRouteManager.isPresentingPicker
+            || HomebrewManager.shared.operationStatus?.isActive == true
+            || cleanerIsRunning
+            || uninstallerIsRunning
+    }
 
+    private var cleanerIsRunning: Bool {
+        switch JunkCleaner.shared.phase {
+        case .scanning, .cleaning: return true
+        case .idle, .results, .done: return false
+        }
+    }
+
+    private var uninstallerIsRunning: Bool {
+        switch AppUninstaller.shared.phase {
+        case .scanning, .removing: return true
+        case .empty, .results, .done: return false
+        }
     }
 
     /// The screen the menu bar icon is on, so the panel caps its height against

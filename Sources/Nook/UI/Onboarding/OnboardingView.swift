@@ -416,6 +416,8 @@ private struct PurposeStep: View {
 
     private func groupTitle(_ group: FeatureGroup) -> String {
         switch group {
+        case .windowsDock: return hub.groupWindowsDock
+        case .mouseKeyboard: return hub.groupMouseKeyboard
         case .clipboardFiles: return hub.groupClipboardFiles
         case .sound: return hub.groupSound
         case .energyDisplay: return hub.groupEnergyDisplay

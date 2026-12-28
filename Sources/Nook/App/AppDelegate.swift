@@ -81,6 +81,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     // MARK: - Lifecycle
 
+    func application(_ application: NSApplication, open urls: [URL]) {
+        FinderNewFileService.handleOpenURLs(urls)
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         // Before any window exists, so nothing is ever built with the wrong
@@ -178,7 +182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         // claim of the launch — keep-awake makes one on the next line — because
         // a claim resolves what every source wants together, and a marker no
         // source has spoken for yet resolves to nothing and is handed back whole.
-        SystemShortcutTakeover.recoverIfNeeded(keeping: [])
+        SystemShortcutTakeover.recoverIfNeeded(keeping: AppSwitcher.launchTakeoverIDs())
         HotkeyManager.shared.onActivate = { KeepAwakeManager.shared.toggle() }
         HotkeyManager.shared.syncWithPreferences()
 
@@ -186,9 +190,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             KeepAwakeManager.shared.activateOnLaunchIfNeeded()
         }
         FanControlService.recoverIfNeeded()
+        SpacesOrderHold.recoverIfNeeded()
         // One binding per feature: only available features are touched, so a
         // feature switched off in the hub never even instantiates here.
         FeatureRuntime.shared.syncAtLaunch()
+        if !AppFeature.finderNewFile.isAvailable { FinderNewFileService.suspend() }
         if AppFeature.monitorPower.isAvailable, PowerSampler.hasInternalBattery {
             MaxCapacityProbe.shared.refreshIfStale()
         }
@@ -202,16 +208,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { _ in
-                let features: [AppFeature] = [.brightness, .mixer, .notch]
+                var features: [AppFeature] = [
+                    .scrollInverter, .scrollHorizontal, .scrollZoom, .scrollSpeed, .focusFollowsMouse, .smoothScroll, .linearScroll, .mouseNavigation, .switcher,
+                    .dockPreview, .finderCutPaste, .finderRename, .autoQuit, .dockClick,
+                    .middleClick, .windowMaximizer, .keyboardDebounce, .windowLayout,
+                    .textSnippets, .brightness, .radialMenu, .mouseButtonShortcuts,
+                    .mouseClickDebounce, .superKey, .quitWindowProtection, .mixer, .musicBlock, .notch,
+                ]
+                // Cleaning Mode owns these taps until it releases the lock.
+                if AppFeature.cleaningMode.isAvailable && CleaningModeManager.shared.isActive {
+                    features.removeAll { [.keyboardDebounce, .mouseClickDebounce, .middleClick,
+                                          .mouseNavigation, .mouseButtonShortcuts, .radialMenu].contains($0) }
+                }
                 FeatureRuntime.shared.sync(features)
             }
+            .store(in: &cancellables)
+
+        // Folder access can change without a change to Full Disk Access.
+        Permissions.shared.$diskAccess
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { _ in FeatureRuntime.shared.sync([.uninstaller]) }
             .store(in: &cancellables)
 
         Permissions.shared.$screenRecording
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { _ in
-                FeatureRuntime.shared.sync([.screenRecorder])
+                FeatureRuntime.shared.sync([.dockPreview, .screenRecorder])
             }
             .store(in: &cancellables)
 
@@ -221,6 +245,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.installMainMenu()
+                FeatureRuntime.shared.sync([.finderNewFile])
             }
             .store(in: &cancellables)
 
@@ -329,11 +354,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             FeatureRuntime.shared.cancelRelaunch()
             return .terminateCancel
         }
-        let finderPending = false
+        let finderPending = FinderNewFileService.beginTermination()
         _ = ScreenCaptureService.shared.cancelCountdownIfActive()
         let audioPending = ScreenRecorderService.shared.beginTermination()
         if !finderPending && !audioPending && InputSourceBorrow.restoreTo == nil {
             guard FeatureRuntime.shared.prepareRelaunchIfRequested() else {
+                FinderNewFileService.cancelTermination()
                 ScreenRecorderService.shared.cancelTermination()
                 return .terminateCancel
             }
@@ -343,13 +369,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         // AppKit can wait inside a main-queue callback. Both barriers deliver
         // on the main run loop in its ordinary and modal modes.
         ScreenRecorderService.shared.finishAudioBeforeTermination { [weak self] in
-            InputSourceBorrow.restore()
-            let accepted = FeatureRuntime.shared.prepareRelaunchIfRequested()
-            if !accepted {
-                ScreenRecorderService.shared.cancelTermination()
+            FinderNewFileService.finishPendingIOBeforeTermination { [weak self] in
+                InputSourceBorrow.restore()
+                let accepted = FeatureRuntime.shared.prepareRelaunchIfRequested()
+                if !accepted {
+                    FinderNewFileService.cancelTermination()
+                    ScreenRecorderService.shared.cancelTermination()
+                }
+                self?.terminationPreparationPending = false
+                sender.reply(toApplicationShouldTerminate: accepted)
             }
-            self?.terminationPreparationPending = false
-            sender.reply(toApplicationShouldTerminate: accepted)
         }
         return .terminateLater
     }
@@ -363,7 +392,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         if AppFeature.brightness.isAvailable {
             BrightnessService.shared.restoreDisplaysBeforeTermination()
         }
+        ExtraBrightnessService.shared.stop()
         ProcessUsageService.shared.stopNetworkMonitoring(force: true)
+        URLCleanerService.shared.stop()
+        FocusFollowsMouseService.shared.stop()
+        WindowMaximizer.shared.stop()
+        WindowLayoutService.shared.suspend()
+        KeyboardDebounceService.shared.suspend()
+        MouseClickDebounceService.shared.suspend()
+        TextSnippetService.shared.suspend()
+        // Takes the Super key mapping back out before the process goes away.
+        SuperKeyService.shared.suspend()
+        // Dock's app and window switcher hotkeys persist after quit.
+        AppSwitcher.shared.suspend()
+        MouseButtonShortcutService.shared.suspend()
+        MiddleClickService.shared.suspend()
+        ScrollInverter.shared.suspend()
+        SmoothScrollService.shared.suspend()
+        if AppFeature.mouseAcceleration.isAvailable
+            || MouseAccelerationRecovery.hasPendingEntries() {
+            MouseAccelerationService.shared.stop()
+        }
+        MouseNavigationService.shared.suspend()
+        DockPreviewService.shared.stop()
+        SoundOutputSwitcher.shared.stop()
         PreciseVolumeRollerService.shared.stop()
         AppVolumeMixer.shared.stopAll()
         FanControlService.restoreBeforeTerminationIfNeeded()
@@ -1406,9 +1458,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         // (Menu bar icon recovery happens on a deliberate reopen, not here: this
         // fires on every activation, so rebuilding here would cause churn/flicker.)
         UpdateService.shared.checkIfStale()
+        restoreAfterAppUpdateHandoff()
         if settingsWindow?.isVisible == true {
             NotificationCenter.default.post(name: LaunchAtLoginSupport.settingsRefreshRequested, object: nil)
         }
+    }
+
+    /// Some updates finish in another app. With no Dock icon there is no way
+    /// back to the window that sent the person there, so returning brings it
+    /// forward again, on the same page, while the list reads the truth again.
+    private func restoreAfterAppUpdateHandoff() {
+        guard AppFeature.appUpdates.isAvailable else { return }
+        let service = AppUpdatesService.shared
+        service.applicationBecameActive()
+        // Only a window still on screen is brought back. A Settings window the
+        // person closed themselves stays closed.
+        guard service.consumeUpdateHandoffReturn(),
+              settingsWindow?.isVisible == true else { return }
+        openSettingsWindow()
     }
 
     /// Callers other than the dismissal paths are panel actions, so `reason`
@@ -1761,6 +1828,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             menu.addItem(durationsItem)
         }
 
+        if AppFeature.cleaningMode.isAvailable {
+            let cleaningItem = NSMenuItem(title: strings.cleaningMenuItem,
+                                          action: #selector(menuCleaningMode), keyEquivalent: "")
+            cleaningItem.target = self
+            menu.addItem(cleaningItem)
+        }
+
         if menu.items.isEmpty == false {
             menu.addItem(.separator())
         }
@@ -1772,6 +1846,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         let aboutItem = NSMenuItem(title: strings.menuAbout, action: #selector(showAbout), keyEquivalent: "")
         aboutItem.target = self
         menu.addItem(aboutItem)
+
+        if AppFeature.uninstaller.isAvailable {
+            let uninstallItem = NSMenuItem(title: strings.uninstallerMenuItem,
+                                           action: #selector(menuOpenUninstaller), keyEquivalent: "")
+            uninstallItem.target = self
+            menu.addItem(uninstallItem)
+        }
 
         if AppFeature.shelf.isAvailable, UserDefaults.standard.bool(forKey: DefaultsKey.shelfEnabled) {
             let shelfItem = NSMenuItem(title: strings.shelfMenuItem,
@@ -1802,11 +1883,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         KeepAwakeManager.shared.toggle()
     }
 
+    @objc private func menuCleaningMode() {
+        CleaningModeManager.shared.activate()
+    }
+
     @objc private func menuActivateDuration(_ sender: NSMenuItem) {
         KeepAwakeManager.shared.activate(minutes: sender.tag)
     }
 
     @objc private func menuOpenSettings() {
+        openSettingsWindow()
+    }
+
+    @objc private func menuOpenUninstaller() {
+        SettingsRouter.shared.page = .uninstaller
+        openSettingsWindow()
+    }
+
+    /// Opens the Uninstaller already reviewing `appURL`. When `select` says
+    /// no, a removal already running is still worth showing; anything else
+    /// the Uninstaller refused stays closed rather than opening on nothing.
+    func openUninstaller(for appURL: URL, trashMove: UninstallerSupport.TrashMove? = nil) {
+        let uninstaller = AppUninstaller.shared
+        guard AppFeature.uninstaller.isAvailable,
+              uninstaller.select(appURL: appURL, trashMove: trashMove) || (trashMove == nil && uninstaller.isRemoving)
+        else { return }
+        SettingsRouter.shared.page = .uninstaller
         openSettingsWindow()
     }
 
@@ -1938,6 +2040,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             // explicit sizing below plus ordinary user drag-resize.
             host.sizingOptions = []
             let window = SettingsWindow(contentViewController: host)
+            window.isMouseButtonCaptureActive = { MouseButtonShortcutService.isCaptureActive }
             // .miniaturizable so the Window menu's Minimize (Cmd+M) actually works.
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.collectionBehavior = SettingsWindowSupport.collectionBehavior
@@ -2930,6 +3033,11 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
+        if let transactionID = Notifier.whatsAppOrganizerTransactionID(from: response) {
+            DispatchQueue.main.async {
+                WhatsAppDownloadOrganizer.shared.undoLastRun(transactionID: transactionID)
+            }
+        }
         completionHandler()
     }
 }

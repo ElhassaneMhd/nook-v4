@@ -8,10 +8,12 @@ import SwiftUI
 /// Everything the quick launcher can hold. Raw values are storage ids for
 /// the user's order and hidden set.
 enum QuickLauncherItem: String, PanelOrderItem, Identifiable {
-    // Case order is the default grid order. Saved orders are untouched
+    // Case order is the default grid order; the cleaner comes second, right
+    // after Keep awake, by the owner's decision. Saved orders are untouched
     // (a case added later joins a saved order at the end).
-    case keepAwake, toggles, micMute, screenOCR, colorPicker, clipboard,
-         media, screenshot, screenRecorder, cameraPreview, scratchpad
+    case keepAwake, cleaner, toggles, micMute, screenOCR, colorPicker, clipboard, windowLayout,
+         cleaning, homebrew, media, urlCleaner, uninstaller, screenshot, screenRecorder,
+         cameraPreview, scratchpad
 
     var id: String { rawValue }
 
@@ -20,12 +22,18 @@ enum QuickLauncherItem: String, PanelOrderItem, Identifiable {
     var feature: AppFeature {
         switch self {
         case .keepAwake: return .keepAwake
+        case .cleaner: return .cleaner
         case .toggles: return .quickToggles
         case .micMute: return .micMute
         case .screenOCR: return .screenOCR
         case .colorPicker: return .colorPicker
         case .clipboard: return .clipboardHistory
+        case .windowLayout: return .windowLayout
+        case .cleaning: return .cleaningMode
+        case .homebrew: return .homebrew
         case .media: return .mediaTools
+        case .urlCleaner: return .urlCleaner
+        case .uninstaller: return .uninstaller
         case .screenshot: return .screenshot
         case .screenRecorder: return .screenRecorder
         case .cameraPreview: return .cameraPreview
@@ -305,7 +313,12 @@ final class QuickLauncherService: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 ClipboardHistoryService.shared.showHistoryWindow()
             }
-        case .media, .toggles:
+        case .cleaning:
+            hide()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                CleaningModeManager.shared.activate()
+            }
+        case .windowLayout, .homebrew, .media, .urlCleaner, .uninstaller, .cleaner, .toggles:
             activeUtility = item
         }
     }

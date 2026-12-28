@@ -245,7 +245,7 @@ enum MixerRoutingSupport {
     static func observationNeeds(isAvailable: (AppFeature) -> Bool)
         -> (devices: Bool, processes: Bool) {
         let mixer = isAvailable(.mixer)
-        return (mixer || false || false, mixer)
+        return (mixer || isAvailable(.audioPriority) || isAvailable(.soundOutputSwitcher), mixer)
     }
 
     static let systemDefaultSelectionID = "__system_default__"

@@ -80,10 +80,10 @@ enum SettingsSidebarSupport {
         func moved(_ target: FeatureGroup) -> [SettingsSidebarItem] {
             utilities.filter { group($0) == target }
         }
-        return ([],
-                windowsControls,
+        return (windowsControls.filter { group($0) == .windowsDock },
+                windowsControls.filter { group($0) != .windowsDock } + moved(.mouseKeyboard),
                 moved(.clipboardFiles), moved(.sound),
-                utilities.filter { ![.clipboardFiles, .sound].contains(group($0)) })
+                utilities.filter { ![.mouseKeyboard, .clipboardFiles, .sound].contains(group($0)) })
     }
 
     static func selection(for destination: FeatureSettingsDestination,

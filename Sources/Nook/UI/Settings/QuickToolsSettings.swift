@@ -104,6 +104,51 @@ struct QuickToolsSettings: View {
                 .onAppear { brightness.refreshKeyboardLight() }
             }
 
+            if AppFeature.quitApps.isAvailable {
+                Section {
+                    Button {
+                        QuickTogglesService.shared.showQuitApps()
+                    } label: {
+                        Label(FeatureStrings.quickToggles(l10n.language).quitAllTitle,
+                              systemImage: "xmark.app")
+                    }
+                    QuitAllExceptionsList()
+                    Toggle("\(l10n.s.quickToolShortcutToggle): \(FeatureStrings.quickToggles(l10n.language).quitAllTitle)",
+                           isOn: $quitAllShortcutEnabled)
+                        .onChange(of: quitAllShortcutEnabled) { _, _ in
+                            QuickTogglesService.shared.syncWithPreferences()
+                        }
+                    ShortcutPreferenceRow(role: .quitAll,
+                                          isEnabled: quitAllShortcutEnabled) {
+                        QuickTogglesService.shared.syncWithPreferences()
+                    }
+                    if quitAllShortcutEnabled, quickToggles.shortcutRegistrationFailed {
+                        Text(l10n.s.shortcutUnavailable)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    Toggle("\(l10n.s.quickToolShortcutToggle): \(FeatureStrings.quickToggles(l10n.language).quitOthersTitle)",
+                           isOn: $quitOthersShortcutEnabled)
+                        .onChange(of: quitOthersShortcutEnabled) { _, _ in
+                            QuickTogglesService.shared.syncWithPreferences()
+                        }
+                    ShortcutPreferenceRow(role: .quitAllExceptFront,
+                                          isEnabled: quitOthersShortcutEnabled) {
+                        QuickTogglesService.shared.syncWithPreferences()
+                    }
+                    if quitOthersShortcutEnabled, quickToggles.othersShortcutRegistrationFailed {
+                        Text(l10n.s.shortcutUnavailable)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    Text(l10n.s.quitAppsCaption)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text(l10n.s.quitAppsName)
+                }
+                .settingsFormSectionAnchor(.quitApps)
+            }
 
             if AppFeature.micMute.isAvailable {
                 Section {
@@ -183,6 +228,24 @@ struct QuickToolsSettings: View {
                 .settingsFormSectionAnchor(.cameraPreview)
             }
 
+            if AppFeature.wallpaper.isAvailable {
+                Section {
+                    Toggle(FeatureStrings.wallpaper(l10n.language).applyAllDisplays,
+                           isOn: Binding(
+                            get: { WallpaperService.shared.applyAllDisplays },
+                            set: { WallpaperService.shared.applyAllDisplays = $0 }
+                           ))
+                    Button {
+                        WallpaperService.shared.openSystemWallpaperSettings()
+                    } label: {
+                        Label(FeatureStrings.wallpaper(l10n.language).openSystemSettings,
+                              systemImage: "gearshape")
+                    }
+                } header: {
+                    Text(FeatureStrings.wallpaper(l10n.language).pageTitle)
+                }
+                .settingsFormSectionAnchor(.wallpaper)
+            }
 
             if AppFeature.scratchpad.isAvailable {
                 Section {
@@ -258,6 +321,25 @@ struct QuickToolsSettings: View {
                 .settingsFormSectionAnchor(.scratchpad)
             }
 
+            if AppFeature.cleaningMode.isAvailable {
+                Section {
+                    Button {
+                        CleaningModeManager.shared.activate()
+                    } label: {
+                        Label(l10n.s.cleaningStartNow, systemImage: "bubbles.and.sparkles")
+                    }
+                    Text(l10n.s.cleaningPanelCaption)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Toggle(l10n.s.cleaningKeepScreenVisibleToggle, isOn: $cleaningModeKeepScreenVisible)
+                    Text(l10n.s.cleaningKeepScreenVisibleCaption)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text(l10n.s.cleaningMenuItem)
+                }
+                .settingsFormSectionAnchor(.cleaningMode)
+            }
         }
         .formStyle(.grouped)
     }

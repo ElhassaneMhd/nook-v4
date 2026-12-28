@@ -7,7 +7,8 @@ import ServiceManagement
 /// `Nook --uninstall`: cleanly detaches the app from the system
 /// before its bundle is removed. It unregisters the fan helper daemon and the
 /// login item — so no dead entry lingers in System Settings › General › Login
-/// Items — restores normal sleep if a closed-lid session left it disabled.
+/// Items — restores normal sleep if a closed-lid session left it disabled, and
+/// puts back the Space rearranging setting.
 ///
 /// Used by `Tools/uninstall.sh`. Must run from the installed bundle, since
 /// `SMAppService.mainApp` is scoped to the running app's bundle identifier.
@@ -35,6 +36,11 @@ enum Uninstaller {
             print(restored
                   ? "UNINSTALL: normal sleep restored"
                   : "UNINSTALL: sleep is still disabled")
+        }
+        if SpacesOrderHold.hasPendingRestore {
+            print(SpacesOrderHold.restoreForRemoval()
+                  ? "UNINSTALL: Space rearranging restored"
+                  : "UNINSTALL: Space arrangement restoration could not be confirmed")
         }
         do {
             try SMAppService.mainApp.unregister()
