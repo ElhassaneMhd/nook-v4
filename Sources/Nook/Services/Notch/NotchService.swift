@@ -1658,7 +1658,7 @@ final class NotchService: ObservableObject {
         // An open page is followed again only from an exit report.
         if !expanded { removeHoverExitMonitors() }
         mutatePresentation(transitionContent: !changesPresentation ? .none : !expanded ? .reveal
-                               : pageSlide(to: destination, appPanel: appPanel, metric: metric, sections: sections)) {
+                               : pageChange(to: destination, appPanel: appPanel, metric: metric, sections: sections)) {
             showingCommandBar = false
             showingAppPanel = appPanel
             showingSections = sections
@@ -4864,16 +4864,14 @@ final class NotchService: ObservableObject {
         open(next, takeFocus: nil)
     }
 
-    /// One open page giving way to another slides along the page order;
-    /// anything else entering or leaving, such as a detail or the gallery, fades.
-    private func pageSlide(to destination: NotchModule, appPanel: Bool, metric: MetricDetailKind?,
-                           sections: Bool) -> NotchContentTransition {
+    /// One open page gives way to another at once. The tabs share its layer,
+    /// so any motion would carry them along. Anything else entering or
+    /// leaving, such as a detail or the gallery, fades.
+    private func pageChange(to destination: NotchModule, appPanel: Bool, metric: MetricDetailKind?,
+                            sections: Bool) -> NotchContentTransition {
         guard destination != selected, !showingCommandBar, !showingAppPanel, !appPanel, selectedMetric == nil,
-              metric == nil, !showingSections, !sections,
-              let from = modules.firstIndex(of: selected), let to = modules.firstIndex(of: destination) else {
-            return .replace
-        }
-        return to > from ? .slideNext : .slidePrevious
+              metric == nil, !showingSections, !sections else { return .replace }
+        return .none
     }
 
     private func removeEventMonitors() {

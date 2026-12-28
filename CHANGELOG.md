@@ -25,6 +25,7 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 - The open island is wider under the compact and spacious sizes, to hold the tabs. A width you set by hand is kept.
 - Pages are grouped by room. The order you chose holds inside each one.
+- Changing tabs or pages no longer slides the whole island sideways. The new page appears at once and the tabs stay still.
 - The cleaner asks before it empties the Trash, which cannot be undone.
 - The round buttons beside the island are off until you add them in Island settings. Buttons you arranged yourself stay.
 

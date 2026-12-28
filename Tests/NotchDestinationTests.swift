@@ -8,7 +8,7 @@ import Carbon.HIToolbox
 /// doubles. Feature choices live only in a disposable test preferences domain.
 enum NotchDestinationContract {
     enum ReviewDefaults { static var current: UserDefaults! }
-    enum NotchContentTransition { case none, reveal, replace, slideNext, slidePrevious }
+    enum NotchContentTransition { case none, reveal, replace }
     /// Like AppKit while Nook stays active, makeKey and resignKey leave
     /// the app's key window as it was; tests set that record by hand.
     final class Panel {
@@ -198,8 +198,8 @@ enum NotchDestinationContract {
             pages.open(first)
             pages.open(last)
             pages.open(first)
-            suite.expect(pages.transitions == [.reveal, .slideNext, .slidePrevious],
-                         "an open page slides to the page after it from the right and to one before it from the left")
+            suite.expect(pages.transitions == [.reveal, .none, .none],
+                         "an open page changes at once, so the tabs beside it stay still")
             for takesFocus in [false, true] {
                 let swipe = Service()
                 swipe.modules = pages.modules
@@ -219,9 +219,9 @@ enum NotchDestinationContract {
             pages.open(first)
             pages.open(.system, metric: .cpu)
             suite.expect(pages.transitions.suffix(3) == [.replace, .replace, .replace],
-                         "the gallery and details fade in and out instead of sliding")
+                         "the gallery and details fade in and out")
         } else {
-            suite.expect(false, "the default island offers more than one page to slide between")
+            suite.expect(false, "the default island offers more than one page to change between")
         }
         for resting in [NotchIdleContent.none, .music] {
             defaults.set(resting.rawValue, forKey: DefaultsKey.notchIdleContent)
