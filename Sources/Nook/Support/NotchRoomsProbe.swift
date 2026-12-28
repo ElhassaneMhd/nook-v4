@@ -18,10 +18,15 @@ enum NotchRoomsProbe {
             let service = NotchService.shared
             service.syncWithPreferences()
             for module in service.modules where module != .camera {
-                service.open(module, takeFocus: false)
-                hide()
-                try? await Task.sleep(for: .milliseconds(1300))
-                hide()
+                for _ in 0..<4 {
+                    service.open(module, takeFocus: false)
+                    hide()
+                    try? await Task.sleep(for: .milliseconds(1300))
+                    hide()
+                    if service.expanded { break }
+                    // Someone using the Mac meanwhile can close it.
+                    print("closed on \(module.rawValue), opening it again")
+                }
                 save(to: folder + "/\(module.room.rawValue)-\(module.rawValue).png")
             }
             service.toggleSections()
@@ -33,6 +38,19 @@ enum NotchRoomsProbe {
             let left = service.openRoom == .keep && !service.showingSections
             service.open(room: .play)
             guard left, service.selected == .video else { print("ROOMS FAILED: the tab lost its page"); exit(1) }
+            // The Desk switches, apart from the three that write to macOS itself.
+            let writesToSystem: Set<AppFeature> = [.spacesOrder, .mouseAcceleration, .superKey]
+            for feature in NotchDesk.pages.flatMap(NotchDesk.features) where !writesToSystem.contains(feature) {
+                NotchDesk.set(feature, on: true)
+                let on = NotchDesk.isOn(feature)
+                NotchDesk.set(feature, on: false)
+                guard on, !NotchDesk.isOn(feature), !feature.isAvailable else {
+                    print("DESK FAILED: \(feature.rawValue) on \(on), after off \(NotchDesk.isOn(feature)), installed \(feature.isAvailable)"); exit(1)
+                }
+            }
+            NotchDesk.set(.cleaner, on: true)
+            guard !AppFeature.cleaner.isAvailable else { print("DESK FAILED: a held-back feature started"); exit(1) }
+            print("DESK SWITCHES OK")
             print("ROOMS PICTURES OK")
             exit(0)
         }

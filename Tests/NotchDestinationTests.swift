@@ -185,7 +185,7 @@ enum NotchDestinationContract {
         let barHost = Service()
         barHost.expanded = true
         barHost.showingCommandBar = true
-        barHost.modules = NotchSupport.modules(in: defaults)
+        barHost.modules = NotchRoom.ordered(NotchSupport.modules(in: defaults))
         barHost.open(.controls)
         suite.expect(barHost.expanded && !barHost.showingCommandBar && barHost.selected == .controls
                      && barHost.commandBarClosings == 1,
@@ -193,7 +193,7 @@ enum NotchDestinationContract {
         barHost.open(.controls)
         suite.expect(barHost.commandBarClosings == 1, "opening a page without the bar leaves the bar alone")
         let pages = Service()
-        pages.modules = NotchSupport.modules(in: defaults)
+        pages.modules = NotchRoom.ordered(NotchSupport.modules(in: defaults))
         if let first = pages.modules.first, let last = pages.modules.last, first != last {
             pages.open(first)
             pages.open(last)
@@ -261,7 +261,7 @@ enum NotchDestinationContract {
         service.open(.system, metric: .cpu)
         for (_, feature) in families { defaults.set(false, forKey: feature.availabilityKey) }
         service.syncWithPreferences()
-        suite.expect(!service.modules.contains(.system) && service.selected == .controls
+        suite.expect(!service.modules.contains(.system) && service.selected == service.modules.first
                && service.selectedMetric == nil && service.requestedDetail == nil,
                "removing the last system family selects an available module without keeping its old detail")
         defaults.set(true, forKey: AppFeature.fanControl.availabilityKey)
@@ -284,10 +284,17 @@ enum NotchDestinationContract {
         service.open(.tools)
         suite.expect(launcher.presentationID == unchangedPresentation,
                "reopening the same visible Tools destination does not reset its working presentation")
-        service.open(.tools)
+        launcher.activeUtility = .urlCleaner
         service.open(.controls)
+        service.open(.tools)
+        suite.expect(launcher.activeUtility == .urlCleaner,
+               "navigation preserves a still-available hosted utility")
+        service.open(.controls)
+        defaults.set(false, forKey: AppFeature.urlCleaner.availabilityKey)
+        service.open(.tools)
         suite.expect(launcher.activeUtility == nil,
                "returning to Tools after removal cannot revive its previous utility")
+        service.open(.controls)
         launcher.candidates = []
         service.open(.tools)
         suite.expect(launcher.selectedIndex == nil, "an empty Tools module leaves keyboard activation without a target")
@@ -570,7 +577,7 @@ enum NotchDestinationContract {
             defaults.set("files,music", forKey: DefaultsKey.notchModuleOrder)
             service.expanded = false
             service.open()
-            suite.expect(service.selected == (returnHome ? .files : .music),
+            suite.expect(service.selected == (returnHome ? service.modules.first : .music) && !service.modules.contains(.controls),
                    "a hidden home page falls back to the first visible page without unhiding controls")
             defaults.set("", forKey: DefaultsKey.notchHiddenModules)
             defaults.set("", forKey: DefaultsKey.notchModuleOrder)
@@ -586,7 +593,7 @@ enum NotchDestinationContract {
             defaults.set(page.rawValue, forKey: DefaultsKey.notchHiddenModules)
             service.expanded = false
             service.open()
-            suite.expect(service.selected == NotchSupport.modules(in: defaults).first,
+            suite.expect(service.selected == NotchRoom.ordered(NotchSupport.modules(in: defaults)).first,
                    "hiding the saved opening page falls back to an available page")
             defaults.set("", forKey: DefaultsKey.notchHiddenModules)
         }

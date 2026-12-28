@@ -7,7 +7,7 @@ import Foundation
 import CoreGraphics
 
 enum NotchModule: String, CaseIterable, Identifiable {
-    case controls, music, mixer, clipboard, captures, files, system, tools, calendar, notifications, timer, camera, downloads, scratchpad, agents, watch, browser, video
+    case controls, music, mixer, clipboard, captures, files, system, tools, calendar, notifications, timer, camera, downloads, scratchpad, agents, watch, browser, video, windows, dock, mouse, keyboard
     var id: String { rawValue }
 
     var symbol: String {
@@ -33,6 +33,10 @@ enum NotchModule: String, CaseIterable, Identifiable {
         case .watch: return "eye"
         case .browser: return "globe"
         case .video: return "play.rectangle"
+        case .windows: return "macwindow.on.rectangle"
+        case .dock: return "dock.rectangle"
+        case .mouse: return "computermouse"
+        case .keyboard: return "keyboard"
         }
     }
 
@@ -57,12 +61,17 @@ enum NotchModule: String, CaseIterable, Identifiable {
         case .watch: return "o"
         case .browser: return "e"
         case .video: return "y"
+        case .windows: return "l"
+        case .dock: return "j"
+        case .mouse: return "u"
+        case .keyboard: return "x"
         }
     }
 
     func isAvailable(in defaults: UserDefaults = .standard) -> Bool {
         switch self {
         case .controls, .music, .browser, .video: return true
+        case .windows, .dock, .mouse, .keyboard: return !NotchDesk.features(self).isEmpty
         case .timer: return AppFeature.notchTimer.isAvailable(in: defaults)
         case .camera: return AppFeature.cameraPreview.isAvailable(in: defaults)
         case .downloads: return AppFeature.notchDownloads.isAvailable(in: defaults)
@@ -2915,6 +2924,8 @@ struct NotchGeometry: Equatable {
             case .agents:
                 // Only the cards a person chose; a short set leaves a short island.
                 contentHeight = min(budget, agentsHeight.map { $0 > 0 ? $0 : NotchLayout.emptyHeight } ?? budget)
+            case .windows, .dock, .mouse, .keyboard:
+                contentHeight = min(budget, NotchDesk.height(module, width: contentWidth))
             // Lists and previews fill the chosen content budget.
             case .mixer, .calendar, .clipboard, .captures, .files, .notifications, .downloads, .camera, .scratchpad, .watch, .browser, .video:
                 contentHeight = budget

@@ -170,7 +170,7 @@ struct NotchRoomPanel: View {
 }
 
 /// The pointing hand over the rooms' controls, on every supported macOS.
-private struct NotchPointingHand: ViewModifier {
+struct NotchPointingHand: ViewModifier {
     func body(content: Content) -> some View {
         content.onContinuousHover { phase in
             switch phase {

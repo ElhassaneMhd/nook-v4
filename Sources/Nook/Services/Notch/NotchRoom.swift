@@ -62,6 +62,7 @@ extension NotchModule {
         case .calendar, .timer, .notifications, .agents, .watch: return .now
         case .clipboard, .files, .captures, .scratchpad, .downloads: return .keep
         case .music, .video, .browser, .mixer, .camera: return .play
+        case .windows, .dock, .mouse, .keyboard: return .desk
         case .controls, .system, .tools: return .mac
         }
     }

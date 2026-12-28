@@ -10,6 +10,7 @@ struct MetricsTests {
     static func main() {
         let suite = TestSuite()
         if Array(CommandLine.arguments.dropFirst()) == ["--finder-run-loop-test"] {
+            FinderNewFileTests.checkMainRunLoopWakeup(suite)
             suite.finish()
         }
         let groups: [(String, () -> Void)] = [
@@ -28,23 +29,41 @@ struct MetricsTests {
             }),
             ("clipboard", {
                 ClipboardFeatureTests.run(suite)
+                PastePlainTests.run(suite)
                 ThumbnailCacheTests.run(suite)
             }),
             ("pointer-input", {
+                PointerOnDisplayContract.run(suite)
+                PointerInputFeatureTests.run(suite)
                 EventTapLifetimeTests.run(suite)
                 EventTapInstallationTests.run(suite)
                 MainThreadGateTests.run(suite)
                 MainHandledTapTests.run(suite)
+                MouseNavigationTapTransitionContract.MouseNavigationService.transitionChecks(suite)
+                MouseSpacesGestureTapTests.run(suite)
+                SmoothScrollRoutingTests.run(suite)
+                KeyboardDebounceTapTests.run(suite)
+                PointerDisplayLookupContract.run(suite)
+                SuperKeyTapContract.run(suite)
                 PointerScreenContract.run(suite)
             }),
             ("scroll-modifier", {
                 ScrollHorizontalModifierTests.run(suite)
+                ScrollZoomFocusTests.run(suite)
+                DragSelectionWheelTests.run(suite)
             }),
             ("scroll-speed", { ScrollSpeedTests.run(suite) }),
+            ("linear-scroll", { LinearScrollTapTests.run(suite) }),
             ("preferences", {
                 PreferencesFeatureTests.run(suite)
                 DefaultsChangeObserverTests.run(suite)
             }),
+            ("app-management", {
+                AppManagementFeatureTests.run(suite)
+                DiskImageHomebrewTests.run(suite)
+                AppUsageMeasurementTests.run(suite)
+            }),
+            ("window-layout", { WindowLayoutFeatureTests.run(suite) }),
             ("media", { MediaFeatureTests.run(suite) }),
             ("media-layout", { MediaWorkspaceLayoutTests.run(suite) }),
             ("mixer", {
@@ -55,6 +74,7 @@ struct MetricsTests {
                 MixerLevelCompensationContract.run(suite)
                 MixerTapConfigurationTests.run(suite)
                 MixerGainRampContract.run(suite)
+                SoundOutputSwitchContract.run(suite)
                 MixerUniversalRoutingContract.run(suite)
                 AirPlayRingBufferContract.run(suite)
                 AirPlayRouteContract.run(suite)
@@ -72,14 +92,17 @@ struct MetricsTests {
                 MixerLimiterIdleTests.run(suite)
                 MixerFeatureTests.run(suite)
             }),
+            ("audio-priority", { AudioPriorityTests.run(suite) }),
             ("shelf", { ShelfFeatureTests.run(suite) }),
             ("overlays", { OverlayPanelTests.run(suite) }),
             ("updates", {
+                UpdateFeatureTests.run(suite)
                 LaunchAtLoginSettingsTests.run(suite)
                 PostUpdateStatusItemRecoveryTests.run(suite)
                 UpdateAdminInstallContract.run(suite)
                 UpdateHighlightsTests.run(suite)
                 UpdateIntroFlowTests.run(suite)
+                ReleaseDigestTests.run(suite)
             }),
             ("repository", { RepositoryFeatureTests.run(suite) }),
             ("screenshots", {
@@ -131,6 +154,7 @@ struct MetricsTests {
             ("notch-video", { NotchVideoSupportTests.run(suite) }),
             ("notch-youtube", { NotchYouTubeTests.run(suite) }),
             ("notch-rooms", { NotchRoomTests.run(suite) }),
+            ("notch-desk", { NotchDeskTests.run(suite) }),
             ("now-playing-adapter-names", { NowPlayingAdapterNameTests.run(suite) }),
             ("notch", {
                 NotchTests.run(suite)
@@ -141,21 +165,29 @@ struct MetricsTests {
                 NotchSettingsTabRowTests.run(suite)
                 NotchPresentationProbeArgumentTests.run(suite)
             }),
+            ("switcher-model", { SwitcherModelFeatureTests.run(suite) }),
             ("notch-level", { NotchSliderEditingTests.run(suite) }),
             ("agents", { NotchAgentTests.run(suite) }),
             ("features", {
                 FeatureCatalogTests.run(suite)
                 PermissionScopeTests.run(suite)
+                MenuPanelSectionGateContract.run(suite)
                 StartupGatingTests.run(suite)
             }),
             ("shortcut-clearing", { ShortcutClearingTests.run(suite) }),
             ("utilities", {
+                UtilitiesFeatureTests.run(suite)
+                TextSnippetExpansionTests.run(suite)
                 QuickTogglesAlertTests.run(suite)
                 MenuPanelHoldContract.run(suite)
+                QuickTogglesQuitAllTests.run(suite)
+                QuitAppsRuntimeTests.run(suite)
+                PortManagerRefreshTests.run(suite)
             }),
             ("settings", {
                 SettingsFeatureTests.run(suite)
                 SettingsSearchCoverageTests.run(suite)
+                RadialFilePickerTests.run(suite)
                 SettingsWindowTests.run { suite.expect($0, $1) }
                 NotchSettingsChoiceTests.run(suite)
                 MonitorTokenTests.run(suite)
@@ -187,6 +219,11 @@ struct MetricsTests {
                 StorageFeatureTests.run(suite)
                 ScratchpadStoreContractTests.run(suite)
             }),
+            ("quit-protection", {
+                QuitProtectionHUD.progressChecks(suite)
+                QuitProtectionRoutingContract.QuitProtectionService.routingChecks(suite)
+                QuitProtectionRoutingContract.QuitProtectionService.tapRecoveryChecks(suite)
+            }),
             ("scratchpad", { ScratchpadMarkTests.run { suite.expect($0, $1) } }),
             ("recording", {
                 RecorderPreparationTests.run(suite)
@@ -199,20 +236,62 @@ struct MetricsTests {
                 SpeedTestTests.run(suite)
                 NetworkAddressTests.run { suite.expect($0, $1) }
             }),
+            ("app-updates", {
+                AppUpdateHandoffTests.run(suite)
+                AppUpdatesContract.run(suite)
+                AppUpdateRulesContract.run(suite)
+            }),
             ("localization", {
                 LocalizationTests.run(suite)
                 LocalizationFeatureContractTests.run(suite)
             }),
+            ("cleaner", {
+                CleanerEligibilityTests.run(suite)
+                CleanerLastRunContract.run(suite)
+                CleanerScanFlowTests.run(suite)
+                CleanerLayoutTests.run(suite)
+                CleanerRowPagingTests.run(suite)
+            }),
+            ("homebrew-filter", { PanelHomebrewFilterPickerTests.run(suite) }),
             ("uninstaller", {
+                HomebrewOwnershipTests.run(suite)
+                HomebrewOperationLogRetentionTests.run(suite)
+                UninstallerFlowTests.run(suite)
+                UninstallerTrashTests.run(suite)
+                UninstallerBulkSelectionTests.run(suite)
                 MixedStateCheckboxTests.run(suite)
+                UninstallerCommandBarCleanupTests.run(suite)
                 SelfUninstallContract.run(suite)
             }),
+            ("force-quit", { ProcessForceQuitTests.run(suite) }),
             ("launcher", { QuickLauncherContract.run(suite) }),
+            ("dock-autohide", {
+                DockPreviewPositionTests.run(suite)
+                DockPreviewScrollTests.run(suite)
+                DockAutohideHoldTests.run(suite)
+                DockPreviewFrameRestorationTests.run(suite)
+            }),
+            ("spaces-order", { SpacesOrderTests.run(suite) }),
+            ("switcher", {
+                SwitcherHoverSelectionTests.run(suite)
+                SwitcherAllWindowsTests.run(suite)
+                AXWindowResolverTests.run(suite)
+                SwitcherSearchLayoutTests.run(suite)
+                SwitcherScrollContract.run(suite)
+                SwitcherActivationTests.run(suite)
+                AXHiddenSpaceLookupTests.run(suite)
+                SwitcherWindowCloseTests.run(suite)
+                WindowServerCaptureContract.run(suite)
+            }),
             ("keep-awake", {
                 KeepAwakeCatalogContract.run(suite)
                 MenuPanelToggleLabelContract.run(suite)
                 KeepAwakeLidSleepTests.run { suite.expect($0, $1) }
                 KeepAwakeTimerHandoffTests.run { suite.expect($0, $1) }
+            }),
+            ("wallpaper", {
+                WallpaperContract.run(suite)
+                WallpaperThumbnailTests.run(suite)
             }),
             ("emoji", { CommandBarEmojiContract.run(suite) }),
         ]

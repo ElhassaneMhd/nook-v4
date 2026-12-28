@@ -509,6 +509,8 @@ struct NotchView: View {
             size.height = max(size.height, NotchLayout.musicPlayerHeight(band: service.expandedGeometry.musicBandHeight,
                                                                          playing: music.playback != nil,
                                                                          showVolume: service.musicShowsVolume))
+        case .windows, .dock, .mouse, .keyboard:
+            size.height = max(size.height, NotchDesk.height(service.selected, width: size.width))
         case .files:
             // One shelf tile and its vertical insets; the actions are in the top row.
             size.height = max(size.height, 88 + 8)
@@ -621,6 +623,7 @@ struct NotchView: View {
             case .video:
                 NotchVideoView()
                     .notchBand(trailing: { NotchVideoButtons() })
+            case .windows, .dock, .mouse, .keyboard: NotchDeskView(page: service.selected, size: pageSize)
             }
         }
     }
@@ -858,6 +861,10 @@ extension NotchModule: PanelOrderItem {
         case .watch: return FeatureStrings.notchWatch(language).title
         case .browser: return FeatureStrings.notchMediaPages(language).browserTitle
         case .video: return FeatureStrings.notchMediaPages(language).videoTitle
+        case .windows: return FeatureStrings.notchDesk(language).windows
+        case .dock: return FeatureStrings.notchDesk(language).dock
+        case .mouse: return FeatureStrings.notchDesk(language).mouse
+        case .keyboard: return FeatureStrings.notchDesk(language).keyboard
         }
     }
 }
