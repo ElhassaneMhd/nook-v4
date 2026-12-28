@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 - Rooms: the open island has a new look, a black frame with a tab beside the camera for each room. Now, Keep, Play and Mac hold the pages, and each tab returns to the page you last used there. Search, the pin and Settings sit across from the tabs.
 - Desk: a room with four pages, Windows, Dock, Mouse and Keyboard, and one switch for each of 22 features. Among them are a window switcher, window layouts, Dock previews, scroll and mouse button tools, a super key and protection from quitting by accident. All of them are off until you turn them on.
 - Window layouts in Windows: click a small screen to move the front window to a half, a third or the center, and Restore to put it back.
+- Helpers in Keep: text snippets, paste as plain text, clean links, cut and paste in Finder, a rename shortcut, New File in Finder and a disk image installer.
+- Sound in Play: a shortcut to switch the sound output, preferred audio devices, and a music app blocker.
+- Display in Mac: extra brightness on XDR displays, and Bluetooth off while the Mac sleeps.
+- New File in Finder needs its extension allowed in System Settings. Its row says so and takes you there.
 - Island styles: Dark, Light and Glass, in Island settings. The open island and Halo take the style, and the bar around the camera stays black with icons in the style's color.
 - Browser: a page to search or open an address, with its own logins, separate from Safari. It remembers your last page and opens links to video files in Video.
 - Video: a page to play a video file or link, in the island or full screen. The island stays open while you watch. Close it and the sound goes on, with a mark beside the camera that brings the video back.
