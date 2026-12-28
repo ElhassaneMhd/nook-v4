@@ -703,9 +703,6 @@ swiftc "${APP_OPTIMIZATION_FLAGS[@]}" -incremental -enable-batch-mode -j "$(sysc
     "${APP_SOURCES[@]}" "${GIF_CODEC_OBJECTS[@]}" -o "build/$EXECUTABLE"
 xcrun dyld_info -imports "build/$EXECUTABLE" | awk -f Tests/AudioTapImports.awk
 
-# Its stage in docs/ROOMS.md has not come, so the app ships without it.
-FINDER_NEW_FILE_READY=0
-if (( FINDER_NEW_FILE_READY )); then
 echo "▸ Compiling Finder New File extension…"
 swiftc -O -parse-as-library -application-extension -emit-executable \
     -target "$TARGET" -sdk "$SDK" "${SDK_COMPAT_FLAGS[@]}" "${BUILD_VARIANT_FLAGS[@]}" \
@@ -714,7 +711,6 @@ swiftc -O -parse-as-library -application-extension -emit-executable \
     Sources/Nook/Core/FinderNewFileStrings.swift \
     -framework AppKit -framework FinderSync -Xlinker -e -Xlinker _NSExtensionMain \
     -o build/NookFinderNewFile
-fi
 
 echo "▸ Compiling protected fan helper…"
 swiftc -O -target "$TARGET" -sdk "$SDK" "${SDK_COMPAT_FLAGS[@]}" "${BUILD_VARIANT_FLAGS[@]}" \
@@ -788,7 +784,6 @@ cp Resources/com.elhassanemhd.Nook.fan-control.plist \
     "$STAGE/Contents/Library/LaunchDaemons/$FAN_HELPER_ID.plist"
 cp Resources/Info.plist "$STAGE/Contents/Info.plist"
 FINDER_EXTENSION="$STAGE/Contents/PlugIns/NookFinderNewFile.appex"
-if (( FINDER_NEW_FILE_READY )); then
 mkdir -p "$FINDER_EXTENSION/Contents/MacOS" "$FINDER_EXTENSION/Contents/Resources"
 cp build/NookFinderNewFile "$FINDER_EXTENSION/Contents/MacOS/"
 cp Resources/FinderNewFileExtension/Info.plist "$FINDER_EXTENSION/Contents/Info.plist"
@@ -797,7 +792,6 @@ for lproj in Resources/FinderNewFileExtension/*.lproj(N); do
     cp -R "$lproj" "$FINDER_EXTENSION/Contents/Resources/"
 done
 cp -R Resources/FinderNewFileTemplates "$STAGE/Contents/Resources/"
-fi
 cp CHANGELOG.md "$STAGE/Contents/Resources/CHANGELOG.md"
 for lproj in Resources/*.lproj(N); do
     cp -R "$lproj" "$STAGE/Contents/Resources/"
@@ -870,11 +864,9 @@ DEVID="$(developer_id_identity)"
 # the bundle identifier differs. File requests are authenticated separately.
 cp "$ENTITLEMENTS" "$STAGE/Contents/Resources/Signing.entitlements"
 FINDER_MENU_ENTITLEMENTS="$FINDER_EXTENSION/Contents/Resources/Signing.entitlements"
-if (( FINDER_NEW_FILE_READY )); then
 cp Resources/FinderNewFileExtension/Entitlements.plist "$FINDER_MENU_ENTITLEMENTS"
 /usr/libexec/PlistBuddy -c 'Add :com.apple.security.temporary-exception.shared-preference.read-only array' "$FINDER_MENU_ENTITLEMENTS"
 /usr/libexec/PlistBuddy -c "Add :com.apple.security.temporary-exception.shared-preference.read-only:0 string $APP_BUNDLE_ID.finder-new-file-menu" "$FINDER_MENU_ENTITLEMENTS"
-fi
 codesign_app() {
     local target="$1"
     if [[ -n "$DEVID" ]]; then
