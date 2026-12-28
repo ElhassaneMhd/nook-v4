@@ -60,10 +60,10 @@ extension NotchModule {
     var room: NotchRoom {
         switch self {
         case .calendar, .timer, .notifications, .agents, .watch: return .now
-        case .clipboard, .files, .captures, .scratchpad, .downloads: return .keep
-        case .music, .video, .browser, .mixer, .camera: return .play
+        case .clipboard, .files, .captures, .scratchpad, .downloads, .helpers: return .keep
+        case .music, .video, .browser, .mixer, .camera, .sound: return .play
         case .windows, .dock, .mouse, .keyboard: return .desk
-        case .controls, .system, .tools: return .mac
+        case .controls, .system, .tools, .display: return .mac
         }
     }
 }
@@ -75,7 +75,7 @@ struct NotchRoomPages: Equatable {
     static let spacing: CGFloat = 2
     static let symbolWidth: CGFloat = 32
     /// Most of the row the names may take; the page's controls need the rest.
-    static let share: CGFloat = 0.62
+    static let share: CGFloat = 0.72
 
     let showsTitles: Bool
     let width: CGFloat

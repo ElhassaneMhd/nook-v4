@@ -8,9 +8,6 @@ import Foundation
 /// saved settings say, so nothing in it ever starts.
 extension AppFeature {
     static let heldBack: Set<AppFeature> = [
-        // Keep, Play and display
-        .textSnippets, .pastePlain, .finderCutPaste, .finderRename, .finderNewFile, .urlCleaner, .diskImageInstaller,
-        .soundOutputSwitcher, .audioPriority, .musicBlock, .extraBrightness, .bluetoothSleep,
         // Mac upkeep
         .quitApps, .cleaningMode, .cleaner, .uninstaller, .homebrew, .appUpdates, .radialMenu, .wallpaper,
         .killProcess, .portManager,

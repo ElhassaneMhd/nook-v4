@@ -3,7 +3,7 @@
 
 import SwiftUI
 
-extension NotchDesk {
+extension NotchFeaturePages {
     /// Turning a feature off uninstalls it, so nothing of it stays loaded; its
     /// settings wait for the next time.
     @MainActor static func set(_ feature: AppFeature, on: Bool) {
@@ -17,8 +17,8 @@ extension NotchDesk {
     }
 }
 
-/// One page of the Desk room.
-struct NotchDeskView: View {
+/// A page of switches in the color of its room.
+struct NotchFeaturePageView: View {
     let page: NotchModule
     let size: CGSize
     @ObservedObject private var runtime = FeatureRuntime.shared
@@ -26,17 +26,17 @@ struct NotchDeskView: View {
     @ObservedObject private var l10n = L10n.shared
     @AppStorage(DefaultsKey.notchStyle) private var styleRaw = NotchStyle.fallback.rawValue
 
-    private var accent: Color { Color(notch: NotchRoom.desk.accent(NotchStyle.sanitized(styleRaw))) }
+    private var accent: Color { Color(notch: page.room.accent(NotchStyle.sanitized(styleRaw))) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: NotchDesk.layoutsSpacing) {
-            if page == .windows { NotchDeskLayouts(accent: accent) }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: NotchDesk.columnSpacing),
-                                     count: NotchDesk.columns(width: size.width)),
-                      spacing: NotchDesk.rowSpacing) {
-                ForEach(NotchDesk.features(page), id: \.self) { feature in
-                    NotchDeskRow(feature: feature, accent: accent,
-                                 missing: NotchDesk.missing(feature, accessibility: permissions.accessibility,
+        VStack(alignment: .leading, spacing: NotchFeaturePages.layoutsSpacing) {
+            if page == .windows { NotchWindowLayouts(accent: accent) }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: NotchFeaturePages.columnSpacing),
+                                     count: NotchFeaturePages.columns(width: size.width)),
+                      spacing: NotchFeaturePages.rowSpacing) {
+                ForEach(NotchFeaturePages.features(page), id: \.self) { feature in
+                    NotchFeatureRow(feature: feature, accent: accent,
+                                 missing: NotchFeaturePages.missing(feature, accessibility: permissions.accessibility,
                                                             screenRecording: permissions.screenRecording))
                 }
             }
@@ -45,15 +45,16 @@ struct NotchDeskView: View {
     }
 }
 
-private struct NotchDeskRow: View {
+private struct NotchFeatureRow: View {
     let feature: AppFeature
     let accent: Color
     let missing: AppPermission?
     @ObservedObject private var l10n = L10n.shared
+    @State private var extensionOff = false
 
     private var title: String { feature.hubTitle(l10n.s, hub: FeatureStrings.hub(l10n.language)) }
     private var caption: String { feature.hubDescription(FeatureStrings.hub(l10n.language)) }
-    private var isOn: Bool { NotchDesk.isOn(feature) }
+    private var isOn: Bool { NotchFeaturePages.isOn(feature) }
 
     var body: some View {
         HStack(spacing: 11) {
@@ -64,7 +65,7 @@ private struct NotchDeskRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.primary.opacity(0.95))
-                if let missing { permission(missing) } else {
+                if let missing { permission(missing) } else if isOn && extensionOff { finderExtension } else {
                     Text(caption).font(.system(size: 11)).foregroundStyle(.primary.opacity(0.55))
                 }
             }
@@ -76,15 +77,16 @@ private struct NotchDeskRow: View {
                 NotchIconButton(symbol: "gearshape", title: l10n.s.menuSettings) { openSettings() }
                     .modifier(NotchPointingHand())
             }
-            Toggle(title, isOn: Binding(get: { isOn }, set: { NotchDesk.set(feature, on: $0) }))
+            Toggle(title, isOn: Binding(get: { isOn }, set: { NotchFeaturePages.set(feature, on: $0) }))
                 .labelsHidden()
-                .toggleStyle(NotchDeskSwitchStyle(accent: accent))
+                .toggleStyle(NotchFeatureSwitchStyle(accent: accent))
                 .modifier(NotchPointingHand())
         }
-        .frame(height: NotchDesk.rowHeight)
+        .frame(height: NotchFeaturePages.rowHeight)
         .overlay(alignment: .bottom) { Rectangle().fill(.primary.opacity(0.08)).frame(height: 1) }
+        .task(id: isOn) { await watchExtension() }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("notch.desk.\(feature.rawValue)")
+        .accessibilityIdentifier("notch.feature.\(feature.rawValue)")
     }
 
     private func permission(_ permission: AppPermission) -> some View {
@@ -98,11 +100,33 @@ private struct NotchDeskRow: View {
                 Permissions.shared.openAccessibilitySettings()
             }
         } label: {
-            Text("\(l10n.s.permissionRequired): \(name)")
-                .font(.system(size: 11, weight: .medium)).foregroundStyle(.orange).underline()
+            notice("\(l10n.s.permissionRequired): \(name)")
         }
         .buttonStyle(.plain)
         .modifier(NotchPointingHand())
+    }
+
+    private func notice(_ text: String) -> some View {
+        Text(text).font(.system(size: 11, weight: .medium)).foregroundStyle(.orange).underline()
+    }
+
+    /// Finder shows the New File menu only after its extension is allowed in
+    /// System Settings, which is a choice of its own and not a permission.
+    private var finderExtension: some View {
+        let warning = FeatureStrings.finderNewFile(l10n.language).extensionWarning
+        return Button { FinderNewFileService.openExtensionSettings() } label: { notice(warning) }
+            .buttonStyle(.plain)
+            .modifier(NotchPointingHand())
+            .help(warning)
+    }
+
+    /// Asks only while the row is on screen, and away from the main thread.
+    private func watchExtension() async {
+        guard feature == .finderNewFile, isOn else { return }
+        while !Task.isCancelled {
+            extensionOff = await Task.detached { !FinderNewFileService.extensionEnabled }.value
+            try? await Task.sleep(for: .seconds(3))
+        }
     }
 
     private func openSettings() {
@@ -115,7 +139,7 @@ private struct NotchDeskRow: View {
 
 /// The system switch turns grey in a window that is not key, which the island
 /// rarely is, so on and off would look alike.
-private struct NotchDeskSwitchStyle: ToggleStyle {
+private struct NotchFeatureSwitchStyle: ToggleStyle {
     let accent: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -136,7 +160,7 @@ private struct NotchDeskSwitchStyle: ToggleStyle {
 }
 
 /// Small screens that show where the front window would go. A click moves it.
-private struct NotchDeskLayouts: View {
+private struct NotchWindowLayouts: View {
     let accent: Color
     @ObservedObject private var layout = WindowLayoutService.shared
     @ObservedObject private var l10n = L10n.shared
@@ -147,15 +171,15 @@ private struct NotchDeskLayouts: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            ForEach(NotchDesk.layouts) { action in
+            ForEach(NotchFeaturePages.layouts) { action in
                 let title = action.title(text)
                 Button { layout.apply(action) } label: {
                     VStack(spacing: 6) {
-                        NotchDeskLayoutPicture(action: action, accent: accent)
+                        NotchWindowLayoutPicture(action: action, accent: accent)
                         Text(title).font(.system(size: 10.5)).foregroundStyle(.primary.opacity(0.62)).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: NotchDesk.layoutsHeight, alignment: .top)
+                    .frame(height: NotchFeaturePages.layoutsHeight, alignment: .top)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(NotchButtonStyle(cornerRadius: 10, lifts: false, highlights: false))
@@ -187,7 +211,7 @@ private struct NotchDeskLayouts: View {
     }
 }
 
-private struct NotchDeskLayoutPicture: View {
+private struct NotchWindowLayoutPicture: View {
     let action: WindowLayoutAction
     let accent: Color
     static let screen = CGSize(width: 66, height: 42)

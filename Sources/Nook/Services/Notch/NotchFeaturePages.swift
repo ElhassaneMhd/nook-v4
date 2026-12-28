@@ -4,10 +4,10 @@
 import CoreGraphics
 import Foundation
 
-/// The Desk room: a page each for windows, the Dock, the mouse and the
-/// keyboard, with one switch for every feature.
-enum NotchDesk {
-    static let pages: [NotchModule] = [.windows, .dock, .mouse, .keyboard]
+/// Pages made of switches, one for every feature on them: the whole Desk room,
+/// and one page each in Keep, Play and Mac.
+enum NotchFeaturePages {
+    static let pages: [NotchModule] = [.windows, .dock, .mouse, .keyboard, .helpers, .sound, .display]
 
     static func features(_ page: NotchModule) -> [AppFeature] {
         let features: [AppFeature]
@@ -19,6 +19,11 @@ enum NotchDesk {
                         .mouseAcceleration, .focusFollowsMouse, .mouseNavigation, .mouseButtonShortcuts,
                         .middleClick, .mouseClickDebounce]
         case .keyboard: features = [.superKey, .quitWindowProtection, .keyboardDebounce]
+        case .helpers:
+            features = [.textSnippets, .pastePlain, .urlCleaner, .finderCutPaste, .finderRename, .finderNewFile,
+                        .diskImageInstaller]
+        case .sound: features = [.soundOutputSwitcher, .audioPriority, .musicBlock]
+        case .display: features = [.extraBrightness, .bluetoothSleep]
         default: features = []
         }
         return features.filter(\.isReleased)
