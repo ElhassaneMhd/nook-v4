@@ -3,6 +3,7 @@
 
 #if NOOK_DEVELOPMENT
 import AppKit
+import SwiftUI
 
 /// Opens every page of the real island in an unseen window and saves each as
 /// a picture, so a change to the look can be checked page by page:
@@ -38,6 +39,24 @@ enum NotchRoomsProbe {
             let left = service.openRoom == .keep && !service.showingSections
             service.open(room: .play)
             guard left, service.selected == .video else { print("ROOMS FAILED: the tab lost its page"); exit(1) }
+            // The page each tool opens in Settings, for the ones turned on.
+            let settings = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 960, height: 680), styleMask: [.titled],
+                                    backing: .buffered, defer: false)
+            settings.contentViewController = NSHostingController(rootView: SettingsView())
+            settings.setContentSize(CGSize(width: 960, height: 680))
+            settings.alphaValue = 0
+            settings.ignoresMouseEvents = true
+            settings.orderFrontRegardless()
+            for tool in NotchFeaturePages.features(.upkeep) where tool.isAvailable {
+                SettingsRouter.shared.request(tool.settingsDestination)
+                try? await Task.sleep(for: .milliseconds(1500))
+                guard let view = settings.contentView,
+                      let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+                view.cacheDisplay(in: view.bounds, to: picture)
+                try? picture.representation(using: .png, properties: [:])?
+                    .write(to: URL(fileURLWithPath: folder + "/settings-\(tool.rawValue).png"))
+            }
+            settings.orderOut(nil)
             // Every switch, apart from those that would change this Mac or its Finder menu.
             let writesToSystem: Set<AppFeature> = [.spacesOrder, .mouseAcceleration, .superKey, .audioPriority,
                                                    .extraBrightness, .bluetoothSleep, .finderNewFile]
@@ -49,8 +68,6 @@ enum NotchRoomsProbe {
                     print("SWITCH FAILED: \(feature.rawValue) on \(on), after off \(NotchFeaturePages.isOn(feature)), installed \(feature.isAvailable)"); exit(1)
                 }
             }
-            NotchFeaturePages.set(.cleaner, on: true)
-            guard !AppFeature.cleaner.isAvailable else { print("SWITCH FAILED: a held-back feature started"); exit(1) }
             print("SWITCHES OK")
             print("ROOMS PICTURES OK")
             exit(0)

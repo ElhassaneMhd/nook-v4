@@ -109,7 +109,7 @@ final class FeatureRuntime: ObservableObject {
     /// feature reporting itself unsupported.
     private func mayFlip(_ feature: AppFeature, to available: Bool) -> Bool {
         guard feature.isAvailable != available else { return false }
-        return !available || (feature.isReleased && feature.isHardwareSupported)
+        return !available || feature.isHardwareSupported
     }
 
     /// Flipping availability runs each feature's binding immediately, in the

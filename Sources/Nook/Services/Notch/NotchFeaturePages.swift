@@ -5,9 +5,9 @@ import CoreGraphics
 import Foundation
 
 /// Pages made of switches, one for every feature on them: the whole Desk room,
-/// and one page each in Keep, Play and Mac.
+/// and pages in Keep, Play and Mac.
 enum NotchFeaturePages {
-    static let pages: [NotchModule] = [.windows, .dock, .mouse, .keyboard, .helpers, .sound, .display]
+    static let pages: [NotchModule] = [.windows, .dock, .mouse, .keyboard, .helpers, .sound, .display, .upkeep]
 
     static func features(_ page: NotchModule) -> [AppFeature] {
         let features: [AppFeature]
@@ -24,10 +24,18 @@ enum NotchFeaturePages {
                         .diskImageInstaller]
         case .sound: features = [.soundOutputSwitcher, .audioPriority, .musicBlock]
         case .display: features = [.extraBrightness, .bluetoothSleep]
+        case .upkeep:
+            features = [.cleaner, .uninstaller, .appUpdates, .homebrew, .killProcess, .portManager, .quitApps,
+                        .cleaningMode, .wallpaper, .radialMenu]
         default: features = []
         }
-        return features.filter(\.isReleased)
+        return features
     }
+
+    /// Tools someone opens to use, so their row offers to open them.
+    static let tools: Set<AppFeature> = [
+        .cleaner, .uninstaller, .appUpdates, .homebrew, .killProcess, .portManager, .quitApps, .cleaningMode, .wallpaper,
+    ]
 
     /// A feature is on once it is installed and one of its own switches is on.
     /// One without a switch works as soon as it is installed.

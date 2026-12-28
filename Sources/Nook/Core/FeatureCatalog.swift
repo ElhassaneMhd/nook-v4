@@ -35,25 +35,6 @@ enum AppFeature: String, CaseIterable {
     // System monitor, one entry per metric family (temperatures live with
     // their parent metric: CPU temp with CPU, battery temp with power).
     case monitorCPU, monitorGPU, monitorMemory, monitorNetwork, monitorDisk, monitorPower, connectedDevices, fanControl
-
-    /// Every case, released or not; `allCases` leaves out the ones whose stage
-    /// has not come. A new case joins this list too.
-    static let everyCase: [AppFeature] = [
-        .switcher, .dockPreview, .dockClick, .windowMaximizer, .windowLayout, .autoQuit, .spacesOrder,
-        .scrollInverter, .scrollHorizontal, .scrollZoom, .focusFollowsMouse, .smoothScroll,
-        .linearScroll, .scrollSpeed, .mouseAcceleration, .mouseNavigation, .mouseButtonShortcuts,
-        .middleClick, .mouseClickDebounce, .keyboardDebounce, .textSnippets, .superKey,
-        .quitWindowProtection, .clipboardHistory, .pastePlain, .finderCutPaste, .finderRename,
-        .finderNewFile, .shelf, .urlCleaner, .diskImageInstaller, .mixer, .soundOutputSwitcher,
-        .audioPriority, .micMute, .musicBlock, .keepAwake, .brightness, .extraBrightness,
-        .bluetoothSleep, .quickLauncher, .quickToggles, .quitApps, .colorPicker, .screenOCR,
-        .cleaningMode, .mediaTools, .cleaner, .uninstaller, .homebrew, .appUpdates, .screenshot,
-        .cameraPreview, .radialMenu, .scratchpad, .commandBar, .screenRecorder, .wallpaper,
-        .killProcess, .portManager, .notch, .notchCalendar, .notchNotifications, .notchGestures,
-        .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads,
-        .notchAgents, .notchWatch, .notchMascot, .monitorCPU, .monitorGPU, .monitorMemory,
-        .monitorNetwork, .monitorDisk, .monitorPower, .connectedDevices, .fanControl,
-    ]
 }
 
 /// Hub sections, in display order.
@@ -246,7 +227,7 @@ extension AppFeature {
     }
 
     func isAvailable(in defaults: UserDefaults) -> Bool {
-        isReleased && defaults.bool(forKey: availabilityKey)
+        defaults.bool(forKey: availabilityKey)
     }
 
     /// The feature's own enable keys; any one being true means the feature is

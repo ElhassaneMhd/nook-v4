@@ -100,17 +100,6 @@ enum SelfTest {
         }
         UserDefaults.standard.removeObject(forKey: "selftest")
 
-        // A feature whose stage has not come stays off, whatever is saved.
-        let domain = "com.nook.tests.selftest"
-        if let saved = UserDefaults(suiteName: domain) {
-            saved.setPersistentDomain(Dictionary(uniqueKeysWithValues: AppFeature.heldBack.map { ($0.availabilityKey, true) }),
-                                      forName: domain)
-            if AppFeature.heldBack.contains(where: { $0.isAvailable(in: saved) || AppFeature.allCases.contains($0) }) {
-                failures.append("a held-back feature can start")
-            }
-            saved.removePersistentDomain(forName: domain)
-        }
-
         for style in KeepAwakeActiveIcon.allCases {
             guard let image = BlackHoleGlyph.activeImage(style: style, tint: .orange) else {
                 failures.append("Keep Awake icon \(style.rawValue)")

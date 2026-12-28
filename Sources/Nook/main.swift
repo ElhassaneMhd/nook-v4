@@ -31,6 +31,7 @@ if CommandLine.arguments.contains("--uninstall") {
 // that from a shell whose host app lacks a Bluetooth usage description. The
 // commands above come first, so `--selftest` beside a probe mode runs the
 // selftest, not the probe.
+if CommandLine.arguments.contains(UpkeepRemovalProbe.flag) { UpkeepRemovalProbe.runAndExit() }
 if let index = CommandLine.arguments.firstIndex(of: NotchRoomsProbe.flag), CommandLine.arguments.indices.contains(index + 1) {
     NotchRoomsProbe.runAndExit(folder: CommandLine.arguments[index + 1])
 }

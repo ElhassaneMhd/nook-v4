@@ -99,7 +99,7 @@ struct NotchEditorStrings {
         case .watch: return watchSummary
         case .browser: return FeatureStrings.notchMediaPages(language).browserCaption
         case .video: return FeatureStrings.notchMediaPages(language).videoCaption
-        case .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display: return FeatureStrings.notchFeaturePages(language).caption
+        case .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display, .upkeep: return FeatureStrings.notchFeaturePages(language).caption
         }
     }
 }

@@ -63,7 +63,7 @@ extension NotchModule {
         case .clipboard, .files, .captures, .scratchpad, .downloads, .helpers: return .keep
         case .music, .video, .browser, .mixer, .camera, .sound: return .play
         case .windows, .dock, .mouse, .keyboard: return .desk
-        case .controls, .system, .tools, .display: return .mac
+        case .controls, .system, .tools, .display, .upkeep: return .mac
         }
     }
 }

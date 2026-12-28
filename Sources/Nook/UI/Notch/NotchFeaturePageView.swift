@@ -74,8 +74,14 @@ private struct NotchFeatureRow: View {
             .help(caption)
             Spacer(minLength: 4)
             if isOn {
-                NotchIconButton(symbol: "gearshape", title: l10n.s.menuSettings) { openSettings() }
-                    .modifier(NotchPointingHand())
+                if NotchFeaturePages.tools.contains(feature) {
+                    NotchIconButton(symbol: "arrow.up.forward.app",
+                                    title: FeatureStrings.recentCaptures(l10n.language).open) { openTool() }
+                        .modifier(NotchPointingHand())
+                } else {
+                    NotchIconButton(symbol: "gearshape", title: l10n.s.menuSettings) { openSettings() }
+                        .modifier(NotchPointingHand())
+                }
             }
             Toggle(title, isOn: Binding(get: { isOn }, set: { NotchFeaturePages.set(feature, on: $0) }))
                 .labelsHidden()
@@ -126,6 +132,16 @@ private struct NotchFeatureRow: View {
         while !Task.isCancelled {
             extensionOff = await Task.detached { !FinderNewFileService.extensionEnabled }.value
             try? await Task.sleep(for: .seconds(3))
+        }
+    }
+
+    /// Quit apps and cleaning mode have a surface of their own. The other
+    /// tools live on their page in Settings.
+    private func openTool() {
+        switch feature {
+        case .quitApps: NotchService.shared.perform { QuickTogglesService.shared.showQuitApps() }
+        case .cleaningMode: NotchService.shared.perform { CleaningModeManager.shared.activate() }
+        default: openSettings()
         }
     }
 

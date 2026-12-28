@@ -181,7 +181,7 @@ struct NotchPagePreview: View {
         // A live page would load the web or play in Settings; the preview explains it instead.
         case .browser: NotchEmptyView(symbol: "globe", message: FeatureStrings.notchMediaPages(l10n.language).browserCaption)
         case .video: NotchEmptyView(symbol: "play.rectangle", message: FeatureStrings.notchMediaPages(l10n.language).videoCaption)
-        case .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display: NotchFeaturePageView(page: module, size: size)
+        case .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display, .upkeep: NotchFeaturePageView(page: module, size: size)
         }
     }
 
@@ -412,7 +412,7 @@ extension NotchModule {
         case .watch: return .purple
         case .browser: return .cyan
         case .video: return .pink
-        case .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display: return .teal
+        case .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display, .upkeep: return .teal
         }
     }
 

@@ -384,7 +384,6 @@ if (( TEST )); then
         Sources/Nook/Services/Notch/NotchPlaybackCommand.swift
         Sources/Nook/Services/Notch/NotchMusicCommandWriter.swift
         Sources/Nook/Core/FeatureCatalog.swift
-        Sources/Nook/Core/FeatureStages.swift
         Sources/Nook/Core/FeaturePresets.swift
         Sources/Nook/Core/FeatureHubStrings.swift
         Sources/Nook/Core/MixerScreenSharingStrings.swift
@@ -661,7 +660,7 @@ if (( TEST )); then
     write_swift_output_file_map "$TEST_OUTPUT_FILE_MAP" "$TEST_OBJECT_DIR" "${TEST_SOURCES[@]}"
     echo "▸ Building & running tests against $(basename "$SDK")…"
     swiftc -Onone -incremental -enable-batch-mode -j "$(sysctl -n hw.logicalcpu)" \
-        -module-name NookTests -D NOOK_ALL_FEATURES -output-file-map "$TEST_OUTPUT_FILE_MAP" \
+        -module-name NookTests -output-file-map "$TEST_OUTPUT_FILE_MAP" \
         -target "$TARGET" -sdk "$SDK" "${SDK_COMPAT_FLAGS[@]}" \
         "${VM_STATISTICS_COMPAT_FLAGS[@]}" "${HID_EVENT_SYSTEM_FLAGS[@]}" \
         "${CORE_AUDIO_TAP_FLAGS[@]}" "${GIF_CODEC_FLAGS[@]}" \

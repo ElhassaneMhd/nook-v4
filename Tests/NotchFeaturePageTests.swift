@@ -11,17 +11,16 @@ enum NotchFeaturePageTests {
         defer { defaults.removePersistentDomain(forName: name) }
 
         let shown = NotchFeaturePages.pages.flatMap(NotchFeaturePages.features)
-        let returning = AppFeature.everyCase.filter { !$0.installedByDefault && !AppFeature.heldBack.contains($0) && ![.fanControl, .notchMascot].contains($0) }
-        suite.expect(Set(shown) == Set(returning) && shown.count == 34,
-                     "every feature that came back has one row on one page, found \(shown.count)")
+        let returning = AppFeature.allCases.filter { !$0.installedByDefault && ![.fanControl, .notchMascot].contains($0) }
+        suite.expect(Set(shown) == Set(returning) && shown.count == 44,
+                     "every one of the 44 features has one row on one page, found \(shown.count)")
         let rooms = Dictionary(grouping: NotchFeaturePages.pages, by: \.room).mapValues { $0.flatMap(NotchFeaturePages.features).count }
-        suite.expect(rooms == [.desk: 22, .keep: 7, .play: 3, .mac: 2], "each room holds its own features, found \(rooms)")
+        suite.expect(rooms == [.desk: 22, .keep: 7, .play: 3, .mac: 12], "each room holds its own features, found \(rooms)")
         suite.expect(shown.allSatisfy { !$0.installedByDefault && !NotchFeaturePages.isOn($0, in: defaults) },
                      "nothing on these pages is on until someone turns it on")
-        suite.expect(AppFeature.heldBack.count == 10 && AppFeature.heldBack.isDisjoint(with: shown)
-                     && AppFeature.heldBack.allSatisfy { !$0.installedByDefault },
-                     "the later stages stay off these pages and start off")
-        suite.expect(Set(AppFeature.everyCase).count == AppFeature.everyCase.count && AppFeature.everyCase.count == 81,
+        suite.expect(NotchFeaturePages.tools.isSubset(of: NotchFeaturePages.features(.upkeep)), "only Upkeep holds tools to open")
+        suite.expect(NotchFeaturePages.tools.allSatisfy { $0.enabledKeys.isEmpty }, "a tool is ready as soon as it is turned on")
+        suite.expect(Set(AppFeature.allCases).count == AppFeature.allCases.count && AppFeature.allCases.count == 81,
                      "the catalog lists every feature once")
 
         defaults.set(true, forKey: AppFeature.dockClick.availabilityKey)
@@ -53,7 +52,7 @@ enum NotchFeaturePageTests {
         suite.expect(NotchRoom.open(in: NotchSupport.modules(in: defaults)).contains(.desk), "Desk has its tab from the start")
         for language in AppLanguage.allCases {
             let text = FeatureStrings.notchFeaturePages(language)
-            suite.expect(![text.windows, text.dock, text.mouse, text.keyboard, text.helpers, text.sound, text.display, text.caption].contains(""),
+            suite.expect(![text.windows, text.dock, text.mouse, text.keyboard, text.helpers, text.sound, text.display, text.upkeep, text.caption].contains(""),
                          "the pages are named in \(language)")
         }
     }

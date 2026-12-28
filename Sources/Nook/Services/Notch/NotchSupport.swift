@@ -8,7 +8,7 @@ import CoreGraphics
 
 enum NotchModule: String, CaseIterable, Identifiable {
     case controls, music, mixer, clipboard, captures, files, system, tools, calendar, notifications, timer, camera, downloads, scratchpad, agents, watch, browser, video, windows, dock, mouse, keyboard,
-         helpers, sound, display
+         helpers, sound, display, upkeep
     var id: String { rawValue }
 
     var symbol: String {
@@ -41,6 +41,7 @@ enum NotchModule: String, CaseIterable, Identifiable {
         case .helpers: return "wand.and.stars"
         case .sound: return "hifispeaker"
         case .display: return "sun.max"
+        case .upkeep: return "wrench.and.screwdriver"
         }
     }
 
@@ -72,13 +73,14 @@ enum NotchModule: String, CaseIterable, Identifiable {
         case .helpers: return "k"
         case .sound: return "z"
         case .display: return "q"
+        case .upkeep: return "h"
         }
     }
 
     func isAvailable(in defaults: UserDefaults = .standard) -> Bool {
         switch self {
         case .controls, .music, .browser, .video: return true
-        case .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display: return !NotchFeaturePages.features(self).isEmpty
+        case .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display, .upkeep: return !NotchFeaturePages.features(self).isEmpty
         case .timer: return AppFeature.notchTimer.isAvailable(in: defaults)
         case .camera: return AppFeature.cameraPreview.isAvailable(in: defaults)
         case .downloads: return AppFeature.notchDownloads.isAvailable(in: defaults)
@@ -2931,7 +2933,7 @@ struct NotchGeometry: Equatable {
             case .agents:
                 // Only the cards a person chose; a short set leaves a short island.
                 contentHeight = min(budget, agentsHeight.map { $0 > 0 ? $0 : NotchLayout.emptyHeight } ?? budget)
-            case .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display:
+            case .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display, .upkeep:
                 contentHeight = min(budget, NotchFeaturePages.height(module, width: contentWidth))
             // Lists and previews fill the chosen content budget.
             case .mixer, .calendar, .clipboard, .captures, .files, .notifications, .downloads, .camera, .scratchpad, .watch, .browser, .video:
