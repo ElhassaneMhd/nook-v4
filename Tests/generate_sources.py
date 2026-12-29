@@ -2066,10 +2066,13 @@ def main():
           + declaration(update, "    private func launchAdminInstaller(").replace("private ", "", 1)
           + "}\n}\n")
     highlights = "Sources/Nook/UI/UpdateHighlightsView.swift"
+    write("NookIslandArt.swift", "import AppKit\nimport SwiftUI\n"
+          + "".join(declaration("Sources/Nook/UI/NookFrame.swift", prefix)
+                    for prefix in ["enum NookFrame", "extension View {", "private struct NookPanelModifier:",
+                                   "struct NookMainButtonStyle:", "struct NookIslandArt:"]))
     write("UpdateHighlights.swift", "import AppKit\nimport SwiftUI\nextension UpdateHighlightsTests {\n"
           + "".join(declaration(highlights, prefix) for prefix in [
-              "struct UpdateHighlightsView:", "enum UpdateHighlightsLayout", "private struct UpdateHighlightsGIF:"])
-              .replace("private struct UpdateHighlightsGIF", "struct UpdateHighlightsGIF")
+              "struct UpdateHighlightsView:", "enum UpdateHighlightsLayout"])
           + "}\n")
     canvas = "Sources/Nook/Services/Notch/NotchWindowHost.swift"
     write("NotchMissionControlPolling.swift", "import Foundation\n"
