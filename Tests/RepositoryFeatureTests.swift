@@ -1729,8 +1729,9 @@ enum RepositoryFeatureTests {
         let themeSource = repository.source(at: "Sources/Nook/UI/Theme.swift")
         let raisedReads = themeSource
             .components(separatedBy: "accessibilityDisplayShouldIncreaseContrast").count - 1
-        suite.expect(raisedReads == 2,
-               "both panel outlines answer raised contrast, and nothing else pretends to")
+        suite.expect(raisedReads == 1
+                && themeSource.components(separatedBy: "PanelSurface.raisesContrast").count - 1 == 3,
+               "both panel outlines and the card outline answer raised contrast, read in one place")
 
         // Every formatted decimal explicitly chooses its locale. Long calls
         // may put that locale on either of the next two lines.

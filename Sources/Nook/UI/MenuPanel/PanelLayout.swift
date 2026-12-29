@@ -276,6 +276,9 @@ struct PanelSection<Content: View>: View {
                     .accessibilityHidden(!editButtonVisible)
             }
         }
+        // Clear of the panel's round corners, in line with the cards' text.
+        .padding(.horizontal, collapsible ? 0 : 8)
+        .padding(.top, collapsible ? 0 : 4)
     }
 
     private var collapseIcon: some View {

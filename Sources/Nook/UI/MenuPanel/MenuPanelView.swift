@@ -206,12 +206,10 @@ struct MenuPanelView: View {
     }
 
     private var navigablePanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            UpdateBanner()
-                .reportHeight($updateBannerHeight)
-            header
-            sectionNavigation
-
+        VStack(spacing: 0) {
+            updateBanner
+            MenuPanelHeader(title: AppInfo.name)
+            sectionTabs
             OverlayScrollView(measuredHeight: $navigableContentHeight) {
                 VStack(alignment: .leading, spacing: 12) {
                     section(for: activeSection, collapsible: false)
@@ -219,34 +217,81 @@ struct MenuPanelView: View {
                 .frame(width: 308)
             }
             .frame(width: 308, height: navigableScrollHeight)
-
-            footer
+            .padding(6)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .nookPanel()
         }
-        .padding(12)
+        .padding(6)
         .frame(width: 332, height: navigablePanelHeight)
         .panelGlassSurface()
+        .environment(\.colorScheme, .dark)
     }
 
     private var metricPanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            UpdateBanner()
-                .reportHeight($updateBannerHeight)
-            header
-
+        VStack(spacing: 0) {
+            updateBanner
             if let selectedMetric {
-                metricNavigationHeader(selectedMetric)
+                MenuPanelHeader(title: selectedMetric.title(l10n.s)) {
+                    self.selectedMetric = nil
+                    selectedSection = selectedMetric.panelSection
+                    MenuPanelFocus.shared.clearMetricFocus()
+                }
+                .padding(.bottom, 4)
                 OverlayScrollView(measuredHeight: $metricContentHeight) {
                     MetricDetailView(kind: selectedMetric)
                         .frame(width: 308)
                 }
                 .frame(width: 308, height: metricScrollHeight)
+                .padding(6)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .nookPanel()
             }
-
-            footer
         }
-        .padding(12)
+        .padding(6)
         .frame(width: 332, height: metricPanelHeight)
         .panelGlassSurface()
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var updateBanner: some View {
+        UpdateBanner()
+            .reportHeight($updateBannerHeight)
+            .padding(.bottom, updates.state.showsMenuPanelBanner ? 6 : 0)
+    }
+
+    /// The sections as tabs on the black frame. The open one runs into the
+    /// panel under it, in the color of its room.
+    private var sectionTabs: some View {
+        HStack(spacing: 0) {
+            ForEach(visibleSections) { id in
+                let isActive = activeSection == id
+                Button {
+                    selectedSection = id
+                    focusedSection = id
+                } label: {
+                    Image(systemName: id.symbolName)
+                        .font(.system(size: 13, weight: .semibold))
+                        .frame(maxWidth: 46)
+                        .frame(height: NookFrame.tabHeight)
+                        .background {
+                            if isActive {
+                                UnevenRoundedRectangle(topLeadingRadius: 10, topTrailingRadius: 10, style: .continuous)
+                                    .fill(NookFrame.panel(.dark))
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .modifier(NotchPointingHand())
+                .focused($focusedSection, equals: id)
+                .foregroundStyle(isActive ? NookFrame.accent(id.room, .dark) : .white.opacity(0.62))
+                .help(id.title(l10n.s))
+                .accessibilityLabel(id.title(l10n.s))
+                .accessibilityAddTraits(isActive ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The major sections in the user's saved order. Reading `sectionOrderRaw`
@@ -284,11 +329,12 @@ struct MenuPanelView: View {
         min(maxHeight, max(220, metricScrollHeight + navigableChromeHeight))
     }
 
+    /// The frame's edges, the title row, the tabs and the panel's own margins.
     private var navigableChromeHeight: CGFloat {
         let bannerHeight = updates.state.showsMenuPanelBanner
-            ? (max(updateBannerHeight, 48) + 12)
+            ? (max(updateBannerHeight, 48) + 6)
             : 0
-        return 180 + bannerHeight
+        return 12 + MenuPanelHeader.height + NookFrame.tabHeight + 12 + bannerHeight
     }
 
     private var estimatedNavigableContentHeight: CGFloat {
@@ -385,10 +431,10 @@ struct MenuPanelView: View {
                 }
                 .buttonStyle(.plain)
                 .focused($focusedSection, equals: id)
-                .foregroundStyle(isActive ? (notchSize != nil ? Color.white : Color.accentColor) : Color.secondary.opacity(0.86))
+                .foregroundStyle(isActive ? Color.white : Color.secondary.opacity(0.86))
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(isActive ? navigationActiveFill : Color.clear)
+                        .fill(isActive ? Color.black : Color.clear)
                 )
                 .help(id.title(l10n.s))
                 // Icon-only tabs: VoiceOver reads the section name, not the
@@ -400,17 +446,12 @@ struct MenuPanelView: View {
         .padding(4)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(notchSize != nil ? .black : PanelSurface.cardFill(for: colorScheme))
+                .fill(.black)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(PanelSurface.border(for: colorScheme), lineWidth: 0.7)
         )
-    }
-
-    private var navigationActiveFill: Color {
-        if notchSize != nil { return .black }
-        return colorScheme == .light ? Color.accentColor.opacity(0.13) : Color.accentColor.opacity(0.20)
     }
 
     private func metricNavigationHeader(_ kind: MetricDetailKind) -> some View {
@@ -452,10 +493,6 @@ struct MenuPanelView: View {
         CleaningModeManager.shared.activate()
     }
 
-    private var header: some View {
-        MenuPanelHeader()
-    }
-
     private var footer: some View {
         HStack(spacing: 8) {
             footerButton(l10n.s.panelSettings,
@@ -492,7 +529,7 @@ struct MenuPanelView: View {
                 .frame(maxWidth: .infinity, minHeight: 28)
                 .background(
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(notchSize != nil ? .black : PanelSurface.cardFill(for: colorScheme))
+                        .fill(.black)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
@@ -505,49 +542,43 @@ struct MenuPanelView: View {
     }
 }
 
+/// The panel's top row: where you are, then Settings and Quit.
 private struct MenuPanelHeader: View {
-    @Environment(\.colorScheme) private var colorScheme
+    static let height: CGFloat = 34
+
+    let title: String
+    var back: (() -> Void)?
     @ObservedObject private var l10n = L10n.shared
 
     var body: some View {
-        ZStack {
-            BrandMark(width: 48, tint: markTint)
-                .frame(height: 28)
-                .accessibilityHidden(true)
-
+        HStack(spacing: 2) {
+            if let back {
+                NookFrameButton(symbol: "chevron.left", title: SettingsNavigationStrings.localized(l10n.language).back,
+                                action: back)
+            }
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .padding(.leading, back == nil ? 10 : 2)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
             if AppInfo.isBeta {
-                HStack {
-                    Text(l10n.s.betaBadgeLabel.uppercased())
-                        .font(.system(size: 9, weight: .bold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.orange.opacity(0.18))
-                        .foregroundStyle(.orange)
-                        .clipShape(Capsule())
-
-                    Spacer()
-
-                    Button {
-                        appDelegate()?.openFeedbackWindow()
-                    } label: {
-                        Image(systemName: "bubble.left.and.text.bubble.right")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .padding(4)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(FeatureStrings.feedback(l10n.language).openButton)
+                NookFrameButton(symbol: "bubble.left.and.text.bubble.right",
+                                title: FeatureStrings.feedback(l10n.language).openButton) {
+                    appDelegate()?.openFeedbackWindow()
                 }
             }
+            NookFrameButton(symbol: "gearshape", title: l10n.s.panelSettings) {
+                // The hosted utility's own page, or the general one from the
+                // panel's lists: the router is sticky, so it is set every time.
+                SettingsRouter.shared.page = PanelInteractionState.shared.hostedSettingsPage ?? .general
+                appDelegate()?.openSettingsWindow()
+            }
+            NookFrameButton(symbol: "power", title: l10n.s.panelQuit) { NSApp.terminate(nil) }
         }
-        .frame(height: 28)
-        .padding(.vertical, 4)
-        .frame(maxWidth: .infinity)
-    }
-
-    private var markTint: Color {
-        colorScheme == .light ? Color(white: 0.03) : .white
+        .frame(height: Self.height)
+        .padding(.horizontal, 4)
     }
 }
 

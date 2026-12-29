@@ -58,6 +58,9 @@ extension EnvironmentValues {
 }
 
 enum PanelSurface {
+    /// The Mac's Increase contrast setting, read here for every outline.
+    static var raisesContrast: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
+
     /// Whether the menu popover hosts the panel across its whole balloon, so the
     /// panel's own surface can reach the arrow (#1030). Only macOS 26 lays the
     /// content out that way. On macOS 15, `hasFullSizeContent` publishes the
@@ -86,7 +89,7 @@ enum PanelSurface {
     /// next are the ones that answer. A panel is rebuilt every time it opens,
     /// which is when a change to this setting shows.
     static func border(for scheme: ColorScheme) -> Color {
-        let raised = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        let raised = PanelSurface.raisesContrast
         return scheme == .light
             ? Color.black.opacity(raised ? 0.24 : 0.09)
             : Color.white.opacity(raised ? 0.28 : 0.11)
@@ -100,7 +103,7 @@ enum PanelSurface {
     }
 
     static func raisedBorder(for scheme: ColorScheme) -> Color {
-        let raised = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        let raised = PanelSurface.raisesContrast
         return scheme == .light
             ? Color.black.opacity(raised ? 0.22 : 0.07)
             : Color.white.opacity(raised ? 0.32 : 0.16)
@@ -155,13 +158,17 @@ private struct PanelCardModifier: ViewModifier {
         content
             .padding(padded ? 10 : 0)
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(PanelSurface.cardFill(for: colorScheme))
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(PanelSurface.border(for: colorScheme), lineWidth: 0.7)
-            )
+            .overlay {
+                // The panel's own shape groups the cards; an outline is only
+                // for someone who asked for more contrast.
+                if PanelSurface.raisesContrast {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(PanelSurface.border(for: colorScheme), lineWidth: 0.7)
+                }
+            }
         }
     }
 }
@@ -213,9 +220,7 @@ private struct PanelGlassSurface: View {
 
     @ViewBuilder
     private var standardSurface: some View {
-        Rectangle()
-            .fill(.regularMaterial)
-            .overlay(Rectangle().fill(PanelSurface.baseFill(for: colorScheme)))
+        Rectangle().fill(.black)
     }
 }
 
@@ -254,28 +259,7 @@ struct BrandMark: View {
     }
 }
 
-struct DiscordMark: View {
-    var width: CGFloat
-
-    private static let mark: NSImage? = {
-        guard let url = Bundle.main.url(forResource: "discord-symbol",
-                                        withExtension: "svg",
-                                        subdirectory: "Images") else { return nil }
-        return NSImage(contentsOf: url)
-    }()
-
-    var body: some View {
-        if let mark = Self.mark {
-            Image(nsImage: mark)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: width)
-        }
-    }
-}
-
-/// Squircle badge with the mark on the space gradient — the app's face in the
-/// About tab and onboarding.
+/// The app's face in the About tab and the update notes.
 struct BrandBadge: View {
     var size: CGFloat
 

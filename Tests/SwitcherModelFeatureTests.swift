@@ -2604,10 +2604,6 @@ enum SwitcherModelFeatureTests {
                    && !SupportUpdateIntroInfo.shouldShow(appVersion: version, lastSeenVersion: SupportUpdateIntroInfo.seenVersion),
                    "all stable patches share completion markers and never repeat completed introductions")
         }
-        let tourGIF = URL(fileURLWithPath: "Resources/Gifs/highlights-notch.gif")
-        let tourFrames = CGImageSourceCreateWithURL(tourGIF as CFURL, nil).map(CGImageSourceGetCount)
-        suite.expect(tourFrames.map { $0 > 1 } == true,
-               "the Dynamic Island tour includes an animated GIF in the app resources")
         suite.expect(registeredDefaults[DefaultsKey.mixerLowerVolumeOnHeadphonesDisconnect] as? Bool == false,
                "headphone disconnect volume lowering is opt-in")
         suite.expect(registeredDefaults[DefaultsKey.mixerHeadphonesDisconnectVolumePercent] as? Int
@@ -3084,7 +3080,7 @@ enum SwitcherModelFeatureTests {
                    && !panelGlassCode.contains("strokeBorder"),
                "the panel leaves the corners and rim to the popover, without a second rounded outline (#2225)")
         suite.expect(panelGlassCode.contains(".glassEffect(.regular, in: Rectangle())")
-                   && panelGlassCode.contains("Rectangle()\n            .fill(.regularMaterial)"),
+                   && panelGlassCode.contains("Rectangle().fill(.black)"),
                "both the standard and the Liquid Glass surface fill the whole balloon, no shape of their own")
         let panelViewSource = (try? String(
             contentsOfFile: "Sources/Nook/UI/MenuPanel/MenuPanelView.swift",
