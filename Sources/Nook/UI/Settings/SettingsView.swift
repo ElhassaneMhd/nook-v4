@@ -67,7 +67,7 @@ struct SettingsView: View {
     @State private var navigationFromSidebar = false
     /// The row just picked in the sidebar, until the router has taken it.
     @State private var sidebarPick: SettingsSidebarItem.ID?
-    @State private var columnVisibility = NavigationSplitViewVisibility.all
+    @State private var sidebarShown = true
     @FocusState private var sidebarSearchFocused: Bool
 
     private struct SearchResultsSnapshot: Equatable {
@@ -149,59 +149,31 @@ struct SettingsView: View {
                     isAvailable: { features.isAvailable($0) }))
         }()
 
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            sidebar(searchResults: searchResults)
-                .navigationSplitViewColumnWidth(min: 198, ideal: 210, max: 240)
-        } detail: {
-            // NavigationSplitView's detail slot sometimes queries its content
-            // for an unconstrained ideal size (settling the divider, or on a
-            // page switch). `List` answers that with its full content height
-            // rather than a viewport size the way `ScrollView` does, and
-            // `.frame(maxHeight: .infinity)` only bounds a size it is given,
-            // not one it is asked to report - so a few hundred rows (Kill
-            // Process) grew the whole window. `GeometryReader` reports the
-            // real space it was actually given for normal layout, and ~zero
-            // when asked for an unconstrained ideal size, breaking the chain.
-            GeometryReader { geometry in
-                detail
-                    .settingsSectionFocus(for: router.page)
-                    .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
+        VStack(spacing: 0) {
+            topRow
+            HStack(spacing: 0) {
+                if sidebarShown {
+                    sidebar(searchResults: searchResults)
+                        .frame(width: Self.sidebarWidth)
+                        .onNookFrame()
+                }
+                // `List` answers a request for its ideal size with its full
+                // content height rather than a viewport size the way
+                // `ScrollView` does, so a few hundred rows (Kill Process) grew
+                // the whole window. `GeometryReader` reports the space it was
+                // given, and ~zero when asked for an ideal size.
+                GeometryReader { geometry in
+                    detail
+                        .settingsSectionFocus(for: router.page)
+                        .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
+                }
+                .nookPanel()
+                .padding(.leading, sidebarShown ? 0 : NookFrame.inset)
+                .padding([.trailing, .bottom], NookFrame.inset)
             }
         }
-        .navigationSplitViewStyle(.balanced)
-        .toolbar {
-            // SwiftUI adds its sidebar button only to windows it creates, and
-            // this one is AppKit's. Without it, a sidebar dragged shut could
-            // only be dragged back from a one-point strip at the window's
-            // edge, and a full-screen window could only peek at it.
-            ToolbarItem(placement: .navigation) {
-                let strings = SettingsNavigationStrings.localized(l10n.language)
-                let title = sidebarShown ? strings.hideSidebar : strings.showSidebar
-                Button(action: toggleSidebar) {
-                    Label(title, systemImage: "sidebar.left")
-                }
-                .keyboardShortcut("s", modifiers: [.control, .command])
-                .help(title)
-            }
-            ToolbarItemGroup(placement: .navigation) {
-                let strings = SettingsNavigationStrings.localized(l10n.language)
-                Button {
-                    router.goBack(isPageVisible: isPageVisible)
-                } label: {
-                    Label(strings.back, systemImage: "chevron.backward")
-                }
-                .disabled(!router.canGoBack(isPageVisible: isPageVisible))
-                .help(strings.back)
-
-                Button {
-                    router.goForward(isPageVisible: isPageVisible)
-                } label: {
-                    Label(strings.forward, systemImage: "chevron.forward")
-                }
-                .disabled(!router.canGoForward(isPageVisible: isPageVisible))
-                .help(strings.forward)
-            }
-        }
+        .background(.black)
+        .ignoresSafeArea()
         .frame(minWidth: 772, maxWidth: .infinity, minHeight: 528, maxHeight: .infinity)
         .onAppear {
             ensureVisiblePage()
@@ -226,55 +198,61 @@ struct SettingsView: View {
         }
     }
 
-    /// macOS 27 backs the pinned sidebar search field with a hard top scroll
-    /// edge, so rows fade out cleanly under it. On macOS 26 that effect does
-    /// not render inside split-view sidebars and the pinned field has no
-    /// backing of its own, so rows slid legibly across the placeholder
-    /// (issues #183, #254); there the field lives on a fixed header above the
-    /// list, where rows can never reach it. Earlier systems keep the classic
-    /// opaque sidebar chrome.
-    @ViewBuilder
-    private func sidebar(searchResults: SearchResultsSnapshot) -> some View {
-#if compiler(>=6.2)
-        if #available(macOS 27, *) {
-            sidebarList(searchResults: searchResults)
-                .searchable(text: $searchQuery,
-                            placement: .sidebar,
-                            prompt: l10n.s.settingsSearchPlaceholder)
-                .scrollEdgeEffectStyle(.hard, for: .top)
-        } else if #available(macOS 26, *) {
-            VStack(spacing: 0) {
-                SidebarSearchField(query: $searchQuery, isFocused: $sidebarSearchFocused)
-                sidebarList(searchResults: searchResults)
+    private static let sidebarWidth: CGFloat = 212
+    /// The window's own buttons sit at the start of the top row.
+    private static let windowButtons: CGFloat = 76
+
+    /// On the frame above the panel: the open page as a tab that runs into
+    /// it, and the way back and forward.
+    private var topRow: some View {
+        let strings = SettingsNavigationStrings.localized(l10n.language)
+        let sidebarTitle = sidebarShown ? strings.hideSidebar : strings.showSidebar
+        return HStack(alignment: .bottom, spacing: 0) {
+            HStack(spacing: 0) {
+                Spacer(minLength: Self.windowButtons)
+                NookFrameButton(symbol: "sidebar.left", title: sidebarTitle, action: toggleSidebar)
+                    .keyboardShortcut("s", modifiers: [.control, .command])
             }
-        } else {
-            sidebarList(searchResults: searchResults)
-                .searchable(text: $searchQuery,
-                            placement: .sidebar,
-                            prompt: l10n.s.settingsSearchPlaceholder)
+            .frame(width: sidebarShown ? Self.sidebarWidth - 8 : Self.windowButtons + 34)
+            .padding(.bottom, 4)
+            if let item = sidebarItems.first(where: { $0.id == selectedSidebarItem }) {
+                NookTab(room: SettingsSidebarSupport.room(of: item)) {
+                    Label(item.title, systemImage: item.icon).lineLimit(1)
+                }
+                .padding(.leading, 26)
+                .accessibilityAddTraits(.isHeader)
+            }
+            Spacer(minLength: 12)
+            HStack(spacing: 2) {
+                NookFrameButton(symbol: "chevron.backward", title: strings.back) {
+                    router.goBack(isPageVisible: isPageVisible)
+                }
+                .disabled(!router.canGoBack(isPageVisible: isPageVisible))
+                NookFrameButton(symbol: "chevron.forward", title: strings.forward) {
+                    router.goForward(isPageVisible: isPageVisible)
+                }
+                .disabled(!router.canGoForward(isPageVisible: isPageVisible))
+            }
+            .padding(.trailing, 14)
+            .padding(.bottom, 4)
         }
-#else
-        sidebarList(searchResults: searchResults)
-            .searchable(text: $searchQuery,
-                        placement: .sidebar,
-                        prompt: l10n.s.settingsSearchPlaceholder)
-#endif
+        .frame(height: 42, alignment: .bottom)
+    }
+
+    /// The search field stays above the list, where rows can never reach it.
+    private func sidebar(searchResults: SearchResultsSnapshot) -> some View {
+        VStack(spacing: 0) {
+            SidebarSearchField(query: $searchQuery, isFocused: $sidebarSearchFocused)
+            sidebarList(searchResults: searchResults)
+        }
     }
 
     private var hasSearchQuery: Bool {
         !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// A sidebar dragged shut reports `.detailOnly` here as well.
-    private var sidebarShown: Bool { columnVisibility != .detailOnly }
-
     private func toggleSidebar() {
-        let next: NavigationSplitViewVisibility = sidebarShown ? .detailOnly : .all
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            columnVisibility = next
-        } else {
-            withAnimation { columnVisibility = next }
-        }
+        sidebarShown.toggle()
     }
 
     @ViewBuilder
@@ -288,6 +266,7 @@ struct SettingsView: View {
                 }
             }
             .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
             .onChange(of: sidebarPick) { _, selectedID in routeSidebarPick(selectedID) }
             .onChange(of: activeSearchIndex) { _, index in
                 guard let index, searchResults.items.indices.contains(index) else { return }
@@ -358,7 +337,7 @@ struct SettingsView: View {
                         HStack(spacing: 9) {
                             Image(systemName: item.icon)
                                 .foregroundStyle(selectedID == item.id
-                                    ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
+                                    ? NookFrame.accent(section.room, .dark) : .white.opacity(0.6))
                                 .frame(width: 18)
                             Text(item.title)
                         }
@@ -379,6 +358,7 @@ struct SettingsView: View {
                             .font(.system(size: 9, weight: .semibold))
                             .frame(width: 12)
                         Text(section.title)
+                            .foregroundStyle(NookFrame.accent(section.room, .dark))
                     }
                     .contentShape(Rectangle())
                 }

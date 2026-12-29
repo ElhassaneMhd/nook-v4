@@ -548,24 +548,29 @@ enum UpdateFeatureTests {
             SettingsSidebarItem(id: .page(page), destination: FeatureSettingsDestination(page),
                                 title: "\(page)", icon: "")
         }
-        let groupedRows = SettingsSidebarSupport.featureGroupRows(
-            windowsControls: [pageRow(.windowLayout), pageRow(.autoQuit), pageRow(.quitProtection)]
-                + [SettingsSidebarItem(id: .feature(.scrollInverter),
-                                       destination: AppFeature.scrollInverter.settingsDestination,
-                                       title: "Scroll", icon: "")],
-            utilities: quickToolRows + [pageRow(.urlCleaner), pageRow(.keyDebounce),
-                                        pageRow(.superKey), pageRow(.textSnippets),
-                                        pageRow(.radialMenu)])
-        suite.expect(groupedRows.windowsDock.map(\.id) == [.page(.windowLayout), .page(.autoQuit)]
-                && groupedRows.mouseKeyboard.map(\.id) == [
-                    .page(.quitProtection), .feature(.scrollInverter), .page(.keyDebounce),
-                    .page(.superKey), .page(.textSnippets)]
-                && groupedRows.files.map(\.id) == [.page(.urlCleaner)]
-                && groupedRows.sound.map(\.id) == [.feature(.micMute)]
-                && groupedRows.utilities.map(\.id) == [
-                    .feature(.quickLauncher), .feature(.scratchpad), .feature(.cleaningMode),
-                    .page(.radialMenu)],
-               "sidebar rows follow the Features page groups and other utilities stay put")
+        let everyRow = AppFeature.allCases.map {
+            SettingsSidebarItem(id: .feature($0), destination: $0.settingsDestination, title: $0.rawValue, icon: "")
+        } + [pageRow(.general), pageRow(.features), pageRow(.notch), pageRow(.monitor), pageRow(.radialMenu),
+             pageRow(.shelf), pageRow(.shortcuts), pageRow(.about), menuBarRow]
+        let roomSections = SettingsSidebarSupport.roomSections(
+            everyRow, essentials: "Nook", app: "App", title: \.rawValue)
+        suite.expect(roomSections.map(\.title) == ["Nook", "now", "keep", "play", "desk", "mac", "App"],
+               "Settings lists Nook first, then the island's rooms in their order, then the app")
+        suite.expect(roomSections.flatMap(\.items).count == everyRow.count
+                && Set(roomSections.flatMap(\.items).map(\.id)) == Set(everyRow.map(\.id)),
+               "grouping by room neither drops nor repeats a row")
+        suite.expect(roomSections.allSatisfy { section in
+            section.room == nil || section.items.allSatisfy { SettingsSidebarSupport.room(of: $0) == section.room }
+        } && SettingsSidebarSupport.room(of: pageRow(.monitor)) == .mac
+            && SettingsSidebarSupport.room(of: pageRow(.shelf)) == .keep
+            && SettingsSidebarSupport.room(of: pageRow(.general)) == nil,
+               "a page without a tool of its own sits in the room of its tools")
+        suite.expect(SettingsSidebarSupport.roomSections([pageRow(.general)], essentials: "Nook", app: "App",
+                                                         title: \.rawValue).map(\.title) == ["Nook"],
+               "a room with nothing installed has no heading")
+        suite.expect(NotchFeaturePages.pages.allSatisfy { page in
+            NotchFeaturePages.features(page).allSatisfy { $0.room == page.room }
+        }, "a feature sits in the same room in the island and in Settings")
         let scratchpadOnlyRows = SettingsSidebarSupport.items(
             page: .quickTools, title: "Quick panel", icon: "wand.and.rays",
             preferredFeatures: quickToolFeatures, includePage: false,

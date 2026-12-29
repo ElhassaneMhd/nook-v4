@@ -86,8 +86,7 @@ enum SettingsDirectory {
         .energy, .mouse, .switcher, .dock, .clipboard, .cutPaste, .quickTools, .screenshot,
     ]
 
-    /// Keep the directory's destinations, but show the most useful groups
-    /// first and separate everyday controls from the longer tool list.
+    /// The directory's destinations, grouped by the room each one belongs to.
     static func sidebarSections(_ s: Strings,
                                 language: AppLanguage,
                                 superKeySource: SuperKeySource = SuperKeyService.shared.source,
@@ -132,49 +131,12 @@ enum SettingsDirectory {
                 guard !items.isEmpty else { return nil }
                 return SettingsSidebarSection(id: index, title: section.title, items: items)
             }
-        guard let essentials = grouped.first(where: { $0.id == 0 }) else { return grouped }
-        let categories = FeatureStrings.settingsCategories(language)
-        // Monitor keeps its tool rows, such as Fan Control, beside it.
-        let core = essentials.items.filter { item in
-            switch item.id {
-            case .page(.general), .page(.features),
-                 .setting(.panelConfiguration): return true
-            default: return item.destination.page == .monitor
-            }
-        }
-        // The companion lives in the island, and its settings in a tab of the
-        // island's page rather than a row of their own.
-        let islandPages: Set<SettingsSidebarItem.ID> = [.page(.notch)]
-        let island = grouped.first(where: { $0.id == 4 })?.items.filter {
-            islandPages.contains($0.id)
-        } ?? []
-        let sound: [SettingsSidebarItem] = essentials.items.filter { item in
-            item.destination.page == .general
-                && item.destination.sectionAnchor != nil
-                && item.destination.sectionAnchor != .panelConfiguration
-        }
-        let energy: [SettingsSidebarItem] = essentials.items.filter {
-            $0.destination.page == .energy
-        }
-        func rows(_ id: Int) -> [SettingsSidebarItem] {
-            grouped.first(where: { $0.id == id })?.items ?? []
-        }
-        let byGroup = SettingsSidebarSupport.featureGroupRows(
-            windowsControls: rows(1), utilities: rows(4).filter {
-                !islandPages.contains($0.id) && $0.id != .page(.notchMascot)
-            })
-        let featured = [
-            SettingsSidebarSection(id: 0, title: categories.essentials,
-                                   items: Array(core.prefix(3)) + island + Array(core.dropFirst(3))),
-            SettingsSidebarSection(id: 4, title: categories.utilities, items: byGroup.utilities),
-            SettingsSidebarSection(id: 6, title: hub.groupSound, items: sound + byGroup.sound),
-            SettingsSidebarSection(id: 7, title: hub.groupEnergyDisplay, items: energy),
-            SettingsSidebarSection(id: 1, title: hub.groupWindowsDock, items: byGroup.windowsDock),
-            SettingsSidebarSection(id: 8, title: hub.groupMouseKeyboard, items: byGroup.mouseKeyboard),
-            SettingsSidebarSection(id: 2, title: categories.files, items: rows(2) + byGroup.files),
-        ]
-        let remaining = grouped.filter { ![0, 1, 2, 4].contains($0.id) }
-        return [featured[0]] + featured.dropFirst().filter { !$0.items.isEmpty } + remaining
+        // The companion's settings are a tab of the island's page.
+        let rows = grouped.flatMap(\.items).filter { $0.id != .page(.notchMascot) }
+        let rooms = FeatureStrings.notchRooms(language)
+        return SettingsSidebarSupport.roomSections(
+            rows, essentials: FeatureStrings.settingsCategories(language).essentials,
+            app: grouped.last?.title ?? "", title: rooms.title)
     }
 
     static func sidebarItems(_ s: Strings,
