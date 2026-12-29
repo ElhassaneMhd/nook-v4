@@ -139,6 +139,7 @@ final class ScreenshotQuickPreviewController {
             backing: .buffered,
             defer: false)
         panel.contentViewController = host
+        panel.appearance = NSAppearance(named: .darkAqua)
         panel.isReleasedWhenClosed = false
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -745,13 +746,13 @@ private struct ScreenshotQuickPreviewView: View {
                    showingLink: model.sharedRecord != nil).height)
         .background {
             if !embedded {
-                RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.regularMaterial)
+                RoundedRectangle(cornerRadius: NookFrame.radius, style: .continuous).fill(.black)
             }
         }
         .overlay {
             if !embedded {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+                RoundedRectangle(cornerRadius: NookFrame.radius, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
             }
         }
         .onHover(perform: previewHoverChanged)
@@ -824,7 +825,7 @@ private struct ScreenshotQuickPreviewView: View {
         }
         .modifier(ScreenshotPreviewActionStyle(embedded: embedded))
         .controlSize(.small)
-        .tint(.accentColor)
+        .tint(NookFrame.capture)
         .screenshotSafeHelp(L10n.shared.s.qrResultTitle)
         .accessibilityLabel(L10n.shared.s.qrResultTitle)
     }

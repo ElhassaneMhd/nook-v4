@@ -975,6 +975,8 @@ private final class ScreenshotOverlayPanel: OverlayPanel {
         isReleasedWhenClosed = false
         isOpaque = frozenImage != nil
         backgroundColor = frozenImage == nil ? .clear : .black
+        // Its bars are black, so what is on them is drawn for the dark.
+        appearance = NSAppearance(named: .darkAqua)
         hasShadow = false
         // A frame change on this visible shielding window is scaled by the
         // window server around the window's centre. The dim, and the still
@@ -1545,9 +1547,9 @@ private final class ScreenshotOverlayView: NSView {
         context.saveGState()
         context.setShadow(offset: .zero,
                           blur: 9,
-                          color: CGColor(srgbRed: 0.18, green: 0.55, blue: 1, alpha: 0.55))
+                          color: NookFrame.captureNS.withAlphaComponent(0.45).cgColor)
         context.addPath(outer)
-        context.setStrokeColor(CGColor(srgbRed: 0.18, green: 0.55, blue: 1, alpha: 0.98))
+        context.setStrokeColor(NookFrame.captureNS.cgColor)
         context.setLineWidth(3)
         context.strokePath()
         context.restoreGState()
@@ -1568,10 +1570,10 @@ private final class ScreenshotOverlayView: NSView {
                           cornerHeight: 9,
                           transform: nil)
         context.addPath(path)
-        context.setFillColor(CGColor(srgbRed: 0.35, green: 0.62, blue: 1, alpha: 0.14))
+        context.setFillColor(NookFrame.captureNS.withAlphaComponent(0.14).cgColor)
         context.fillPath()
         context.addPath(path)
-        context.setStrokeColor(CGColor(srgbRed: 0.35, green: 0.62, blue: 1, alpha: 0.95))
+        context.setStrokeColor(NookFrame.captureNS.withAlphaComponent(0.95).cgColor)
         context.setLineWidth(2.5)
         context.strokePath()
     }
@@ -1873,9 +1875,7 @@ private struct FullScreenCaptureButton: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.primary)
-        .background(CaptureChromeBackdrop(
-            material: .regularMaterial,
-            shape: Capsule(style: .continuous)))
+        .background(CaptureChromeBackdrop(shape: Capsule(style: .continuous)))
         .overlay {
             Capsule(style: .continuous)
                 .strokeBorder(Color.primary.opacity(isHovered ? 0.34 : 0.12),
@@ -1893,34 +1893,12 @@ private struct FullScreenCaptureButton: View {
     }
 }
 
-/// The backing plate the capture chrome draws behind its text.
-///
-/// The shared `HUDBackdrop` cannot serve here: its material blends with what
-/// sits behind the window, and this chrome lives inside the overlay window,
-/// which is opaque while it shows the frozen still. Blending there would read
-/// the live desktop instead of the still the person is aiming at. The plate is
-/// the part that fixes contrast anyway, so keep the material these panels
-/// already draw and add only the plate over it.
+/// Black like the island. The controls on it are always drawn for a dark
+/// surface, whatever is on the screen behind them.
 private struct CaptureChromeBackdrop<S: Shape>: View {
-    let material: Material
     let shape: S
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    /// Reduced transparency already gives an opaque material, so the plate
-    /// steps aside; otherwise it carries the same calibration the shared
-    /// backdrop documents.
-    private var plateOpacity: Double {
-        guard !reduceTransparency else { return 0 }
-        return HUDBackdrop.plateOpacity(dark: colorScheme == .dark)
-    }
-
-    var body: some View {
-        shape.fill(material)
-            .overlay(shape.fill(colorScheme == .dark ? Color.black : Color.white)
-                        .opacity(plateOpacity))
-    }
+    var body: some View { shape.fill(.black) }
 }
 
 private struct CaptureGuideView: View {
@@ -1990,9 +1968,7 @@ private struct CaptureGuideView: View {
         }
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CaptureChromeBackdrop(
-            material: .regularMaterial,
-            shape: RoundedRectangle(cornerRadius: 16, style: .continuous)))
+        .background(CaptureChromeBackdrop(shape: RoundedRectangle(cornerRadius: 16, style: .continuous)))
         .overlay {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
@@ -2087,8 +2063,7 @@ private struct UnifiedCaptureGuideContent: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 30)
-        .background(CaptureChromeBackdrop(material: .ultraThinMaterial,
-                                          shape: Capsule(style: .continuous)))
+        .background(CaptureChromeBackdrop(shape: Capsule(style: .continuous)))
         .overlay {
             Capsule(style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
@@ -2106,9 +2081,7 @@ private struct UnifiedCaptureGuideContent: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 10)
         .frame(height: options.showsCaptureMenu ? 56 : 30)
-        .background(CaptureChromeBackdrop(
-            material: .regularMaterial,
-            shape: RoundedRectangle(cornerRadius: 14, style: .continuous)))
+        .background(CaptureChromeBackdrop(shape: RoundedRectangle(cornerRadius: 14, style: .continuous)))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
@@ -2123,9 +2096,7 @@ private struct UnifiedCaptureGuideContent: View {
             }
         }
         .padding(4)
-        .background(CaptureChromeBackdrop(
-            material: .regularMaterial,
-            shape: RoundedRectangle(cornerRadius: 14, style: .continuous)))
+        .background(CaptureChromeBackdrop(shape: RoundedRectangle(cornerRadius: 14, style: .continuous)))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
@@ -2147,9 +2118,9 @@ private struct UnifiedCaptureGuideContent: View {
                 HStack(spacing: 6) {
                     Text(tool.shortcutKey)
                         .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .foregroundStyle(selected ? Color.white : Color.primary)
+                        .foregroundStyle(selected ? Color.black : Color.primary)
                         .frame(width: 19, height: 19)
-                        .background(selected ? Color.accentColor : Color.primary.opacity(0.11),
+                        .background(selected ? NookFrame.capture : Color.primary.opacity(0.11),
                                     in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                     Image(systemName: tool.systemImageName)
                         .font(.system(size: 13, weight: .semibold))
@@ -2162,12 +2133,12 @@ private struct UnifiedCaptureGuideContent: View {
             }
             .foregroundStyle(selected ? Color.primary : Color.primary.opacity(0.78))
             .frame(width: 116, height: 48)
-            .background(selected ? Color.accentColor.opacity(0.16)
+            .background(selected ? NookFrame.capture.opacity(0.16)
                         : Color.primary.opacity(hovered ? 0.08 : 0.035),
                         in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.accentColor.opacity(selected ? 0.48 : 0), lineWidth: 1)
+                    .strokeBorder(NookFrame.capture.opacity(selected ? 0.48 : 0), lineWidth: 1)
             }
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
@@ -2243,8 +2214,7 @@ private struct RecorderSelectionAudioControls: View {
         .buttonStyle(.bordered)
         .controlSize(.small)
         .padding(4)
-        .background(CaptureChromeBackdrop(material: .regularMaterial,
-                                          shape: Capsule(style: .continuous)))
+        .background(CaptureChromeBackdrop(shape: Capsule(style: .continuous)))
         .overlay {
             Capsule(style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)

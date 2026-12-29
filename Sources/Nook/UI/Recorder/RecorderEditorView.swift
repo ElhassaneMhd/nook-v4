@@ -38,8 +38,9 @@ struct RecorderEditorView: View {
             topBand
             HStack(spacing: 0) {
                 stage
-                Divider().opacity(0.5)
                 RecorderInspector(model: model)
+                    .nookPanel()
+                    .padding(.trailing, NookFrame.inset)
             }
             bottomBand
         }
@@ -150,7 +151,7 @@ struct RecorderEditorView: View {
                 controller.save()
             }
             .menuStyle(.button)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(NookMainButtonStyle())
             .disabled(model.isExporting)
             .screenshotSafeHelp("⌘S")
             .fixedSize()
@@ -159,8 +160,6 @@ struct RecorderEditorView: View {
         .padding(.leading, 76)
         .padding(.trailing, 14)
         .frame(height: 54)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .bottom) { Divider().opacity(0.45) }
     }
 
     private var shareMenu: some View {
@@ -206,12 +205,7 @@ struct RecorderEditorView: View {
                 .font(.system(size: 12, weight: .medium))
                 .padding(.horizontal, 9)
                 .frame(height: 30)
-                .background(Color.white.opacity(0.055),
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
-                }
+                .background(.white.opacity(0.10), in: Capsule())
         }
         .menuStyle(.borderlessButton)
         .disabled(model.isUpdatingPreset)
@@ -221,8 +215,8 @@ struct RecorderEditorView: View {
     private var stage: some View {
         GeometryReader { proxy in
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.black.opacity(0.72))
+                RoundedRectangle(cornerRadius: NookFrame.radius, style: .continuous)
+                    .fill(NookFrame.panel(.dark))
                 PlayerSurface(player: model.player)
                 if model.isAimingZoom {
                     // Aiming is a single click on the picture, and the overlay
@@ -249,15 +243,10 @@ struct RecorderEditorView: View {
                     blurPicker(in: proxy.size)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
-            }
+            .clipShape(RoundedRectangle(cornerRadius: NookFrame.radius, style: .continuous))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        .padding(.horizontal, NookFrame.inset)
         .onTapGesture {
             guard !model.isAimingZoom, !model.isPickingBlurArea else { return }
             // Clicking the picture puts a selected zoom or blur down before it
@@ -297,9 +286,9 @@ struct RecorderEditorView: View {
                 )
             if let draft = blurDraft {
                 Rectangle()
-                    .fill(Color.teal.opacity(0.22))
+                    .fill(NookFrame.capture.opacity(0.22))
                     .overlay {
-                        Rectangle().strokeBorder(Color.teal, lineWidth: 1.5)
+                        Rectangle().strokeBorder(NookFrame.capture, lineWidth: 1.5)
                     }
                     .frame(width: draft.width, height: draft.height)
                     .offset(x: draft.minX, y: draft.minY)
@@ -374,8 +363,6 @@ struct RecorderEditorView: View {
         .padding(.horizontal, 18)
         .padding(.top, 10)
         .padding(.bottom, 16)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .top) { Divider().opacity(0.45) }
     }
 
     private func timelineRow<Content: View>(
@@ -479,13 +466,7 @@ struct RecorderEditorView: View {
     // MARK: - Surfaces
 
     private var stageBackground: some View {
-        Rectangle()
-            .fill(Color(white: 0.115))
-            .overlay {
-                LinearGradient(colors: [Color.white.opacity(0.035), .clear],
-                               startPoint: .top, endPoint: .bottom)
-            }
-            .ignoresSafeArea()
+        Color.black.ignoresSafeArea()
     }
 
     /// Saving keeps the picture visible: a scrim over the whole editor says
@@ -520,7 +501,7 @@ struct RecorderEditorView: View {
             Button(strings.cancelButton) { model.cancelExport() }
                 .buttonStyle(.borderless)
                 .font(.system(size: 11))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(NookFrame.capture)
                 .fixedSize()
         }
         .padding(.horizontal, 12)
@@ -734,13 +715,8 @@ private struct RecorderToolbarButtonStyle: ButtonStyle {
             .foregroundStyle(destructive ? Color.red : Color.primary)
             .padding(.horizontal, compact ? 0 : 10)
             .frame(width: compact ? 30 : nil, height: 30)
-            .background(Color.white.opacity(configuration.isPressed ? 0.11 : 0.055),
-                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color.white.opacity(configuration.isPressed ? 0.15 : 0.08),
-                                  lineWidth: 1)
-            }
+            .background(.white.opacity(compact ? 0 : configuration.isPressed ? 0.18 : 0.10), in: Capsule())
+            .opacity(compact && configuration.isPressed ? 0.6 : 1)
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
@@ -879,7 +855,7 @@ private struct Filmstrip: View {
                     .offset(x: endX)
                     .allowsHitTesting(false)
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color.accentColor.opacity(0.9), lineWidth: 2)
+                    .strokeBorder(NookFrame.capture.opacity(0.9), lineWidth: 2)
                     .frame(width: endX - startX)
                     .offset(x: startX)
                     .allowsHitTesting(false)
@@ -916,7 +892,7 @@ private struct Filmstrip: View {
 
     private func handle(height: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(Color.accentColor)
+            .fill(NookFrame.capture)
             .frame(width: handleWidth, height: height)
             .overlay {
                 RoundedRectangle(cornerRadius: 1.5, style: .continuous)

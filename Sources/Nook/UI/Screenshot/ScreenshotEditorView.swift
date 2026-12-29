@@ -61,6 +61,8 @@ struct ScreenshotEditorView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { railColumnHeight = $0 }
                     .padding(.leading, 10)
                     canvasArea
+                        .nookPanel()
+                        .padding(.trailing, NookFrame.inset)
                 }
                 .padding(.top, 6)
                 bottomRow
@@ -104,14 +106,9 @@ struct ScreenshotEditorView: View {
 
     // MARK: - Artboard
 
-    /// Dark canvas surface shared by the editor chrome.
+    /// The black frame the tools sit on. The capture has the inset panel.
     private var artboard: some View {
-        Rectangle()
-            .fill(Color(white: 0.115))
-            .overlay {
-                LinearGradient(colors: [Color.white.opacity(0.035), .clear],
-                               startPoint: .top, endPoint: .bottom)
-            }
+        Color.black
             .allowsHitTesting(false)
             .ignoresSafeArea()
     }
@@ -651,7 +648,7 @@ struct ScreenshotEditorView: View {
                             in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(Color.accentColor.opacity(0.7), lineWidth: 1)
+                        .strokeBorder(NookFrame.capture.opacity(0.7), lineWidth: 1)
                 )
                 .offset(x: (annotation.rect.minX + pad) * zoom - 6,
                         y: (annotation.rect.minY + pad) * zoom - 3)
@@ -703,9 +700,9 @@ struct ScreenshotEditorView: View {
                     .background(
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
                             .fill(toolOptionsShown
-                                    ? Color.accentColor.opacity(0.22) : .clear)
+                                    ? NookFrame.capture.opacity(0.22) : .clear)
                     )
-                    .foregroundStyle(toolOptionsShown ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(toolOptionsShown ? NookFrame.capture : Color.secondary)
                     .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
             .buttonStyle(.borderless)
@@ -719,12 +716,6 @@ struct ScreenshotEditorView: View {
             }
         }
         .padding(5)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.18), radius: 16, y: 5)
     }
 
     private func selectTool(_ tool: ScreenshotSupport.Tool) {
@@ -750,7 +741,7 @@ struct ScreenshotEditorView: View {
                     Text(shortcutLabel)
                         .font(.system(size: 8, weight: .bold, design: .rounded))
                         .fixedSize()
-                        .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
+                        .foregroundStyle(isActive ? NookFrame.capture : Color.secondary)
                         .padding(2)
                         .opacity(isHovered || isActive ? 0.9 : 0.55)
                 }
@@ -758,10 +749,10 @@ struct ScreenshotEditorView: View {
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .fill(isActive
-                            ? Color.accentColor.opacity(0.22)
+                            ? NookFrame.capture.opacity(0.22)
                             : isHovered ? Color.primary.opacity(0.08) : .clear)
             )
-            .foregroundStyle(isActive ? Color.accentColor : Color.primary.opacity(0.85))
+            .foregroundStyle(isActive ? NookFrame.capture : Color.primary.opacity(0.85))
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .scaleEffect(isHovered && !isActive ? 1.06 : 1)
         }
@@ -793,9 +784,9 @@ struct ScreenshotEditorView: View {
                 .frame(width: 33, height: height)
                 .background(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(holdsActive ? Color.accentColor.opacity(0.22) : .clear)
+                        .fill(holdsActive ? NookFrame.capture.opacity(0.22) : .clear)
                 )
-                .foregroundStyle(holdsActive ? Color.accentColor : Color.secondary)
+                .foregroundStyle(holdsActive ? NookFrame.capture : Color.secondary)
                 .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         // A borderless menu draws its label as a small pop-up button; a
@@ -819,7 +810,7 @@ struct ScreenshotEditorView: View {
                 .frame(width: 24, height: 24)
         }
         .buttonStyle(.borderless)
-        .tint(.accentColor)
+        .tint(NookFrame.capture)
         .screenshotSafeHelp(l10n.s.qrResultTitle)
         .accessibilityLabel(l10n.s.qrResultTitle)
     }
@@ -943,17 +934,11 @@ struct ScreenshotEditorView: View {
                 commitEditingTextIfNeeded()
                 controller.copyToClipboard()
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(NookMainButtonStyle())
             .screenshotSafeHelp("⏎")
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 6)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.16), radius: 14, y: 4)
     }
 
     private var shareMenu: some View {
@@ -1144,7 +1129,7 @@ struct ScreenshotEditorView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule(style: .continuous))
+        .background(NookFrame.panel(.dark), in: Capsule(style: .continuous))
         .shadow(color: .black.opacity(0.16), radius: 12, y: 3)
     }
 
@@ -1214,7 +1199,7 @@ struct ScreenshotEditorView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule(style: .continuous))
+        .background(NookFrame.panel(.dark), in: Capsule(style: .continuous))
         .overlay(
             Capsule(style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
@@ -1295,12 +1280,12 @@ struct ScreenshotEditorView: View {
             Button(strings.cropApply) {
                 model.applyCrop()
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(NookMainButtonStyle())
             .screenshotSafeHelp("⏎")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule(style: .continuous))
+        .background(NookFrame.panel(.dark), in: Capsule(style: .continuous))
         .shadow(color: .black.opacity(0.16), radius: 12, y: 3)
     }
 
@@ -1343,12 +1328,12 @@ struct ScreenshotEditorView: View {
             model.stroke = stroke
         } label: {
             Capsule()
-                .fill(selected ? Color.accentColor : Color.primary.opacity(0.6))
+                .fill(selected ? NookFrame.capture : Color.primary.opacity(0.6))
                 .frame(width: 15, height: height)
                 .frame(width: 25, height: 24)
                 .background(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(selected ? Color.accentColor.opacity(0.18) : .clear)
+                        .fill(selected ? NookFrame.capture.opacity(0.18) : .clear)
                 )
         }
         .buttonStyle(.borderless)
@@ -1431,9 +1416,9 @@ struct ScreenshotEditorView: View {
             .frame(height: 24)
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(model.blurTextOnly ? Color.accentColor.opacity(0.20) : .clear)
+                    .fill(model.blurTextOnly ? NookFrame.capture.opacity(0.20) : .clear)
             )
-            .foregroundStyle(model.blurTextOnly ? Color.accentColor : Color.primary.opacity(0.65))
+            .foregroundStyle(model.blurTextOnly ? NookFrame.capture : Color.primary.opacity(0.65))
             .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
         .buttonStyle(.borderless)
@@ -1536,10 +1521,10 @@ struct ScreenshotEditorView: View {
                 .background(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(model.annotationShadowsEnabled
-                                ? Color.accentColor.opacity(0.20) : .clear)
+                                ? NookFrame.capture.opacity(0.20) : .clear)
                 )
                 .foregroundStyle(model.annotationShadowsEnabled
-                                    ? Color.accentColor : Color.primary.opacity(0.65))
+                                    ? NookFrame.capture : Color.primary.opacity(0.65))
                 .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
         .buttonStyle(.borderless)
@@ -1604,10 +1589,10 @@ struct ScreenshotEditorView: View {
         return HStack(spacing: 6) {
             Image(systemName: "signature")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(active ? Color.accentColor : Color.primary.opacity(0.85))
+                .foregroundStyle(active ? NookFrame.capture : Color.primary.opacity(0.85))
             Text(strings.watermarkLabel)
                 .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(active ? Color.accentColor : Color.secondary)
+                .foregroundStyle(active ? NookFrame.capture : Color.secondary)
         }
         .padding(.horizontal, 7)
         .frame(height: 24)
@@ -1648,7 +1633,7 @@ struct ScreenshotEditorView: View {
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 6)
-        .background(.regularMaterial, in: Capsule(style: .continuous))
+        .background(NookFrame.panel(.dark), in: Capsule(style: .continuous))
         .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
     }
 
@@ -1674,7 +1659,7 @@ struct ScreenshotEditorView: View {
             }
         }
         .padding(4)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(NookFrame.panel(.dark), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
         .screenshotSafeHelp("⌃ scroll · ⌘+ ⌘-")
     }
@@ -1686,7 +1671,7 @@ struct ScreenshotEditorView: View {
         Button(action: action) {
             label()
                 .frame(width: 30, height: 20)
-                .background(active ? Color.accentColor : .clear,
+                .background(active ? NookFrame.capture : .clear,
                             in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .foregroundStyle(active ? Color.white : Color.primary.opacity(0.85))
                 .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
