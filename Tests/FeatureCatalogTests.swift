@@ -818,7 +818,7 @@ enum FeatureCatalogTests {
         let purposeStepSource = onboardingFeatureSource
             .components(separatedBy: "private struct PurposeStep: View {").dropFirst().first ?? ""
         let compactPurposeBody = compactMember("var body: some View {", in: purposeStepSource)
-        suite.expect(compactPurposeBody.contains("ForEach(FeatureGroup.allCases")
+        suite.expect(compactPurposeBody.contains("ForEach([nil]+NotchRoom.allCases")
                 && !compactPurposeBody.contains("LazyVStack("),
                "the onboarding feature picker measures its cards eagerly instead of estimating their height during scrolling")
         // A lazy stack on the Monitor page re-measures and re-anchors its rows

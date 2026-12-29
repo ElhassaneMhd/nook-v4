@@ -787,7 +787,7 @@ extension Strings {
         obStatusRecheck: "Torna a comprovar-ho",
         obStepDoneTitle: "Tot a punt!",
         obStepDoneBody: "El Nook ja té cura del Mac.",
-        obDoneHint: "Busca el forat negre a la barra de menús, a la part superior dreta de la pantalla.",
+        obDoneHint: "Busca la icona de Nook a la barra de menús, a la part superior dreta de la pantalla.",
         obWhatsNewTitle: "Novetats d’aquesta versió",
         obWhatsNewFallback: "Aquesta actualització inclou les darreres correccions i millores.",
         obLanguageUpdateTitle: "Ara en el teu idioma",

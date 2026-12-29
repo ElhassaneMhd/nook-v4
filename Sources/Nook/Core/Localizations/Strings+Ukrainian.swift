@@ -724,7 +724,7 @@ extension Strings {
         obStatusRecheck: "Перевірити знову",
         obStepDoneTitle: "Усе готово!",
         obStepDoneBody: "Nook вже дбає про ваш Mac.",
-        obDoneHint: "Шукайте чорну діру на смузі меню, у правому верхньому куті екрана.",
+        obDoneHint: "Шукайте іконку Nook на смузі меню, у правому верхньому куті екрана.",
         obWhatsNewTitle: "Що нового в цій версії",
         obWhatsNewFallback: "В це оновлення ввійшли останні виправлення та вдосконалення.",
         obLanguageUpdateTitle: "Тепер вашою мовою",

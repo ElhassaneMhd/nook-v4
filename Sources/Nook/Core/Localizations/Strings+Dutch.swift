@@ -744,7 +744,7 @@ extension Strings {
         obStatusRecheck: "Controleer opnieuw",
         obStepDoneTitle: "Alles gereed!",
         obStepDoneBody: "Nook zorgt al voor je Mac.",
-        obDoneHint: "Zoek het zwarte gat in de menubalk rechtsboven op het scherm.",
+        obDoneHint: "Zoek het Nook-symbool in de menubalk rechtsboven op het scherm.",
         obWhatsNewTitle: "Nieuw in deze versie",
         obWhatsNewFallback: "Deze update bevat de nieuwste oplossingen en verbeteringen.",
         obLanguageUpdateTitle: "Nu in jouw taal",
