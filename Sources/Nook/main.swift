@@ -35,6 +35,9 @@ if CommandLine.arguments.contains(UpkeepRemovalProbe.flag) { UpkeepRemovalProbe.
 if let index = CommandLine.arguments.firstIndex(of: NotchRoomsProbe.flag), CommandLine.arguments.indices.contains(index + 1) {
     NotchRoomsProbe.runAndExit(folder: CommandLine.arguments[index + 1])
 }
+if let index = CommandLine.arguments.firstIndex(of: WindowPicturesProbe.flag), CommandLine.arguments.indices.contains(index + 1) {
+    WindowPicturesProbe.runAndExit(folder: CommandLine.arguments[index + 1])
+}
 if NotchPresentationProbe.isRequested(by: CommandLine.arguments) {
     NotchPresentationProbe.runAndExit()
 }

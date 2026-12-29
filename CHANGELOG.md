@@ -23,6 +23,11 @@ All notable changes to this project are documented here. The format follows
 - Halo: hold Option-H for a ring of island pages around the pointer, point at one and let go to open it. Tap the shortcut to keep the ring open and click a page. Choose the shortcut and up to eight pages in Island settings.
 
 ### Changed
+- Settings, the menu bar panel, the welcome, and the capture and recorder windows share the island's look: a black frame with one inset panel.
+- Settings and the welcome list features by room. The open page is a tab in its room's color, and Settings and Quit in the menu bar panel moved to its top row.
+- The menu bar panel is black in Light and Dark.
+- The welcome and the tour show a drawn island that moves through the five rooms, or stays still when Reduce Motion is on.
+- Settings scrolls to the tool you opened it for the first time too.
 - The open island is wider under the compact and spacious sizes, to hold the tabs. A width you set by hand is kept.
 - Pages are grouped by room. The order you chose holds inside each one.
 - Changing tabs or pages no longer slides the whole island sideways. The new page appears at once and the tabs stay still.

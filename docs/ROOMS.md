@@ -21,6 +21,15 @@ Nook's own layout. The island is one black frame around the camera with an inset
 - Tabs with no room for their names show their symbols. Without room beside the camera, the row moves below it.
 - A width set by hand is kept.
 
+## Windows
+
+- Every window has the island's black frame and one inset panel. `NookFrame` holds the measures and colors.
+- Settings and the welcome list features by room. `AppFeature.room` decides the room, and a test keeps it equal to the island's.
+- The menu bar panel is black in every appearance. Settings and the welcome follow Light and Dark inside the panel.
+- The capture and recorder windows use Keep's color.
+- `NookIslandArt` draws the picture in the welcome and the tour. No picture files ship for them.
+- `Nook --window-pictures <folder>` in a development build saves a picture of each window.
+
 ## Stages
 
 1. The frame, the rooms and the pages Nook already has.
@@ -29,6 +38,6 @@ Nook's own layout. The island is one black frame around the camera with an inset
 4. Mac upkeep: quit apps, cleaning mode, cleaner, uninstaller, Homebrew, app updates, radial menu, wallpaper, stop a process, open ports. (10 features)
 5. Settings, the menu bar panel, welcome, capture and recorder windows in the same look, and new artwork.
 
-Stages 1 to 4 are done, so every feature has its page.
+All five stages are done.
 
 Every feature that returns starts turned off. Anything that removes files lists them first and moves them to the Trash. Emptying the Trash is permanent and asks again. A cleaning schedule, if you set one, moves only the safe finds and skips the list.
