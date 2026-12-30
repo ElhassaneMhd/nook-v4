@@ -129,7 +129,9 @@ private extension PanelSectionID {
         case .power: return text.sectionPower
         case .fanControl: return text.sectionFanControl
         case .utilities: return text.sectionUtilities
+        case .controls: return text.sectionControls
         case .toggles: return text.sectionToggles
+        case .wallpaper: return FeatureStrings.wallpaper(L10n.shared.language).panelDescription
         }
     }
 }
@@ -292,10 +294,9 @@ private struct MenuBarPanelMiniature: View {
             // what the real panel is made of.
             bubble.fill(Color(nsColor: .windowBackgroundColor))
                 .shadow(color: Color.black.opacity(colorScheme == .light ? 0.16 : 0.5), radius: 10, y: 5)
-            bubble.fill(.regularMaterial)
-            bubble.fill(PanelSurface.baseFill(for: colorScheme))
-            bubble.stroke(PanelSurface.border(for: colorScheme), lineWidth: 0.7)
+            bubble.fill(.black)
         }
+        .environment(\.colorScheme, .dark)
     }
 
     private var tabStrip: some View {

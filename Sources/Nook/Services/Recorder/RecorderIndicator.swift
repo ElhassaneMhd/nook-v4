@@ -179,7 +179,7 @@ final class RecorderIndicator {
                               cornerHeight: body.height / 2,
                               transform: nil)
             context.addPath(path)
-            context.setFillColor(CGColor(gray: 0.12, alpha: 0.94))
+            context.setFillColor(CGColor(gray: 0, alpha: 1))
             context.fillPath()
             context.addPath(path)
             context.setStrokeColor(CGColor(gray: 1, alpha: 0.18))

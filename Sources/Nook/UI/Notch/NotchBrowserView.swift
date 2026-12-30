@@ -22,6 +22,10 @@ struct NotchBrowserView: View {
                     .disabled(!browser.canGoForward)
                     .opacity(browser.canGoForward ? 1 : 0.4)
                 field.padding(.horizontal, 4)
+                if browser.youTubeVideo != nil {
+                    NotchIconButton(symbol: "play.rectangle", title: FeatureStrings.notchYouTube(l10n.language).playInVideo,
+                                    action: browser.playInVideo)
+                }
                 NotchIconButton(symbol: browser.isLoading ? "xmark" : "arrow.clockwise",
                                 title: browser.isLoading ? l10n.s.uninstallerCancel : text.reload, action: browser.reload)
                     .disabled(browser.url == nil)

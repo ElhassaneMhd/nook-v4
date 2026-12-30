@@ -1514,10 +1514,3 @@ final class SpeakerSliderFeedback {
         play()
     }
 }
-
-/// The raw value of the system-defined event type that carries media and
-/// brightness keys (`NSEvent.EventType.systemDefined`), kept as a plain value
-/// so event-tap callbacks can compare it without AppKit types.
-enum SystemDefinedEvent {
-    static let typeRawValue: UInt32 = 14
-}

@@ -152,6 +152,7 @@ struct QuickTogglesList: View {
         case .keyboardLight: return $showKeyboardLight
         case .micMute: return $showMicMute
         case .emptyTrash: return $showEmptyTrash
+        case .quitAllApps: return $showQuitAllApps
         case .ejectDisks: return $showEjectDisks
         case .hiddenFiles: return $showHiddenFiles
         case .desktopIcons: return $showDesktopIcons
@@ -217,6 +218,17 @@ struct QuickTogglesList: View {
                                     // The confirmation alert opens centered and
                                     // key; the panel stays put behind it.
                                     QuickTogglesService.shared.emptyTrash()
+                                })
+        case .quitAllApps:
+            UtilityActionButton(title: strings.quitAllTitle,
+                                caption: caption(for: item, idle: l10n.s.quitAppsCaption),
+                                systemImage: "xmark.app",
+                                isEditing: editing,
+                                showsDragHandle: true,
+                                visibility: visibilityBinding(item),
+                                shortcutHint: shortcutHint(.quitAll),
+                                action: {
+                                    QuickTogglesService.shared.showQuitApps()
                                 })
         case .ejectDisks:
             // Anything but the plain description is news: nothing to eject,

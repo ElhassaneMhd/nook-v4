@@ -1436,6 +1436,9 @@ enum RecorderFeatureTests {
             let selection = FeatureStrings.commandBar(language).selectionCountFormat
             suite.expect(!selection.hasPrefix("%d"),
                    "the selection count does not put a bare number in front of a noun in \(language.rawValue)")
+            let processes = FeatureStrings.killProcess(language).processCountFormat
+            suite.expect(!processes.hasPrefix("%d"),
+                   "the process count does not put a bare number in front of a noun in \(language.rawValue)")
         }
 
         // A plain sort orders by Unicode scalar, which throws every accented
@@ -1472,6 +1475,7 @@ enum RecorderFeatureTests {
                      "Sources/Nook/Services/Switcher/SwitcherSupport.swift",
                      "Sources/Nook/Services/CommandBar/CommandBarSupport.swift"] {
             let source = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
+            suite.expect(!source.isEmpty, "\(path) reads back for its folding check")
             let code = source.components(separatedBy: "\n")
                 .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
                 .joined(separator: "\n")

@@ -118,30 +118,76 @@ enum StartupGatingTests {
     }
 
     private static func testCommandBarShortcuts(_ suite: TestSuite) {
+        typealias Fixture = UninstallerCommandBarCleanupTests
+        let domain = "com.nook.tests.command-bar-startup.\(UUID())"
+        let defaults = UserDefaults(suiteName: domain)!
+        Fixture.Preferences.standard = defaults
         defer {
+            Fixture.Queue.pending = []
+            Fixture.Feature.available = true
+            Fixture.Preferences.standard = nil
+            defaults.removePersistentDomain(forName: domain)
         }
+        let service = Fixture.Service()
         let shortcut = GlobalShortcut(keyCode: 11, modifiers: [.option, .command])
         let emoji = CommandBarPreferences.emojiBrowserRowID
         let app = CommandBarRowShortcuts.appKey(bundleID: "com.apple.TextEdit", path: "/Applications/TextEdit.app")
         func bind(_ rows: [String: GlobalShortcut]) {
+            defaults.set(CommandBarRowShortcuts.encode(rows), forKey: DefaultsKey.commandBarRowShortcuts)
+            service.syncRowHotkeys()
         }
 
         bind([:])
         bind([app: shortcut])
+        suite.expect(Fixture.Queue.pending.isEmpty && service.panel == nil,
+                     "click-only and direct app shortcuts leave the panel unloaded")
         bind([emoji: shortcut])
         bind([app: shortcut])
+        Fixture.Queue.drain()
+        suite.expect(service.panel == nil, "replacing the emoji shortcut before warm-up leaves the panel unloaded")
         bind([emoji: shortcut])
+        Fixture.Queue.drain()
+        suite.expect(service.panel?.displayedAfterLayout == true,
+                     "the emoji shortcut lays out and draws the panel with the main shortcut off")
 
+        service.panel = nil
+        let existingPanel = service.ensurePanel()
         bind([emoji: shortcut])
+        Fixture.Queue.drain()
+        suite.expect(existingPanel.displayedAfterLayout && existingPanel.displayCount == 1,
+                     "a panel created for an island presentation still prepares for its first window shortcut")
+        existingPanel.isVisible = true
         bind([emoji: shortcut])
+        Fixture.Queue.drain()
+        suite.expect(existingPanel.displayCount == 1, "synchronizing shortcuts does not redraw a visible panel")
 
+        service.panel = nil
         bind([emoji: shortcut])
+        service.rowHotkeys[emoji]?.unregister()
+        Fixture.Queue.drain()
+        suite.expect(service.panel == nil, "releasing registered row keys cancels their queued warm-up")
 
         let mainKey = DefaultsKey.commandBarShortcutEnabled
+        defaults.set(true, forKey: mainKey)
+        _ = service.hotkey.sync(enabled: true, shortcut: shortcut, storageKey: DefaultsKey.commandBarShortcut)
         bind([:])
+        defaults.set(false, forKey: mainKey)
+        Fixture.Queue.drain()
+        suite.expect(service.panel == nil, "turning off the main shortcut cancels its queued warm-up")
+        defaults.set(true, forKey: mainKey)
         bind([:])
+        service.hotkey.unregister()
+        Fixture.Queue.drain()
+        suite.expect(service.panel == nil, "suspending the main shortcut cancels its queued warm-up")
 
+        _ = service.hotkey.sync(enabled: true, shortcut: shortcut, storageKey: DefaultsKey.commandBarShortcut)
         bind([:])
+        Fixture.Feature.available = false
+        Fixture.Queue.drain()
+        suite.expect(service.panel == nil, "uninstalling the Command Bar cancels queued warm-up")
+        Fixture.Feature.available = true
         bind([:])
+        Fixture.Queue.drain()
+        suite.expect(service.panel != nil, "an active main shortcut prepares the panel for typing")
     }
 }

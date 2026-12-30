@@ -52,6 +52,11 @@ enum OverlayPanelTests {
         ]
         for path in surfaces {
             let source = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
+            suite.expect(source.range(of: #"\bOverlayPanel\(contentRect|:\s*OverlayPanel\b"#,
+                                      options: .regularExpression) != nil
+                         && !source.contains("NSPanel(contentRect")
+                         && source.range(of: #"class \w+:\s*NSPanel\b"#, options: .regularExpression) == nil,
+                         "\(path) builds its floating panels as overlays, which window managers do not list")
         }
     }
 }

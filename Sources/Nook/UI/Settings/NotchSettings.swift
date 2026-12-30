@@ -577,7 +577,7 @@ struct NotchSettings: View {
         case .video:
             let media = FeatureStrings.notchMediaPages(l10n.language)
             switchRow("play.rectangle", media.videoTitle, caption: media.videoCaption, isOn: $videoEnabled)
-        case .mixer, .system, .tools:
+        case .mixer, .system, .tools, .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display, .upkeep:
             EmptyView()
         }
     }
@@ -912,7 +912,7 @@ struct NotchSettings: View {
     /// The one feature a page needs; Captures and System accept any of several.
     private func moduleFeature(_ module: NotchModule) -> AppFeature? {
         switch module {
-        case .controls, .music, .captures, .system, .browser, .video: return nil
+        case .controls, .music, .captures, .system, .browser, .video, .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display, .upkeep: return nil
         case .mixer: return .mixer
         case .clipboard: return .clipboardHistory
         case .files: return .shelf

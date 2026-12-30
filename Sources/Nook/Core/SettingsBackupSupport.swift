@@ -280,8 +280,12 @@ enum SettingsBackupSupport {
         var settings = source
         let scope = DefaultsKey.dockPreviewAppScope
         let apps = DefaultsKey.dockPreviewSelectedApps
-        settings.removeValue(forKey: scope)
-        settings.removeValue(forKey: apps)
+        if (settings[scope] as? String).flatMap(DockPreviewAppFilter.Scope.init(rawValue:)) == nil {
+            settings.removeValue(forKey: scope)
+        }
+        if let stored = settings[apps] {
+            settings[apps] = (stored as? [String]).map(DockPreviewAppFilter.sanitizedSelection)
+        }
         return settings
     }
 
@@ -379,7 +383,7 @@ enum SettingsBackupSupport {
                 return isInteger(value)
             case DefaultsKey.textSnippets:
                 guard let data = value as? Data else { return false }
-                return !data.isEmpty
+                return (try? JSONDecoder().decode([TextSnippet].self, from: data)) != nil
             case DefaultsKey.recorderEditorPresets:
                 guard let data = value as? Data else { return false }
                 return data.isEmpty || (try? JSONDecoder().decode([RecorderEditPreset].self, from: data)) != nil
@@ -397,7 +401,10 @@ enum SettingsBackupSupport {
         }
         // These retired switches name choices in the current pickers. Resolve
         // them in the file so they cannot retrigger a Mac migration next time.
-        values.removeValue(forKey: DefaultsKey.switcherShowWindowlessFinder)
+        if values.removeValue(forKey: DefaultsKey.switcherShowWindowlessFinder) as? Bool == false,
+           values[DefaultsKey.switcherWindowlessApps] == nil {
+            values[DefaultsKey.switcherWindowlessApps] = SwitcherWindowlessApps.migrated(showsWindowlessFinder: false).rawValue
+        }
         if values.removeValue(forKey: DefaultsKey.screenshotOpenEditorDirectly) as? Bool == true,
            (values[DefaultsKey.screenshotDefaultAction] as? String ?? "").isEmpty {
             values[DefaultsKey.screenshotDefaultAction] = ScreenshotDefaultAction.edit.rawValue
@@ -478,7 +485,7 @@ enum SettingsBackupSupport {
     /// to share one, are covered without this file being edited.
     private static func portableMouseExceptions(_ source: [String: Any]) -> [String: Any] {
         var settings = source
-        for key in Set<String>() {
+        for key in Set(MouseExceptionScope.allCases.map(\.defaultsKey)) {
             guard let stored = settings[key] as? [String] else { continue }
             let portable = stored.filter { !MouseAppExceptionSupport.isExecutablePathIdentity($0) }
             guard portable.count != stored.count else { continue }

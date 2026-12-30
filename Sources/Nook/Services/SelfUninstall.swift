@@ -24,6 +24,7 @@ enum SelfUninstall {
             DispatchQueue.main.async {
                 if sleepRestored { KeepAwakeManager.shared.resumeAfterSystemTeardown() }
                 Permissions.shared.refresh()
+                FinderNewFileService.endSystemTeardown()
                 FeatureRuntime.shared.sync(AppFeature.allCases)
                 BrightnessService.shared.resumeInputTaps()
                 completion(false)
@@ -39,6 +40,11 @@ enum SelfUninstall {
             // for a disconnected device to be restored.
             _ = suspendInputInterceptors()
             DispatchQueue.global(qos: .userInitiated).async {
+                FinderNewFileService.waitForPendingIO()
+                // Finder's user election is independent of TCC and the
+                // system helpers. Clear it even when a later recovery step
+                // fails, and before revoking the host's privacy grants.
+                let finderReset = FinderNewFileService.clearExtensionPermission()
                 guard restoreSleepBeforeRemoval() else { stop(); return }
                 guard detachFromSystem() else {
                     stop(sleepRestored: true)
@@ -46,7 +52,7 @@ enum SelfUninstall {
                 }
                 removeSudoersRuleIfPresent { ruleRemoved in    // may show one admin prompt
                     let tccReset = resetTCC()
-                    let reset = tccReset
+                    let reset = finderReset && tccReset
                     DispatchQueue.main.async {
                         // The published permissions still say granted. Read the
                         // reset state now, or a grant made before the next poll
@@ -55,6 +61,7 @@ enum SelfUninstall {
                         // Sleep was restored directly, so the closed-lid session
                         // state is stale whether or not the reset finished.
                         KeepAwakeManager.shared.resumeAfterSystemTeardown()
+                        FinderNewFileService.endSystemTeardown()
                         if !ruleRemoved || !reset {
                             FeatureRuntime.shared.sync(AppFeature.allCases)
                         }
@@ -76,6 +83,7 @@ enum SelfUninstall {
             DispatchQueue.main.async {
                 if sleepRestored { KeepAwakeManager.shared.resumeAfterSystemTeardown() }
                 Permissions.shared.refresh()
+                FinderNewFileService.endSystemTeardown()
                 FeatureRuntime.shared.sync(AppFeature.allCases)
                 BrightnessService.shared.resumeInputTaps()
                 onFailure(body)
@@ -87,9 +95,12 @@ enum SelfUninstall {
                 return
             }
             DispatchQueue.global(qos: .userInitiated).async {
+                FinderNewFileService.waitForPendingIO()
                 // Sleep may still be restored through the rule, and a refused
-                // rule removal must stop before anything else is removed.
-                guard restoreSleepBeforeRemoval() else {
+                // rule removal must stop before anything else is removed. The
+                // Space arrangement marker goes with the preferences, so that
+                // setting is put back first too.
+                guard SpacesOrderHold.restoreForRemoval(), restoreSleepBeforeRemoval() else {
                     stop(L10n.shared.s.advancedUninstallFailedBody)
                     return
                 }
@@ -105,8 +116,9 @@ enum SelfUninstall {
                         stop(L10n.shared.s.advancedUninstallFailedBody, sleepRestored: true)
                         return
                     }
+                    let finderReset = FinderNewFileService.clearExtensionPermission()
                     let tccReset = resetTCC()
-                    guard tccReset else {
+                    guard finderReset && tccReset else {
                         // The app stays installed, so restore a helper that was
                         // registered before the attempted uninstall.
                         let fanReady = !fanHelperWasRegistered
@@ -139,12 +151,45 @@ enum SelfUninstall {
     /// `suspend`/`deactivate` is idempotent, so calling it when a service is
     /// already off is a no-op.
     private static func suspendInputInterceptors() -> Bool {
+        // Deactivating Cleaning Mode re-syncs the services it paused back to
+        // their preferences, so it has to happen before the suspends below,
+        // or it would re-arm the very taps this teardown just stopped.
+        CleaningModeManager.shared.deactivateForSystemTeardown()
+        ScrollInverter.shared.suspend()
+        FocusFollowsMouseService.shared.stop()
+        SmoothScrollService.shared.suspend()
+        // Its machine-local recovery journal is deleted by a full uninstall,
+        // so the uninstall cannot continue until every HID value is restored.
+        let mouseAccelerationRestored = MouseAccelerationService.shared.stop()
+        MouseNavigationService.shared.suspend()
+        MouseButtonShortcutService.shared.suspend()
+        WindowMaximizer.shared.stop()
+        WindowLayoutService.shared.suspend()
+        PointerDisplayService.shared.suspend()
+        AppSwitcher.shared.suspend()
+        DockPreviewService.shared.stop()
         BrightnessService.shared.suspendInputTaps()
+        AutoQuitService.shared.suspend()
+        FinderCutPaste.shared.suspend()
+        FinderRenameService.shared.suspend()
+        FinderNewFileService.beginSystemTeardown()
+        KeyboardDebounceService.shared.suspend()
+        MouseClickDebounceService.shared.suspend()
+        // Also takes the Super key mapping back out, synchronously, so the
+        // key is never left remapped behind a tap that is about to die.
+        SuperKeyService.shared.suspend()
+        DockClickService.shared.suspend()
+        MiddleClickService.shared.suspend()
+        QuitProtectionService.shared.suspend()
+        PastePlainService.shared.suspend()
+        SnippetLibraryService.shared.suspend()
+        TextSnippetService.shared.suspend()
         ScreenCaptureService.shared.suspend()
         RecentCaptureService.shared.suspend()
         QuickLauncherService.shared.suspend()
         ScreenTextService.shared.suspend()
         CameraPreviewService.shared.suspend()
+        RadialMenuService.shared.suspend()
         ScratchpadService.shared.suspend()
         CommandBarService.shared.suspend()
         PreciseVolumeRollerService.shared.suspend()
@@ -152,7 +197,7 @@ enum SelfUninstall {
         // with a silent input and no indicator anywhere.
         MicMuteService.shared.unmuteForTeardown()
         MicMuteService.shared.suspend()
-        return true
+        return mouseAccelerationRestored
     }
 
     @discardableResult
@@ -224,6 +269,7 @@ enum SelfUninstall {
     private static func removePreferences() {
         let id = bundleID
         UserDefaults.standard.removePersistentDomain(forName: id)
+        FinderNewFileExchange.removeSnapshot()
         let home = NSHomeDirectory()
         try? FileManager.default.removeItem(atPath: "\(home)/Library/Preferences/\(id).plist")
         try? FileManager.default.removeItem(atPath: "\(home)/Library/Saved Application State/\(id).savedState")

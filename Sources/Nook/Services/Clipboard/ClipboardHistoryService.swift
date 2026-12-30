@@ -1584,7 +1584,7 @@ final class ClipboardHistoryService: ObservableObject {
 
     private var historySessionIsActive: Bool {
         guard SessionActivity.shared.isActive, !ShortcutCapture.isCapturing,
-              NSApp.modalWindow == nil,
+              !CleaningModeManager.shared.isActive, NSApp.modalWindow == nil,
               let session = CGSessionCopyCurrentDictionary() as? [String: Any],
               session[kCGSessionOnConsoleKey as String] as? Bool == true
         else { return false }

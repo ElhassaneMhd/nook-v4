@@ -2194,6 +2194,8 @@ enum NotchTests {
         NotchPresentationRefreshContract.run(suite)
         NotchScreenRefreshContract.run(suite)
         NotchMirrorContract.run(suite)
+        NotchFullscreenTests.run(suite)
+        NotchDestinationContract.run(suite)
         NotchMusicVisibilityTests.run(suite)
         NotchEqualizerTests.run { suite.expect($0, $1) }
         WindowVisibilityTests.run { suite.expect($0, $1) }
@@ -2521,19 +2523,22 @@ enum NotchTests {
         suite.expect(!NotchSupport.routes(.microphone, in: defaults), "a removed microphone mute announces nothing in the island")
         defaults.set(true, forKey: AppFeature.micMute.availabilityKey)
         defaults.set(false, forKey: DefaultsKey.notchTrackChange)
+        suite.expect(NotchQuickAccessConfiguration.current(in: defaults).buttons.isEmpty,
+               "a fresh layout floats no buttons, as the room tabs lead to every page")
+        defaults.set(NotchQuickAccessConfiguration.initial.encoded, forKey: DefaultsKey.notchQuickAccessLayout)
         let initialLayout = NotchQuickAccessConfiguration.current(in: defaults)
         suite.expect(initialLayout.buttons.filter { $0.side == .left }.compactMap(\.action) == [.explore, .module(.timer)]
                && initialLayout.buttons.filter { $0.side == .right }.compactMap(\.action) == [.settings, .module(.mixer)]
                && initialLayout.buttons.filter { $0.side == .bottom }.compactMap(\.action) == [.module(.music)],
-               "a fresh layout places Explore and Timer left, Settings and Mixer right, and music below")
+               "a saved layout places Explore and Timer left, Settings and Mixer right, and music below")
         suite.expect(initialLayout == NotchQuickAccessConfiguration.current(in: defaults),
-               "default buttons keep stable identities across preference refreshes")
+               "saved buttons keep stable identities across preference refreshes")
         defaults.set(false, forKey: AppFeature.mixer.availabilityKey)
         defaults.set(false, forKey: AppFeature.notchTimer.availabilityKey)
         suite.expect(NotchQuickAccessConfiguration.current(in: defaults).actions == [.explore, .settings, .module(.music)]
                && !NotchQuickAction.module(.mixer).isAvailable(in: defaults)
                && !NotchQuickAction.control(.mixer).isAvailable(in: defaults),
-               "uninstalled utilities leave no default buttons or available mixer actions")
+               "uninstalled utilities leave no buttons or available mixer actions")
         suite.expect(NotchQuickAccessConfiguration.stored(in: defaults) == initialLayout,
                "uninstalling a utility preserves its configured position")
         defaults.set(true, forKey: AppFeature.mixer.availabilityKey)
@@ -2564,6 +2569,7 @@ enum NotchTests {
         defaults.set("", forKey: DefaultsKey.notchHiddenModules)
         suite.expect(NotchQuickAccessConfiguration.current(in: defaults) == initialLayout,
                "a section switched back on returns its button to its place")
+        defaults.removeObject(forKey: DefaultsKey.notchQuickAccessLayout)
         suite.expect(NotchSupport.canRest(with: .music, in: defaults) && NotchSupport.idleContent(in: defaults) == .music,
                "the island rests with a waiting choice again once its section is back")
         let saved = [DefaultsKey.notchEnabled, AppFeature.notchAgents.availabilityKey, DefaultsKey.notchAgentsEnabled,
@@ -2933,7 +2939,7 @@ enum NotchTests {
         suite.expect(!NotchSupport.routes(.clipboard, in: defaults), "hidden module cannot leak an activity")
         defaults.set("system,music,music,unknown", forKey: DefaultsKey.notchModuleOrder)
         defaults.set(true, forKey: DefaultsKey.notchAgentsEnabled)
-        suite.expect(NotchSupport.modules(in: defaults) == [.system, .music, .controls, .mixer, .captures, .files, .tools, .calendar, .notifications, .timer, .camera, .downloads, .scratchpad, .agents, .watch, .browser, .video],
+        suite.expect(NotchSupport.modules(in: defaults) == [.system, .music, .controls, .mixer, .captures, .files, .tools, .calendar, .notifications, .timer, .camera, .downloads, .scratchpad, .agents, .watch, .browser, .video, .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display, .upkeep],
                "module order ignores unknown ids and duplicates, preserving newly added modules")
         suite.expect(NotchSupport.routesShelf(in: defaults) && NotchSupport.revealsShelfDrag(in: defaults),
                "the enabled notch replaces the file destination and reveals active drags")
@@ -3162,8 +3168,8 @@ enum NotchTests {
                "the gallery is a page: presets show three whole rows and a tall island shows more")
         suite.expect(compact.sectionColumns == 4 && spacious.sectionColumns == 5
                && compact.sectionColumns * compact.sectionRows(count: allModules.count) < allModules.count
-               && spacious.sectionColumns * (spacious.sectionRows(count: allModules.count) + 1) >= allModules.count,
-               "a compact island steps rows to reach its last sections and a spacious one steps at most one")
+               && spacious.sectionColumns * (spacious.sectionRows(count: allModules.count) + 3) >= allModules.count,
+               "a compact island steps rows to reach its last sections and a spacious one steps at most three")
         suite.expect(NotchLayout.sectionTileHeight * 2 + NotchLayout.sectionSpacing <= NotchLayout.compactContentHeight
                && NotchLayout.sectionTileHeight * 3 + NotchLayout.sectionSpacing * 2 <= NotchLayout.pageContentHeight,
                "two rows fit the compact strip and three rows fit the gallery's page exactly or better")

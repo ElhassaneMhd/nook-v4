@@ -20,6 +20,13 @@ final class CommandBarService: ObservableObject {
         case search
         case argument(entryID: String)
         case confirm(entryID: String)
+        /// The full leftover-files checklist for one app, in place of a
+        /// one-line confirm: this is what `uninstallAppURL` rows lead to.
+        case uninstallReview(entryID: String)
+        /// Guards a Homebrew-managed app's removal, since that runs `brew
+        /// uninstall` and takes longer than a Trash move - the same extra
+        /// step the Settings page and menu panel already ask for.
+        case uninstallHomebrewConfirm(entryID: String)
         /// The list of things that can be done to one row: pin it, name it,
         /// hide it, forget it. Everything the person controls lives here, one
         /// key away from whatever they were looking at.
@@ -29,7 +36,12 @@ final class CommandBarService: ObservableObject {
         /// row. Every other key is theirs while this lasts.
         case capturingShortcut(entryID: String)
 
-        var isUninstallFlow: Bool { false }
+        var isUninstallFlow: Bool {
+            switch self {
+            case .uninstallReview, .uninstallHomebrewConfirm: return true
+            default: return false
+            }
+        }
 
         // A press that opened a prompt must not confirm it on auto-repeat.
         func consumesRepeatedReturn(_ keyCode: Int, isRepeat: Bool) -> Bool {
@@ -65,7 +77,9 @@ final class CommandBarService: ObservableObject {
             guard query != oldValue else { return }
             stopClipboardSearch()
             uninstallWarning = nil
+            uninstallFinderRequestID = nil
             if mode.isUninstallFlow {
+                AppUninstaller.shared.reset()
                 mode = .search
             }
             // The argument field is temporary. Keep the completed search and
@@ -183,7 +197,10 @@ final class CommandBarService: ObservableObject {
     @Published private(set) var appEntries: [CommandBarEntry] = [] {
         didSet { foldedSections[.apps] = nil }
     }
+    private var windowEntries: [CommandBarEntry] = [] { didSet { foldedSections[.windows] = nil } }
     private var quitEntries: [CommandBarEntry] = [] { didSet { foldedSections[.quit] = nil } }
+    private var uninstallEntries: [CommandBarEntry] = [] { didSet { foldedSections[.uninstallApps] = nil } }
+    private var uninstallableAppIDs: Set<String> = []
     /// The raw scan is what gets cached; the rows are rebuilt on every open so
     /// the live dot and the running apps are never a stale picture.
     private var cachedApps: [InstalledApps.InstalledApp] = []
@@ -191,6 +208,8 @@ final class CommandBarService: ObservableObject {
     private var pendingAnswerRefresh: UUID?
     @Published private(set) var appsLoading = false
     private var pendingAppShortcut = CommandBarRowShortcuts.PendingAppLaunch()
+    private var windowsLoading = false
+    private var windowsLoadedAt: Date?
     private var menuEntries: [CommandBarEntry] = [] { didSet { foldedSections[.menus] = nil } }
     private var emojiEntries: [CommandBarEntry] = [] {
         didSet {
@@ -215,8 +234,14 @@ final class CommandBarService: ObservableObject {
     private var selectionLoading = false
     /// One row per running process. Read once per opening through
     /// `KillProcessService`'s own cache, same lifetime as `selectionEntries`.
+    private var killProcessEntries: [CommandBarEntry] = [] { didSet { foldedSections[.killProcess] = nil } }
+    private var killProcessEntriesLoading = false
     /// One row for whatever single app is selected in Finder's Applications
     /// folder, same lifetime as `selectionEntries`.
+    private var uninstallSelectionEntries: [CommandBarEntry] = [] { didSet { foldedSections[.uninstallSelection] = nil } }
+    private var uninstallSelectionLoading = false
+    private var uninstallFinderRequestID: UUID?
+    private var pendingHomebrewRemoval: AppUninstaller.HomebrewRemovalConfirmation?
     /// True while the bar is closing, so nothing is rebuilt on the way out.
     private var isTearingDown = false
     private var menusLoading = false
@@ -293,7 +318,10 @@ final class CommandBarService: ObservableObject {
             // window list all go, not just the window.
             catalog = []
             appEntries = []
+            windowEntries = []
             quitEntries = []
+            uninstallEntries = []
+            uninstallSelectionEntries = []
             menuEntries = []
             emojiEntries = []
             macSettingsEntries = []
@@ -306,7 +334,9 @@ final class CommandBarService: ObservableObject {
             normalizedByID = [:]
             entriesByStableKey = [:]
             cachedApps = []
+            uninstallableAppIDs = []
             pendingAppShortcut.cancel()
+            windowsLoadedAt = nil
             rows = []
             cancelPendingRestart()
         }
@@ -403,12 +433,16 @@ final class CommandBarService: ObservableObject {
         // would strand the selected app and its checklist in the shared
         // uninstaller, the way hide() once skipped the same exit. Leaving the
         // review first is the one cleanup every opening owes it.
+        exitUninstallReviewIfNeeded()
         let panel = ensurePanel()
         // The window that shows the bar takes the keyboard before anything is
         // prepared, so keys typed right after the shortcut wait in this app
         // for the field instead of reaching the app in front.
         let reopening = isVisible
         if !reopening { claimKeyboard(with: panel) }
+        if AppFeature.textSnippets.isAvailable {
+            TextSnippetService.shared.setCommandBarVisible(true)
+        }
         let id = beginPresentation()
         if let stableKey { deferredRowShortcut.schedule(stableKey, for: id) }
         reloadPreferenceCaches()
@@ -461,12 +495,16 @@ final class CommandBarService: ObservableObject {
         // Windows, menus and selection belong to the presentation that read
         // them. Home starts without those runnable rows and lets guarded scans
         // add fresh ones after the panel is already visible.
+        windowEntries = []
+        windowsLoadedAt = nil
         menuEntries = []
         menuOwnerPID = nil
         menusLoadedAt = nil
         selectionEntries = []
         selectionPreview = ""
         selectedText = ""
+        killProcessEntries = []
+        uninstallSelectionEntries = []
         uninstallWarning = nil
         rebuildCatalog(index: false)
         rebuildRunningEntries()
@@ -480,8 +518,11 @@ final class CommandBarService: ObservableObject {
         refreshSystemAnswers(for: id)
         loadAppsIfNeeded(for: id)
         loadMacSettingsIfNeeded(for: id)
+        loadWindowsIfNeeded(for: id)
         loadMenusIfNeeded(for: id)
         loadSelection(for: id)
+        loadKillProcessEntries(for: id)
+        loadUninstallSelectionEntries(for: id)
     }
 
     /// Decides where the bar shows and gives that window the keyboard,
@@ -612,6 +653,22 @@ final class CommandBarService: ObservableObject {
         hide()
     }
 
+    /// The exit an uninstall review owes the shared uninstaller, whatever
+    /// opens over it: the selected app and its scanned checklist go, while a
+    /// removal - Homebrew or plain - that is still actually running in the
+    /// background stays.
+    private func exitUninstallReviewIfNeeded() {
+        switch mode {
+        case .uninstallReview, .uninstallHomebrewConfirm:
+            let uninstaller = AppUninstaller.shared
+            if !uninstaller.isRemoving {
+                uninstaller.reset()
+            }
+        default:
+            break
+        }
+    }
+
     func hide() {
         pendingPaste?.cancel()
         pasteTarget = nil
@@ -622,6 +679,9 @@ final class CommandBarService: ObservableObject {
         let presented = presentation
         presentation = .window
         let dropped = presented == .droplet ? panel?.frame : nil
+        if AppFeature.textSnippets.isAvailable {
+            TextSnippetService.shared.setCommandBarVisible(false)
+        }
         deferredRowShortcut.cancel()
         scriptRunner.reset()
         fileSearch.reset()
@@ -655,13 +715,23 @@ final class CommandBarService: ObservableObject {
         // click) skipped the reset stepBack() does for the same mode -
         // AppUninstaller kept its selected target and scanned checklist,
         // which then showed up unprompted in Settings and the menu panel.
+        exitUninstallReviewIfNeeded()
         mode = .search
+        uninstallFinderRequestID = nil
         // A selection belongs to the moment the bar was opened. Keeping it
         // would offer to act on text the person may have replaced since.
         if !selectionEntries.isEmpty {
             selectionEntries = []
             selectionPreview = ""
             selectedText = ""
+            indexEntries()
+        }
+        if !killProcessEntries.isEmpty {
+            killProcessEntries = []
+            indexEntries()
+        }
+        if !uninstallSelectionEntries.isEmpty {
+            uninstallSelectionEntries = []
             indexEntries()
         }
         // What was typed is remembered for the next opening, where the first
@@ -846,6 +916,10 @@ final class CommandBarService: ObservableObject {
         if let role = GlobalShortcutRole.conflict(for: shortcut, excluding: nil) {
             return String(format: strings.shortcutConflictFormat, role.title(strings))
         }
+        if AppFeature.windowLayout.isAvailable,
+           let title = WindowLayoutService.shared.shortcutConflictTitle(shortcut) {
+            return String(format: strings.shortcutConflictFormat, title)
+        }
         return nil
     }
 
@@ -986,8 +1060,8 @@ final class CommandBarService: ObservableObject {
 
     /// The chip order. Fixed, so the row never reshuffles under a pointer.
     private static let chipOrder: [CommandBarSource] = [
-        .actions, .apps, .clipboard, .menus, .settingsPages, .macSettings,
-        .emoji, .folders, .links,
+        .actions, .apps, .clipboard, .windows, .menus, .settingsPages, .macSettings,
+        .snippets, .emoji, .folders, .links,
     ]
 
     /// Walks the chips with the arrow keys. Only while the field is empty:
@@ -1058,6 +1132,9 @@ final class CommandBarService: ObservableObject {
             // Every Mac has applications and Settings panes; the scan only
             // decides when.
             return true
+        case .windows:
+            return (AppFeature.switcher.isAvailable || AppFeature.windowLayout.isAvailable)
+                && Permissions.shared.accessibility
         case .menus:
             return Permissions.shared.accessibility
                 && NSWorkspace.shared.frontmostApplication?.bundleIdentifier
@@ -1076,7 +1153,7 @@ final class CommandBarService: ObservableObject {
                 CommandBarPreferences.isActionRow($0.id, disabled: disabledCache)
                     && !hidden.contains($0.stableKey)
             }
-        case .settingsPages, .folders, .links:
+        case .settingsPages, .snippets, .folders, .links:
             // Asked once per chip on every pass with an empty field, so it
             // stops at the first row that qualifies instead of copying the
             // catalog once per source.
@@ -1085,7 +1162,9 @@ final class CommandBarService: ObservableObject {
                 CommandBarPreferences.source(ofRowID: $0.id) == source
                     && !hidden.contains($0.stableKey)
             }
-        case .quitApps, .answers, .calculator, .selection, .files:
+        case .killProcess:
+            return AppFeature.killProcess.isAvailable
+        case .quitApps, .uninstallApps, .answers, .calculator, .selection, .files:
             return false
         }
     }
@@ -1104,12 +1183,15 @@ final class CommandBarService: ObservableObject {
             }
         case .apps: rows = appEntries
         case .macSettings: rows = macSettingsEntries
+        case .windows: rows = windowEntries
         case .menus: rows = menuEntries
         case .emoji: rows = emojiEntries
-        case .settingsPages, .folders, .links:
+        case .uninstallApps: rows = uninstallEntries
+        case .settingsPages, .snippets, .folders, .links:
             rows = catalog.filter { CommandBarPreferences.source(ofRowID: $0.id) == source }
         case .clipboard:
             rows = CommandBarCatalog.clipboardBrowseEntries(limit: limit, bar: bar, paste: pasteClipboardEntry)
+        case .killProcess: rows = killProcessEntries
         case .quitApps, .answers, .calculator, .selection, .files:
             rows = []
         }
@@ -1132,9 +1214,12 @@ final class CommandBarService: ObservableObject {
         case .actions: return bar.sourceActions
         case .apps: return bar.sourceApps
         case .menus: return bar.kindMenu
+        case .windows: return bar.sourceWindows
         case .quitApps: return bar.sourceQuitApps
+        case .uninstallApps: return L10n.shared.s.uninstallerName
         case .settingsPages: return bar.sourceSettingsPages
         case .macSettings: return bar.sourceMacSettings
+        case .snippets: return bar.sourceSnippets
         case .clipboard: return bar.sourceClipboard
         case .emoji: return bar.sourceEmoji
         case .folders: return bar.sourceFolders
@@ -1143,6 +1228,7 @@ final class CommandBarService: ObservableObject {
         case .selection: return bar.sourceSelection
         case .files: return bar.sourceFiles
         case .links: return bar.linksTitle
+        case .killProcess: return FeatureStrings.killProcess(L10n.shared.language).pageTitle
         }
     }
 
@@ -1409,15 +1495,19 @@ final class CommandBarService: ObservableObject {
     /// The lists the pool is made of, in the order it builds them: what
     /// the Mac holds first, what is borrowed after.
     private enum PoolSection: CaseIterable {
-        case selection, catalog, apps, macSettings, quit, menus, emoji
+        case selection, killProcess, uninstallSelection, catalog, apps, uninstallApps, macSettings, windows, quit, menus, emoji
     }
 
     private func entries(in section: PoolSection) -> [CommandBarEntry] {
         switch section {
         case .selection: return selectionEntries
+        case .uninstallSelection: return uninstallSelectionEntries
+        case .uninstallApps: return uninstallEntries
+        case .killProcess: return killProcessEntries
         case .catalog: return catalog
         case .apps: return appEntries
         case .macSettings: return macSettingsEntries
+        case .windows: return windowEntries
         case .quit: return quitEntries
         case .menus: return menuEntries
         case .emoji: return emojiEntries
@@ -1500,6 +1590,9 @@ final class CommandBarService: ObservableObject {
                                                       runningPaths: paths,
                                                       bar: bar)
         }
+        uninstallEntries = CommandBarCatalog.uninstallEntries(cachedApps,
+                                                              uninstallable: uninstallableAppIDs,
+                                                              bar: bar)
         if index { indexEntries() }
     }
 
@@ -1602,7 +1695,8 @@ final class CommandBarService: ObservableObject {
                                                       query: query,
                                                       hasCategory: activeCategory != nil,
                                                       isPeeking: isPeekingHome))
-        case .argument, .confirm, .actions, .naming, .capturingShortcut:
+        case .argument, .confirm, .uninstallReview, .uninstallHomebrewConfirm, .actions, .naming,
+             .capturingShortcut:
             setCompactHome(false)
         }
         let awaiting = fileSearch.isAwaiting || scriptRunner.isAwaiting
@@ -1654,7 +1748,7 @@ final class CommandBarService: ObservableObject {
             rows.append(contentsOf: selectionEntries)
         }
 
-        let offerable = (catalog + appEntries + macSettingsEntries).filter {
+        let offerable = (catalog + appEntries + macSettingsEntries + windowEntries).filter {
             !hidden.contains($0.stableKey) && allowed($0)
         }
         // On the empty bar there is no ranking to respect, so what the person
@@ -1729,9 +1823,10 @@ final class CommandBarService: ObservableObject {
         switch CommandBarPreferences.source(ofRowID: entry.id) {
         case .answers: return bar.kindAnswer
         case .links: return bar.kindLink
+        case .snippets: return bar.kindSnippet
         case .folders: return bar.kindFolder
-        case .actions, .apps, .menus, .quitApps, .settingsPages, .macSettings, .clipboard, .emoji, .calculator,
-             .selection, .files:
+        case .actions, .apps, .menus, .windows, .quitApps, .uninstallApps, .settingsPages,
+             .macSettings, .clipboard, .emoji, .calculator, .selection, .files, .killProcess:
             return entry.subtitle.isEmpty ? bar.everythingTitle : entry.subtitle
         }
     }
@@ -1943,8 +2038,8 @@ final class CommandBarService: ObservableObject {
 
         // What is selected comes first, so a tie goes to the thing the person
         // is already looking at.
-        var pool = selectionEntries + catalog + appEntries
-            + macSettingsEntries
+        var pool = selectionEntries + uninstallSelectionEntries + catalog + appEntries
+            + macSettingsEntries + windowEntries
         // Two script names can overlap ("run" and "run report"). Only the
         // longest matching one is eligible; otherwise the shorter row can win
         // a ranking tie and Return runs a different file from the answer shown.
@@ -2244,6 +2339,13 @@ final class CommandBarService: ObservableObject {
                     self?.confirmForceQuit(running, name: app.name)
                 })
             }
+            if AppFeature.uninstaller.isAvailable, UninstallerSupport.selection(for: app.url) != nil {
+                actions.append(RowAction(id: "uninstallApp",
+                                         title: String(format: bar.uninstallAppFormat, app.name),
+                                         symbolName: "trash") { [weak self] in
+                    self?.openUninstaller(for: app.url)
+                })
+            }
         }
         if entry.canRevealInFinder {
             actions.append(RowAction(id: "reveal",
@@ -2251,6 +2353,35 @@ final class CommandBarService: ObservableObject {
                                      symbolName: "folder") { [weak self] in
                 self?.revealInFinder(entry)
             })
+        }
+        if let process = killProcessEntry(for: entry), !process.isProtected {
+            let killStrings = FeatureStrings.killProcess(L10n.shared.language)
+            actions.append(RowAction(id: "forceKillProcess",
+                                     title: killStrings.forceKillButton,
+                                     symbolName: "exclamationmark.octagon",
+                                     isDestructive: true) { [weak self] in
+                self?.confirmForceKillProcess(process)
+            })
+            actions.append(RowAction(id: "killAllProcess",
+                                     title: String(format: killStrings.killAllFormat, process.name),
+                                     symbolName: "xmark.octagon",
+                                     isDestructive: true) { [weak self] in
+                self?.confirmKillAllProcesses(process)
+            })
+            actions.append(RowAction(id: "killProcessTree",
+                                     title: killStrings.killTreeButton,
+                                     symbolName: "xmark.octagon",
+                                     isDestructive: true) { [weak self] in
+                self?.confirmKillProcessTree(process)
+            })
+            if KillProcessService.shared.canRestart(process) {
+                actions.append(RowAction(id: "restartProcess",
+                                         title: killStrings.restartButton,
+                                         symbolName: "arrow.clockwise") { [weak self] in
+                    self?.hide()
+                    KillProcessService.shared.restart(process)
+                })
+            }
         }
         actions.append(contentsOf: skinToneActions(for: entry))
         if CommandBarPreferences.acceptsPin(rowID: entry.id) {
@@ -2342,6 +2473,11 @@ final class CommandBarService: ObservableObject {
     private func installedApp(for entry: CommandBarEntry) -> InstalledApps.InstalledApp? {
         guard entry.id.hasPrefix("app.") else { return nil }
         return cachedApps.first { "app.\($0.id)" == entry.id }
+    }
+
+    private func killProcessEntry(for entry: CommandBarEntry) -> KillProcessEntry? {
+        guard entry.id.hasPrefix("kill."), let pid = pid_t(entry.id.dropFirst("kill.".count)) else { return nil }
+        return KillProcessService.shared.entries.first { $0.pid == pid }
     }
 
     private func runningApplication(for app: InstalledApps.InstalledApp) -> NSRunningApplication? {
@@ -2448,6 +2584,100 @@ final class CommandBarService: ObservableObject {
         }
     }
 
+    private func confirmForceKillProcess(_ process: KillProcessEntry) {
+        hide()
+        let killStrings = FeatureStrings.killProcess(L10n.shared.language)
+        let alert = NSAlert()
+        alert.alertStyle = .critical
+        alert.messageText = String(format: killStrings.confirmForceKillFormat, process.name)
+        alert.informativeText = process.path
+        alert.addButton(withTitle: killStrings.forceKillButton)
+        alert.addButton(withTitle: L10n.shared.s.uninstallerCancel)
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        KillProcessService.shared.kill(process, force: true)
+    }
+
+    private func confirmKillAllProcesses(_ process: KillProcessEntry) {
+        hide()
+        let killStrings = FeatureStrings.killProcess(L10n.shared.language)
+        let alert = NSAlert()
+        alert.alertStyle = .critical
+        alert.messageText = String(format: killStrings.confirmKillAllFormat, process.name)
+        alert.addButton(withTitle: killStrings.killButton)
+        alert.addButton(withTitle: L10n.shared.s.uninstallerCancel)
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        KillProcessService.shared.killAll(named: process.name, force: false)
+    }
+
+    private func confirmKillProcessTree(_ process: KillProcessEntry) {
+        hide()
+        let killStrings = FeatureStrings.killProcess(L10n.shared.language)
+        let alert = NSAlert()
+        alert.alertStyle = .critical
+        alert.messageText = String(format: killStrings.confirmKillTreeFormat, process.name)
+        alert.informativeText = process.path
+        alert.addButton(withTitle: killStrings.killTreeButton)
+        alert.addButton(withTitle: L10n.shared.s.uninstallerCancel)
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        KillProcessService.shared.killTree(process, force: false)
+    }
+
+    /// The row is offered only for an app the shared checks accept, so the
+    /// one way `select` still says no is a removal already running. The page
+    /// opens on that removal instead of the bar closing on nothing.
+    private func openUninstaller(for url: URL) {
+        hide()
+        appDelegate()?.openUninstaller(for: url)
+    }
+
+    /// Return (or the Remove button) from the review checklist while it is
+    /// still showing results. A plain app just gets trashed in place; a
+    /// Homebrew-managed one needs its own confirmation first, guarded by
+    /// `.uninstallHomebrewConfirm` the same way a destructive row guards
+    /// itself with `.confirm`.
+    private func confirmUninstallReview(entryID: String) {
+        let uninstaller = AppUninstaller.shared
+        guard uninstaller.canRemoveSelected else { return }
+        if let confirmation = uninstaller.homebrewRemovalConfirmation {
+            pendingHomebrewRemoval = confirmation
+            mode = .uninstallHomebrewConfirm(entryID: entryID)
+            refreshPanelLayout()
+            return
+        }
+        uninstaller.removeSelected()
+    }
+
+    /// The Homebrew confirmation itself: runs the removal and returns to the
+    /// checklist, which shows its live progress the same way the menu panel
+    /// already does while `AppUninstaller` waits on it.
+    private func confirmUninstallHomebrewRemoval(entryID: String) {
+        if let confirmation = pendingHomebrewRemoval {
+            AppUninstaller.shared.removeSelectedWithHomebrew(confirmation: confirmation)
+        }
+        pendingHomebrewRemoval = nil
+        mode = .uninstallReview(entryID: entryID)
+        refreshPanelLayout()
+    }
+
+    /// Return (or the Done button) once removal has finished. Nothing is left
+    /// to review, so this goes all the way home with an empty field rather
+    /// than reoffering whatever was typed before the review began.
+    private func finishUninstallReview() {
+        let uninstaller = AppUninstaller.shared
+        if let url = uninstaller.target?.url, UninstallerSupport.isConfirmedAbsent(at: url) {
+            cachedApps.removeAll { $0.url.standardizedFileURL == url }
+            uninstallSelectionEntries.removeAll { $0.uninstallAppURL?.standardizedFileURL == url }
+            rebuildRunningEntries()
+        }
+        uninstaller.reset()
+        mode = .search
+        query = ""
+        refreshResults()
+    }
+
     /// Only shared preferences need a scan for another installed copy.
     /// This reads stored values because Settings may have changed them while
     /// the bar was closed, or while the feature was switched off.
@@ -2512,6 +2742,10 @@ final class CommandBarService: ObservableObject {
 
         cachedApps.removeAll { app in
             urls.contains(where: { $0.standardizedFileURL == app.url.standardizedFileURL })
+        }
+        uninstallSelectionEntries.removeAll { entry in
+            guard let entryURL = entry.uninstallAppURL else { return false }
+            return urls.contains(where: { $0.standardizedFileURL == entryURL.standardizedFileURL })
         }
         rebuildRunningEntries()
         refreshAfterPreferenceChange()
@@ -2653,6 +2887,14 @@ final class CommandBarService: ObservableObject {
         case .confirm(let id):
             guard let entry = entry(withID: id) else { return }
             finish(entry, value: nil)
+        case .uninstallReview(let id):
+            switch AppUninstaller.shared.phase {
+            case .results: confirmUninstallReview(entryID: id)
+            case .done: finishUninstallReview()
+            case .empty, .scanning, .removing: break
+            }
+        case .uninstallHomebrewConfirm(let id):
+            confirmUninstallHomebrewRemoval(entryID: id)
         case .argument(let id):
             guard let entry = entry(withID: id), let range = entry.numericRange,
                   let value = CommandBarSearch.argumentValue(query, in: range) else {
@@ -2683,7 +2925,24 @@ final class CommandBarService: ObservableObject {
         run(entry)
     }
 
+    private func beginUninstallReview(appURL url: URL, entryID: String) {
+        let uninstaller = AppUninstaller.shared
+        guard AppFeature.uninstaller.isAvailable,
+              UserDefaults.standard.bool(forKey: DefaultsKey.uninstallerCommandBarEnabled),
+              uninstaller.select(appURL: url) else {
+            uninstallWarning = uninstaller.isRemoving
+                ? L10n.shared.s.uninstallerRemoving : L10n.shared.s.uninstallerSelectionUnavailable
+            refreshPanelLayout()
+            return
+        }
+        uninstallWarning = nil
+        savedQuery = query
+        mode = .uninstallReview(entryID: entryID)
+        refreshPanelLayout()
+    }
+
     private func run(_ entry: CommandBarEntry) {
+        uninstallFinderRequestID = nil
         if case .needsSetup(_, let page) = entry.trouble {
             hide()
             SettingsRouter.shared.page = page
@@ -2691,6 +2950,7 @@ final class CommandBarService: ObservableObject {
             return
         }
         if let url = entry.uninstallAppURL {
+            beginUninstallReview(appURL: url, entryID: entry.id)
             return
         }
         if entry.confirmationPrompt != nil {
@@ -2742,6 +3002,23 @@ final class CommandBarService: ObservableObject {
             mode = .search
             query = savedQuery
             refreshResults()
+        case .uninstallReview:
+            if case .done = AppUninstaller.shared.phase {
+                finishUninstallReview()
+            } else {
+                let uninstaller = AppUninstaller.shared
+                if !uninstaller.isRemoving {
+                    uninstaller.reset()
+                }
+                mode = .search
+                query = savedQuery
+                refreshResults()
+            }
+        case .uninstallHomebrewConfirm(let id):
+            // Cancelling the Homebrew confirmation returns to the checklist
+            // it came from, not all the way home.
+            mode = .uninstallReview(entryID: id)
+            refreshPanelLayout()
         case .search:
             // A long query typed by mistake should be clearable without
             // throwing the whole session away; then Esc leaves the category,
@@ -2943,11 +3220,17 @@ final class CommandBarService: ObservableObject {
     private func loadAppsIfNeeded(for id: UUID) {
         guard AppFeature.commandBar.isAvailable, !appsLoading else { return }
         appsLoading = true
+        let listsUninstallable = AppFeature.uninstaller.isAvailable
+            && UserDefaults.standard.bool(forKey: DefaultsKey.uninstallerCommandBarEnabled)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let apps = SpotlightNames.enriching(InstalledApps.installedApplications(
                 includeSystemApplications: true,
                 includeBundledApplications: true,
                 spotlightPaths: Self.spotlightApplicationPaths()))
+            // The uninstall browse offers only what the uninstaller will
+            // take, and its check reads the disk for every app.
+            let uninstallable = listsUninstallable
+                ? UninstallerSupport.acceptedApplicationIDs(apps) : []
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.appsLoading = false
@@ -2956,7 +3239,9 @@ final class CommandBarService: ObservableObject {
                 // the list the bar is already showing. Rebuilding and ranking
                 // it again lands half a second in, mid-typing, for nothing.
                 let unchanged = apps == self.cachedApps
+                    && uninstallable == self.uninstallableAppIDs
                 self.cachedApps = apps
+                self.uninstallableAppIDs = uninstallable
                 if !unchanged { self.rebuildRunningEntries() }
                 if let key = self.pendingAppShortcut.take(in: self.rowShortcuts,
                                                           isAvailable: AppFeature.commandBar.isAvailable) {
@@ -3116,6 +3401,133 @@ final class CommandBarService: ObservableObject {
                     self?.query = selected
                 }
                 self.selectionPreview = text.isEmpty ? "" : CommandBarText.preview(text)
+                self.indexEntries()
+                self.refreshResults()
+            }
+        }
+    }
+
+    /// Every running process, so a name typed directly finds and can kill it.
+    /// Reads through `KillProcessService`'s own cache - shared with the
+    /// Settings page, so this never shells out to `ps` twice - and only
+    /// while the bar is open, same lifetime and guard shape as
+    /// `loadSelection(for:)`.
+    private func loadKillProcessEntries(for id: UUID) {
+        guard AppFeature.killProcess.isAvailable,
+              UserDefaults.standard.bool(forKey: DefaultsKey.killProcessCommandBarEnabled) else { return }
+        guard !killProcessEntriesLoading else { return }
+        killProcessEntriesLoading = true
+        KillProcessService.shared.refresh { [weak self] in
+            guard let self else { return }
+            self.killProcessEntriesLoading = false
+            guard self.presentationLifecycle.acceptsHomeUpdates(id, isVisible: self.isVisible) else {
+                let current = self.presentationID
+                if self.presentationLifecycle.acceptsHomeUpdates(current, isVisible: self.isVisible) {
+                    self.loadKillProcessEntries(for: current)
+                }
+                return
+            }
+            let killStrings = FeatureStrings.killProcess(L10n.shared.language)
+            self.killProcessEntries = CommandBarCatalog.killProcessEntries(
+                KillProcessService.shared.sortedEntries, killStrings: killStrings)
+            self.indexEntries()
+            self.refreshResults()
+        }
+    }
+
+    /// Whatever single app is selected in Finder's Applications folder, so an
+    /// "Uninstall <App>" row can appear inline. Read away from the main
+    /// thread (Apple Events over `AppleScriptRunner`) and only while the bar
+    /// is open, same lifetime and guard shape as `loadSelection(for:)`.
+    func uninstallFinderSelection() {
+        let requestID = UUID()
+        uninstallFinderRequestID = requestID
+        loadUninstallSelectionEntries(for: presentationID, requestID: requestID)
+    }
+
+    private func loadUninstallSelectionEntries(for id: UUID, requestID: UUID? = nil) {
+        guard AppFeature.uninstaller.isAvailable,
+              UserDefaults.standard.bool(forKey: DefaultsKey.uninstallerCommandBarEnabled)
+        else { return }
+        guard !uninstallSelectionLoading else { return }
+        uninstallSelectionLoading = true
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let urls = FinderBridge.selectionURLs(requestPermission: requestID != nil)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.uninstallSelectionLoading = false
+                guard self.presentationLifecycle.acceptsHomeUpdates(
+                    id, isVisible: self.isVisible) else {
+                    let current = self.presentationID
+                    if self.presentationLifecycle.acceptsHomeUpdates(
+                        current, isVisible: self.isVisible) {
+                        self.loadUninstallSelectionEntries(for: current)
+                    }
+                    return
+                }
+                self.uninstallSelectionEntries = CommandBarCatalog.uninstallSelectionEntries(
+                    urls: urls, automationDenied: self.finderAutomationDenied)
+                self.indexEntries()
+                self.refreshResults()
+                if let requestID, self.uninstallFinderRequestID == requestID {
+                    self.uninstallFinderRequestID = nil
+                    guard case .search = self.mode else { return }
+                    if let entry = self.uninstallSelectionEntries.first {
+                        self.run(entry)
+                    } else {
+                        self.uninstallWarning = L10n.shared.s.uninstallerSelectionUnavailable
+                        self.refreshPanelLayout()
+                    }
+                }
+                if let pending = self.uninstallFinderRequestID {
+                    self.loadUninstallSelectionEntries(for: id, requestID: pending)
+                }
+            }
+        }
+    }
+
+    private func loadWindowsIfNeeded(for id: UUID) {
+        // Accessibility is the real requirement: the window walk reads titles
+        // through AX when the window server withholds them, so asking for
+        // Screen Recording here would demand the heaviest permission on the
+        // Mac for nothing.
+        let allowed = (AppFeature.switcher.isAvailable || AppFeature.windowLayout.isAvailable)
+            && Permissions.shared.accessibility
+        guard allowed else {
+            // Any reason to stop offering windows clears the ones already
+            // listed: a revoked permission or a feature switched off must not
+            // leave rows behind that no longer work.
+            if !windowEntries.isEmpty {
+                windowEntries = []
+                windowsLoadedAt = nil
+                indexEntries()
+            }
+            return
+        }
+        // The walk asks Accessibility about every running app and the AX
+        // timeout is process wide, so a hung app would make every open wait.
+        // One walk per few seconds is plenty for a list of windows.
+        if let loadedAt = windowsLoadedAt, Date().timeIntervalSince(loadedAt) < 4 { return }
+        guard !windowsLoading else { return }
+        windowsLoading = true
+        let enumerationSnapshot = WindowEnumerator.snapshot()
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let windows = WindowEnumerator.listWindowsForCommandBar(snapshot: enumerationSnapshot)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.windowsLoading = false
+                guard self.presentationLifecycle.acceptsHomeUpdates(
+                    id, isVisible: self.isVisible) else {
+                    let current = self.presentationID
+                    if self.presentationLifecycle.acceptsHomeUpdates(
+                        current, isVisible: self.isVisible) {
+                        self.loadWindowsIfNeeded(for: current)
+                    }
+                    return
+                }
+                self.windowsLoadedAt = Date()
+                let bar = FeatureStrings.commandBar(L10n.shared.language)
+                self.windowEntries = CommandBarCatalog.windowEntries(windows, bar: bar)
                 self.indexEntries()
                 self.refreshResults()
             }
@@ -3304,6 +3716,18 @@ final class CommandBarService: ObservableObject {
 
     // MARK: - Monitors
 
+    private func handleUninstallKey(_ keyCode: Int, searchFieldFocused: Bool) -> Bool {
+        if keyCode == kVK_Escape {
+            stepBack()
+            return true
+        }
+        if (keyCode == kVK_Return || keyCode == kVK_ANSI_KeypadEnter), searchFieldFocused {
+            runSelected()
+            return true
+        }
+        return false
+    }
+
     private func installMonitors(for panel: NSPanel) {
         removeMonitors()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak panel] event in
@@ -3406,6 +3830,13 @@ final class CommandBarService: ObservableObject {
             }
             if self.mode.consumesRepeatedReturn(Int(event.keyCode), isRepeat: event.isARepeat) {
                 return nil
+            }
+            // In a checklist, native controls own Tab, Space and arrows.
+            // Only Return in the search field means the flow's primary action.
+            if self.mode.isUninstallFlow {
+                return self.handleUninstallKey(Int(event.keyCode),
+                                               searchFieldFocused: panel.firstResponder is NSTextView)
+                    ? nil : event
             }
             switch Int(event.keyCode) {
             case kVK_Escape:

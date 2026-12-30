@@ -22,6 +22,7 @@ struct SettingsSidebarSection: Identifiable {
     let id: Int
     let title: String
     let items: [SettingsSidebarItem]
+    var room: NotchRoom?
 }
 
 /// Builds one row per tool, even when several tools share one Settings card.
@@ -65,25 +66,39 @@ enum SettingsSidebarSupport {
         return result
     }
 
-    /// Splits window and control rows, and takes input, file and sound tools
-    /// out of Utilities, so the sidebar groups them as the Features page does.
-    /// Rows of other groups, or of no feature, stay where they are.
-    static func featureGroupRows(windowsControls: [SettingsSidebarItem],
-                                 utilities: [SettingsSidebarItem])
-        -> (windowsDock: [SettingsSidebarItem], mouseKeyboard: [SettingsSidebarItem],
-            files: [SettingsSidebarItem], sound: [SettingsSidebarItem],
-            utilities: [SettingsSidebarItem]) {
-        func group(_ item: SettingsSidebarItem) -> FeatureGroup? {
-            if case .feature(let feature) = item.id { return feature.group }
-            return AppFeature.allCases.first { $0.settingsDestination == item.destination }?.group
+    /// The room a row belongs to: its tool's own, or that of the first tool on
+    /// its page. General pages and the island's own page have none.
+    static func room(of item: SettingsSidebarItem) -> NotchRoom? {
+        switch item.id {
+        case .feature(let feature): return feature.room
+        case .setting(.keyboardBrightnessShortcuts): return .mac
+        case .setting(.screenshotScrolling): return .keep
+        case .setting: return nil
+        case .page(let page):
+            switch page {
+            case .general, .features, .notch, .notchMascot, .shortcuts, .advanced, .about, .releaseNotes, .support:
+                return nil
+            default: return AppFeature.allCases.first { $0.settingsDestination.page == page }?.room
+            }
         }
-        func moved(_ target: FeatureGroup) -> [SettingsSidebarItem] {
-            utilities.filter { group($0) == target }
-        }
-        return ([],
-                windowsControls,
-                moved(.clipboardFiles), moved(.sound),
-                utilities.filter { ![.clipboardFiles, .sound].contains(group($0)) })
+    }
+
+    /// The sidebar in the island's own order: Nook, the five rooms, then the
+    /// app's housekeeping. No row is dropped, and an empty room stays away.
+    static func roomSections(_ rows: [SettingsSidebarItem], essentials: String, app: String,
+                             title: (NotchRoom) -> String) -> [SettingsSidebarSection] {
+        let housekeeping: Set<SettingsSidebarItem.ID> = [
+            .page(.shortcuts), .page(.advanced), .page(.about), .page(.releaseNotes), .page(.support),
+        ]
+        let homeless = rows.filter { room(of: $0) == nil }
+        let sections = [SettingsSidebarSection(id: 0, title: essentials,
+                                               items: homeless.filter { !housekeeping.contains($0.id) })]
+            + NotchRoom.allCases.enumerated().map { index, room in
+                SettingsSidebarSection(id: index + 1, title: title(room),
+                                       items: rows.filter { self.room(of: $0) == room }, room: room)
+            }
+            + [SettingsSidebarSection(id: 6, title: app, items: homeless.filter { housekeeping.contains($0.id) })]
+        return sections.filter { !$0.items.isEmpty }
     }
 
     static func selection(for destination: FeatureSettingsDestination,

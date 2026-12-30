@@ -65,6 +65,19 @@ final class NotchBrowserService: NSObject, ObservableObject {
         load(url)
     }
 
+    /// The YouTube video on the page, when the Video page can take it.
+    var youTubeVideo: URL? {
+        guard let url, NotchYouTubeVideo(url) != nil, NotchSupport.modules().contains(.video) else { return nil }
+        return url
+    }
+
+    func playInVideo() {
+        guard let video = youTubeVideo else { return }
+        webView?.pauseAllMediaPlayback(completionHandler: nil)
+        NotchVideoService.shared.open(video)
+        NotchService.shared.open(.video, takeFocus: nil)
+    }
+
     func goBack() {
         // The page before one that never arrived is still there, underneath.
         if failure != nil, let current = webView?.url, NotchBrowserSupport.isWeb(current) {
@@ -97,7 +110,7 @@ final class NotchBrowserService: NSObject, ObservableObject {
         canGoBack = false; canGoForward = false; isLoading = false; isPlaying = false; progress = 0
     }
 
-    private func load(_ url: URL) {
+    func load(_ url: URL) {
         failure = nil
         requested = url
         self.url = url

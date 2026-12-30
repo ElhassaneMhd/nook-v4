@@ -63,7 +63,9 @@ enum SettingsSearchCoverageTests {
                 }
             }
         }
+        suite.expect(labelCount > 150, "the coverage scan finds the Settings labels (\(labelCount))")
         for reference in exemptions.keys.sorted() {
+            suite.expect(shown.contains(reference), "the search exemption \(reference) still names a label")
         }
 
         let sample = SwiftSource(path: "Sample.swift", text: """

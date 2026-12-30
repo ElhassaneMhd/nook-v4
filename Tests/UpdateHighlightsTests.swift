@@ -4,7 +4,7 @@
 import AppKit
 import SwiftUI
 
-/// Lay out the production tour, including its bundled GIF and native buttons,
+/// Lay out the production tour, including its drawn art and native buttons,
 /// on short displays in every language. No visible window or app settings change.
 enum UpdateHighlightsTests {
     final class L10n: ObservableObject {
@@ -15,13 +15,6 @@ enum UpdateHighlightsTests {
 
     enum NSScreen {
         static let pointerVisibleFrame = CGRect(x: 0, y: 0, width: 1440, height: 900)
-    }
-
-    struct Bundle {
-        static let main = Bundle()
-        func url(forResource name: String, withExtension ext: String, subdirectory: String) -> URL? {
-            URL(fileURLWithPath: "Resources/\(subdirectory)/\(name).\(ext)")
-        }
     }
 
     final class FeatureRuntime {
@@ -63,21 +56,8 @@ enum UpdateHighlightsTests {
                         let frame = $0.convert($0.bounds, to: host)
                         return frame.width > 0 && frame.height > 0 && host.bounds.contains(frame)
                     }, "both tour actions remain inside the window: \(context)")
-                    let image = views.compactMap { $0 as? NSImageView }.first
-                    suite.expect(image?.image != nil
-                                 && image?.animates == !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-                                 "the bundled tour animates only when motion is allowed: \(context)")
                 }
             }
-        }
-        let url = URL(fileURLWithPath: "Resources/Gifs/highlights-notch.gif")
-        let host = NSHostingView(rootView: UpdateHighlightsGIF(url: url, animates: true))
-        host.frame.size = CGSize(width: 500, height: 400)
-        for animates in [true, false, true] {
-            host.rootView = UpdateHighlightsGIF(url: url, animates: animates)
-            host.layoutSubtreeIfNeeded()
-            let image = descendants(of: host).compactMap { $0 as? NSImageView }.first
-            suite.expect(image?.animates == animates, "the existing GIF updates its animation when motion changes")
         }
     }
 

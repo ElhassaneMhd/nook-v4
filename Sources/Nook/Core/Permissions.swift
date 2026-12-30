@@ -176,7 +176,7 @@ final class Permissions: ObservableObject {
         diskQueue.async { [weak self] in
             let result = DiskAccess.read(watchingTrash: watch, fullAccess: PermissionPreflight.fullDiskAccess) {
                 let home = FileManager.default.homeDirectoryForCurrentUser
-                return TrashAccess.check(home.appendingPathComponent(".Trash", isDirectory: true))
+                return TrashAccess.check(UninstallerSupport.trashURL(home: home))
             }
             DispatchQueue.main.async { [weak self] in
                 // Ignore a check that finished after the watcher was turned off.
@@ -328,7 +328,7 @@ final class Permissions: ObservableObject {
         // Use only the directory the uninstaller actually watches.
         diskQueue.async {
             let home = FileManager.default.homeDirectoryForCurrentUser
-            _ = TrashAccess.check(home.appendingPathComponent(".Trash", isDirectory: true))
+            _ = TrashAccess.check(UninstallerSupport.trashURL(home: home))
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
                 self.openFullDiskAccessSettings()
             }

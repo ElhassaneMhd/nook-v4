@@ -10,11 +10,16 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
     case actions
     case apps
     case menus
+    case windows
     case quitApps
+    /// Apps offered for uninstalling, browsed one at a time from the
+    /// "Uninstall Application" row - never in the flat search pool.
+    case uninstallApps
     case settingsPages
     /// The Mac's own Settings panes, which are not Nook's and can be
     /// switched off on their own.
     case macSettings
+    case snippets
     case clipboard
     case emoji
     case folders
@@ -27,6 +32,7 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
     /// Files found by name in the folders the person named. Last, because it
     /// is the one source that has to go and look.
     case files
+    case killProcess
 
     var id: String { rawValue }
 
@@ -39,9 +45,12 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
         case .actions: return "wand.and.rays"
         case .apps: return "square.grid.2x2"
         case .menus: return "filemenu.and.selection"
+        case .windows: return "macwindow"
         case .quitApps: return "xmark.circle"
+        case .uninstallApps: return "trash"
         case .settingsPages: return "gearshape"
         case .macSettings: return "gearshape.2"
+        case .snippets: return "text.append"
         case .clipboard: return "doc.on.clipboard"
         case .emoji: return "face.smiling"
         case .folders: return "folder"
@@ -50,6 +59,7 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
         case .selection: return "text.cursor"
         case .links: return "bookmark"
         case .files: return "doc.text.magnifyingglass"
+        case .killProcess: return "xmark.octagon"
         }
     }
 
@@ -59,9 +69,12 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
         case .actions: return nil
         case .apps: return "app."
         case .menus: return "menu."
+        case .windows: return "window."
         case .quitApps: return "quit."
+        case .uninstallApps: return "uninstall."
         case .settingsPages: return "settings."
         case .macSettings: return "macsettings."
+        case .snippets: return "snippet."
         case .clipboard: return "clipboard."
         case .emoji: return "emoji."
         case .folders: return "folder."
@@ -70,6 +83,7 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
         case .selection: return "selection."
         case .links: return "link."
         case .files: return "file."
+        case .killProcess: return "kill."
         }
     }
 }
@@ -172,8 +186,8 @@ enum CommandBarPreferences {
         // better match than a command to lead the list, never merely as good.
         case .files, .settingsPages: return -40
         case .apps: return 80
-        case .actions, .quitApps, .macSettings, .clipboard, .emoji, .folders, .answers, .calculator, .selection,
-             .links:
+        case .actions, .windows, .quitApps, .uninstallApps, .macSettings, .snippets,
+             .clipboard, .emoji, .folders, .answers, .calculator, .selection, .links, .killProcess:
             return 0
         }
     }
@@ -202,8 +216,9 @@ enum CommandBarPreferences {
     /// pinned to one would silently point somewhere else tomorrow.
     static func acceptsAlias(rowID: String) -> Bool {
         switch source(ofRowID: rowID) {
-        case .menus, .clipboard, .selection, .files: return false
-        case .actions, .apps, .quitApps, .settingsPages, .macSettings, .emoji, .folders, .answers, .calculator, .links:
+        case .menus, .windows, .clipboard, .selection, .files, .killProcess, .uninstallApps: return false
+        case .actions, .apps, .quitApps, .settingsPages, .macSettings, .snippets, .emoji,
+             .folders, .answers, .calculator, .links:
             return true
         }
     }
@@ -279,9 +294,10 @@ enum CommandBarPreferences {
     /// again, which reads as the pin being broken.
     static func acceptsPin(rowID: String) -> Bool {
         switch source(ofRowID: rowID) {
-        case .menus, .quitApps, .clipboard, .emoji, .selection, .files:
+        case .menus, .quitApps, .uninstallApps, .clipboard, .emoji, .selection, .files, .killProcess:
             return false
-        case .actions, .apps, .settingsPages, .macSettings, .folders, .links, .answers, .calculator:
+        case .actions, .apps, .windows, .settingsPages, .macSettings, .snippets, .folders,
+             .links, .answers, .calculator:
             return true
         }
     }
@@ -337,9 +353,9 @@ enum CommandBarPreferences {
 
     private static func isHubOwned(_ rowID: String) -> Bool {
         switch source(ofRowID: rowID) {
-        case .actions, .settingsPages: return true
-        case .apps, .menus, .quitApps, .macSettings, .clipboard, .emoji, .folders, .answers, .calculator, .selection,
-             .links, .files:
+        case .actions, .settingsPages, .snippets: return true
+        case .apps, .uninstallApps, .menus, .windows, .quitApps, .macSettings, .clipboard, .emoji,
+             .folders, .answers, .calculator, .selection, .links, .files, .killProcess:
             return false
         }
     }

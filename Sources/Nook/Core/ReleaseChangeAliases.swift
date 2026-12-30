@@ -59,33 +59,88 @@ enum ReleaseChangeAliases {
 
     static func aliases(for feature: AppFeature) -> [Alias] {
         switch feature {
+        case .switcher: return ["window switcher", "app switcher", "switcher"]
+        case .dockPreview: return ["dock preview", "dock previews"]
+        case .dockClick: return ["dock clicks", "dock click", "click the dock icon", "dock icon", "dock actions"]
+        case .windowMaximizer: return ["maximize windows", "window maximizer", .exact("Maximize"),
+            "green-button maximization", "green-button maximize"]
+        case .windowLayout: return ["window layout", "window layouts", "snap areas", "edge snapping",
+            "window snapping", "snap windows at screen edges", "window dragging", "move and resize by dragging",
+            "maximize with margin", "window tools", "resizing windows by dragging"]
+        case .autoQuit: return ["quit on close", "auto quit", "quit on last window close"]
+        case .spacesOrder: return ["spaces order", "keep spaces in a fixed order"]
+        case .scrollInverter: return ["scroll inverter", "invert mouse scrolling", "inverted mouse scrolling",
+            "invert scrolling", "inverted scrolling", "scroll inversion"]
+        case .scrollHorizontal: return ["scroll sideways", "horizontal scrolling"]
+        case .scrollZoom: return ["scroll zoom", "pinch zoom"]
+        case .focusFollowsMouse: return ["focus follows mouse", "focus follows the mouse"]
+        case .smoothScroll: return ["smooth scrolling", "smooth scroll"]
+        case .linearScroll: return ["linear scrolling", "linear scroll"]
+        case .scrollSpeed: return ["scroll speed", "faster scrolling", "modifier scroll speed"]
+        case .mouseAcceleration: return ["mouse acceleration", "pointer acceleration"]
+        case .mouseNavigation: return ["mouse navigation", "side buttons", "side button", "side clicks",
+            "back/forward mouse buttons"]
+        case .mouseButtonShortcuts: return ["mouse button shortcuts", "button shortcuts"]
+        case .middleClick: return ["middle click", "middle-click", "middle clicks"]
+        case .mouseClickDebounce: return ["extra click filter", "extra-click filter", "click filter",
+            "mouse debounce", "keyboard and mouse debounce", "worn-button click filtering", "extra clicks"]
+        case .keyboardDebounce: return ["keyboard debounce", "key debounce", "debounce",
+            "keyboard and mouse debounce"]
+        case .textSnippets: return ["text snippets", "snippets", "snippet"]
+        case .superKey: return ["super key"]
+        case .quitWindowProtection: return ["quit protection", "quit & close protection",
+            "quit and close protection", "command q and command w"]
         case .clipboardHistory: return ["clipboard history", .exact("Clipboard"), .island("clipboard"),
             "clear unpinned", "clipboard previews", "clipboard items"]
+        case .pastePlain: return ["paste as plain text", "paste plain text"]
+        case .finderCutPaste: return ["cut & paste", "cut and paste", "cut files", "finder cut", "cut operations"]
+        case .finderRename: return ["finder shortcuts", "rename shortcut", "renames selected files"]
+        case .finderNewFile: return ["finder new file", "new file from finder", "new file context menu"]
         case .shelf: return [.exact("Shelf"), .island("shelf"), "drop zone", "docked shelf", "temporary shelf",
             "on the shelf", "shelf files"]
+        case .urlCleaner: return ["clean url", "url cleaner", "url cleaning"]
+        case .diskImageInstaller: return ["disk image installer", "disk images", "disk image",
+            "disk image installation"]
         case .mixer: return ["volume mixer", "sound mixer", "mixer", "per-app audio output", "per-app output",
             "app's volume"]
+        case .soundOutputSwitcher: return ["output switcher", "sound output switcher"]
+        case .audioPriority: return ["audio device priority"]
         case .micMute: return ["mute microphone", "mic mute", "microphone mute", "muting the microphone"]
+        case .musicBlock: return ["music app blocker", "replacement for music", "music launch blocking",
+            "music from opening", "unwanted music launches"]
         case .keepAwake: return ["keep awake", "closed lid mode", "keep going with lid closed", "keep-awake"]
         case .brightness: return [.exact("Displays"), "display brightness", "brightness keys",
             "brightness shortcuts", "control displays", "display controls", "extra dimming", "closed-lid dimming",
             "brightness overlay", "brightness panel"]
+        case .extraBrightness: return ["extra brightness", "xdr"]
+        case .bluetoothSleep: return ["bluetooth on sleep", "bluetooth power", "bluetooth off during sleep"]
         case .quickLauncher: return ["quick panel", "quick launcher"]
         case .quickToggles: return ["quick toggles"]
+        case .quitApps: return ["quit apps", "quit all apps"]
         case .colorPicker: return ["color picker"]
         case .screenOCR: return ["copy text from screen", "screen ocr"]
+        case .cleaningMode: return ["cleaning mode"]
         case .mediaTools: return ["media tools", "image conversion", "video editor", "convert media",
             .exact("Media"), "image profiles", "video compression", "gif compression", "video and gif tools",
             "image converter"]
+        case .cleaner: return [.exact("Cleaner")]
+        case .uninstaller: return ["uninstaller"]
+        case .homebrew: return ["homebrew", "package management", "package manager", "package updates",
+            "package jobs"]
+        case .appUpdates: return ["app updates", "app update"]
         case .screenshot: return ["screenshot", "screenshots", "screenshot editor", "screen capture",
             "screen captures", "recent captures", "window capture", .exact("Window captures"), "magnifier",
             "capture controls", "capture tool", "capture tools", "capture tool picker", "capture history",
             "capture guides", "capture links", "capture modes", "capture shortcut", "capture shortcuts"]
         case .cameraPreview: return ["camera preview", "camera mirror"]
+        case .radialMenu: return ["radial menu", "radial menus"]
         case .scratchpad: return ["scratchpad"]
         case .commandBar: return ["command bar", "calculator"]
         case .screenRecorder: return ["screen recording", "screen recordings", "recording", "recordings",
             "recorder", "recording editor", "gif export", "gif exports"]
+        case .wallpaper: return [.exact("Wallpaper"), "wallpaper gallery", "wallpapers"]
+        case .killProcess: return ["kill process", "force kill", "process tree"]
+        case .portManager: return ["port manager"]
         case .notch: return ["dynamic island", "island", "islands", "notch", "volume keys", "volume key",
             "mute key", "volume feedback", "volume indicator", "volume notice", "new track indicator",
             "displays without a notch", "displays without a camera cutout"]
@@ -128,6 +183,9 @@ enum ReleaseChangeAliases {
         }
     }
 
+    private static let mousePage: [AppFeature] = [.scrollInverter, .scrollHorizontal, .focusFollowsMouse,
+        .smoothScroll, .linearScroll, .scrollSpeed, .mouseAcceleration, .mouseNavigation, .mouseButtonShortcuts, .middleClick,
+        .mouseClickDebounce]
     private static let monitorMetrics: [AppFeature] = [.monitorCPU, .monitorGPU, .monitorMemory, .monitorNetwork,
         .monitorDisk, .monitorPower]
     private static let monitorPage: [AppFeature] = monitorMetrics + [.connectedDevices, .fanControl]
@@ -143,6 +201,12 @@ enum ReleaseChangeAliases {
             aliases: ["temperature alerts", "temperature unit"],
             members: [.monitorCPU, .monitorGPU, .monitorPower],
             suppressedBy: Set(monitorPage)
+        ),
+        Family(
+            aliases: ["mouse exceptions", "mouse feature exceptions", "mouse features", "mouse controls",
+            "mouse settings", "apps to leave alone"],
+            members: mousePage,
+            suppressedBy: Set(mousePage)
         ),
     ]
 

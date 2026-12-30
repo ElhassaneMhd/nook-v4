@@ -15,9 +15,7 @@ struct NotchFileDropActions {
 
 /// `depart` keeps the leaving content on screen while the shape closes
 /// around it, fading out before the next content takes its place.
-/// `slideNext` and `slidePrevious` replace a page with its neighbour in the
-/// page order, the next one arriving from the right as a Space does.
-enum NotchContentTransition { case none, reveal, dismiss, depart, replace, slideNext, slidePrevious }
+enum NotchContentTransition { case none, reveal, dismiss, depart, replace }
 
 /// The window reserves the transition's bounds once. Core Animation moves
 /// the silhouette independently of SwiftUI layout and the application run loop.
@@ -352,8 +350,6 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         }
         if canAnimate {
             canvas.transitionContent(revealing ? .reveal : transitionContent)
-        } else if canTransition, !revealing, transitionContent == .slideNext || transitionContent == .slidePrevious {
-            canvas.transitionContent(.replace)
         } else if animated && changesFrame && (revealing || transitionContent == .reveal) {
             // Reduce Motion, or a panel that was ordered out, puts the island
             // at its new size at once. Shown at once, the page reached the
@@ -1709,19 +1705,12 @@ private final class NotchCanvas: NSView {
         endArrival()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if kind == .replace || kind == .slideNext || kind == .slidePrevious {
+        if kind == .replace {
             contentVisibility.opacity = 1
             let transition = CATransition()
-            if kind != .replace {
-                transition.type = .push
-                transition.subtype = kind == .slideNext ? .fromRight : .fromLeft
-                transition.duration = 0.34
-                transition.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.85, 0.25, 1)
-            } else {
-                transition.type = .fade
-                transition.duration = 0.18
-                transition.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            }
+            transition.type = .fade
+            transition.duration = 0.18
+            transition.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             host.layer?.add(transition, forKey: kCATransition)
         } else {
             // Mask only the content pixels. A black overlay would obscure the

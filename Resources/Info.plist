@@ -82,7 +82,7 @@
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Nook uses each app's audio for the volume mixer and Dynamic Island's music bars. You choose whether to include Mac sound in audio-only or screen recordings, stream it via AirPlay or share a recording.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Nook uses Bluetooth only to read the battery level of connected peripherals. Nothing leaves your Mac.</string>
+	<string>Nook reads the battery level of connected devices and, if you turn it on, switches Bluetooth off while your Mac sleeps. Nothing leaves your Mac.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Show your upcoming appointments in the notch. Calendar events stay on this Mac.</string>
 	<key>NSCameraUsageDescription</key>

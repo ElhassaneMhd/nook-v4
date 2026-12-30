@@ -115,7 +115,7 @@ final class PreciseVolumeRollerService: ObservableObject {
         }
         guard tap == nil else { return }
 
-        let systemDefined = CGEventType(rawValue: SystemDefinedEvent.typeRawValue)!
+        let systemDefined = CGEventType(rawValue: CleaningSystemKeyEvent.systemDefinedEventTypeRawValue)!
         let callback: MainHandledTap.Callback = { _, type, event, userInfo in
             guard let userInfo else { return Unmanaged.passUnretained(event) }
             let service = Unmanaged<PreciseVolumeRollerService>
@@ -157,7 +157,7 @@ final class PreciseVolumeRollerService: ObservableObject {
             }
             return Unmanaged.passUnretained(event)
         }
-        guard type.rawValue == SystemDefinedEvent.typeRawValue,
+        guard type.rawValue == CleaningSystemKeyEvent.systemDefinedEventTypeRawValue,
               let nsEvent = NSEvent(cgEvent: event),
               nsEvent.subtype.rawValue == 8 else { return Unmanaged.passUnretained(event) }
         if PreciseVolumeKeyEvents.isPosted(event) {

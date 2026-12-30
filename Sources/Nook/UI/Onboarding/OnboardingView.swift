@@ -63,11 +63,15 @@ struct OnboardingView: View {
                 content
                     .frame(maxWidth: .infinity, alignment: .top)
             }
+            .nookPanel()
+            .padding(.horizontal, NookFrame.inset)
 
-            Divider()
             navigationBar
+                .onNookFrame()
         }
-        .frame(width: 540, height: 600)
+        // The strip with the window's buttons comes on top of this height.
+        .frame(width: 560, height: 610)
+        .background(Color.black.ignoresSafeArea())
         .onAppear {
             if !steps.indices.contains(index) { index = 0 }
             // Onboarding narrates the permission trip itself; the floating
@@ -97,6 +101,10 @@ struct OnboardingView: View {
             Button(l10n.s.obBack) {
                 withAnimation(.easeInOut(duration: 0.2)) { index = max(0, index - 1) }
             }
+            .buttonStyle(.plain)
+            .modifier(NotchPointingHand())
+            .foregroundStyle(.white.opacity(0.72))
+            .opacity(index == 0 ? 0 : 1)
             .disabled(index == 0)
 
             Spacer()
@@ -104,7 +112,7 @@ struct OnboardingView: View {
             HStack(spacing: 6) {
                 ForEach(steps.indices, id: \.self) { i in
                     Capsule()
-                        .fill(i == index ? Color.accentColor : Color.primary.opacity(0.15))
+                        .fill(.white.opacity(i == index ? 1 : 0.25))
                         .frame(width: i == index ? 18 : 7, height: 7)
                         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: index)
                 }
@@ -127,10 +135,10 @@ struct OnboardingView: View {
                 }
             }
             .keyboardShortcut(.defaultAction)
-            .controlSize(.large)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(NookMainButtonStyle(fill: .white))
         }
-        .padding(16)
+        .padding(.horizontal, 18)
+        .frame(height: 56)
     }
 
     private var primaryButtonTitle: String {
@@ -146,22 +154,20 @@ private struct WelcomeStep: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack {
-                Theme.spaceGradient
-                VStack(spacing: 10) {
-                    BrandMark(width: 130)
-                    Text(AppInfo.name)
-                        .font(.system(size: 26, weight: .bold))
-                        .foregroundStyle(.white)
-                    Text(l10n.s.obStepWelcomeBody)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 40)
-                }
-                .padding(.top, 12)
+            NookIslandArt()
+                .frame(height: 196)
+                .clipped()
+            VStack(spacing: 5) {
+                Text(AppInfo.name)
+                    .font(.system(size: 28, weight: .bold))
+                Text(l10n.s.obStepWelcomeBody)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(height: 220)
+            .padding(.horizontal, 40)
+            .padding(.top, 20)
 
             VStack(alignment: .leading, spacing: 16) {
                 Picker(l10n.s.obLanguageLabel, selection: $l10n.language) {
@@ -189,14 +195,10 @@ private struct WelcomeStep: View {
 
     private func featureRow(icon: String, title: String, text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Theme.spaceGradient)
-                    .frame(width: 30, height: 30)
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
+            Image(systemName: icon)
+                .font(.system(size: 17, weight: .medium))
+                .frame(width: 26, height: 26)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.system(size: 13, weight: .semibold))
@@ -219,6 +221,7 @@ private struct PurposeStep: View {
     @Binding var selectedFeatures: Set<AppFeature>
     @Binding var selectedPreset: FeaturePreset?
     @Binding var bulkAddedFeatures: Set<AppFeature>
+    @Environment(\.colorScheme) private var colorScheme
 
     private var hub: FeatureHubStrings { FeatureStrings.hub(l10n.language) }
 
@@ -237,10 +240,8 @@ private struct PurposeStep: View {
             .padding(.horizontal, 28)
 
             HStack {
-                Text(hub.tabFeatures.uppercased())
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.secondary)
-                    .tracking(1)
+                Text(hub.tabFeatures)
+                    .font(.system(size: 15, weight: .semibold))
                 Spacer()
                 Text(String(format: hub.activeCountFormat,
                             selectedFeatures.count, installable.count))
@@ -259,12 +260,12 @@ private struct PurposeStep: View {
             // here re-estimated the cards below the fold on every scroll step
             // and re-anchored the viewport until the app hung.
             VStack(spacing: 14) {
-                ForEach(FeatureGroup.allCases, id: \.self) { group in
+                ForEach([nil] + NotchRoom.allCases.map(Optional.some), id: \.self) { (room: NotchRoom?) in
                     VStack(alignment: .leading, spacing: 7) {
-                        Text(groupTitle(group))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        ForEach(AppFeature.features(in: group), id: \.self) { feature in
+                        Text(roomTitle(room))
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(NookFrame.accent(room, colorScheme))
+                        ForEach(AppFeature.features(in: room), id: \.self) { feature in
                             featureCard(feature)
                         }
                     }
@@ -309,7 +310,6 @@ private struct PurposeStep: View {
             HStack(spacing: 12) {
                 Image(systemName: preset.symbolName)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
                     .frame(width: 26)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
@@ -324,7 +324,6 @@ private struct PurposeStep: View {
                 Spacer()
                 if selected {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color.accentColor)
                         .accessibilityHidden(true)
                 }
             }
@@ -332,11 +331,11 @@ private struct PurposeStep: View {
             .padding(.vertical, 10)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(selected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.05))
+                    .fill(Color.primary.opacity(selected ? 0.12 : 0.05))
             )
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(selected ? Color.accentColor.opacity(0.45) : .clear,
+                    .strokeBorder(selected ? Color.primary.opacity(0.6) : .clear,
                                   lineWidth: 1)
             }
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -367,17 +366,12 @@ private struct PurposeStep: View {
             }
         } label: {
             HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(selected
-                          ? AnyShapeStyle(Theme.spaceGradient)
-                          : AnyShapeStyle(Color.secondary.opacity(0.16)))
-                    .frame(width: 32, height: 32)
-                    .overlay {
-                        Image(systemName: feature.symbolName)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-                            .accessibilityHidden(true)
-                    }
+                Image(systemName: feature.symbolName)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(selected ? AnyShapeStyle(NookFrame.accent(feature.room, colorScheme))
+                                     : AnyShapeStyle(.secondary))
+                    .frame(width: 30, height: 30)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(feature.hubTitle(l10n.s, hub: hub))
                         .font(.system(size: 12.5, weight: .semibold))
@@ -391,14 +385,14 @@ private struct PurposeStep: View {
                 Spacer(minLength: 8)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(selected ? Color.accentColor : Color.secondary.opacity(0.45))
+                    .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 8)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(selected ? Color.accentColor.opacity(0.09) : Color.primary.opacity(0.035))
+                    .fill(Color.primary.opacity(selected ? 0.09 : 0.035))
             )
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
@@ -414,15 +408,8 @@ private struct PurposeStep: View {
         return HStack(spacing: 0) { card }.help(blocked ?? "")
     }
 
-    private func groupTitle(_ group: FeatureGroup) -> String {
-        switch group {
-        case .clipboardFiles: return hub.groupClipboardFiles
-        case .sound: return hub.groupSound
-        case .energyDisplay: return hub.groupEnergyDisplay
-        case .tools: return hub.groupTools
-        case .dynamicIsland: return FeatureStrings.notch(l10n.language).title
-        case .monitor: return hub.groupMonitor
-        }
+    private func roomTitle(_ room: NotchRoom?) -> String {
+        room.map(FeatureStrings.notchRooms(l10n.language).title) ?? FeatureStrings.notch(l10n.language).title
     }
 }
 
@@ -528,19 +515,17 @@ private struct DoneStep: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack {
-                Theme.spaceGradient
-                VStack(spacing: 14) {
-                    BrandMark(width: 150)
-                    Text(l10n.s.obStepDoneTitle)
-                        .font(.system(size: 26, weight: .bold))
-                        .foregroundStyle(.white)
-                    Text(l10n.s.obStepDoneBody)
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(.white.opacity(0.85))
-                }
+            NookIslandArt()
+                .frame(height: 220)
+                .clipped()
+            VStack(spacing: 6) {
+                Text(l10n.s.obStepDoneTitle)
+                    .font(.system(size: 26, weight: .bold))
+                Text(l10n.s.obStepDoneBody)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
             }
-            .frame(height: 300)
+            .padding(.top, 28)
 
             VStack(spacing: 10) {
                 Image(systemName: "menubar.arrow.up.rectangle")
@@ -568,14 +553,10 @@ private struct StepHeader: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Theme.spaceGradient)
-                    .frame(width: 56, height: 56)
-                Image(systemName: icon)
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
+            Image(systemName: icon)
+                .font(.system(size: 30, weight: .medium))
+                .frame(height: 40)
+                .accessibilityHidden(true)
             Text(title)
                 .font(.system(size: 19, weight: .bold))
             Text(subtitle)

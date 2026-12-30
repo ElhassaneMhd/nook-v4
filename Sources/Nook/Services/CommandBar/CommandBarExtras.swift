@@ -9,27 +9,6 @@ import CoreWLAN
 /// target still has focus; the only thing to wait for is the summoning chord
 /// leaving the keyboard, or every character would land as a shortcut.
 enum CommandBarTyping {
-    /// Posts the text as keyboard events carrying Unicode strings, in short
-    /// chunks, so emoji and accents arrive whatever the keyboard layout is.
-    private static func typeUnicode(_ text: String) {
-        let source = CGEventSource(stateID: .hidSystemState)
-        let units = Array(text.utf16)
-        var index = 0
-        while index < units.count {
-            var chunk = Array(units[index..<min(index + 20, units.count)])
-            // Never split a surrogate pair across two events.
-            if let last = chunk.last, UTF16.isLeadSurrogate(last), index + chunk.count < units.count {
-                chunk.removeLast()
-            }
-            for down in [true, false] {
-                guard let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else { return }
-                event.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: chunk)
-                event.post(tap: .cghidEventTap)
-            }
-            index += max(chunk.count, 1)
-        }
-    }
-
     static func post(text: String, attempt: Int) {
         let held = CGEventSource.flagsState(.combinedSessionState)
             .intersection([.maskCommand, .maskAlternate, .maskShift, .maskControl])
@@ -48,7 +27,11 @@ enum CommandBarTyping {
                 NSSound.beep()
                 return
             }
-            typeUnicode(text)
+            TextSnippetService.postExpansion(deleteCount: 0,
+                                             typedTrigger: "",
+                                             text: text,
+                                             trailingKeyCode: nil,
+                                             trailingFlags: [])
         }
     }
 }

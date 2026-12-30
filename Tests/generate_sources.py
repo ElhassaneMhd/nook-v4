@@ -88,6 +88,29 @@ def main():
         "includeInactive: includeInactiveConflicts, "
         "radialMenuShortcuts: { [] }, "
         "storedValue: { UserDefaults.standard.string(forKey: $0) })")
+    write("ShortcutClearing.swift", "import AppKit\nimport Carbon.HIToolbox\nimport Combine\n"
+          + "extension ShortcutClearingTests {\n"
+          + shortcut_preferences(declaration("Sources/Nook/Services/HotkeyManager.swift",
+                                              "final class HotkeyManager:"))
+          + declaration("Sources/Nook/Services/QuickTools/QuickToolHotkey.swift", "final class QuickToolHotkey {")
+          + declaration("Sources/Nook/Services/SystemShortcutTakeover.swift", "enum SystemShortcutTakeover {")
+          + declaration("Sources/Nook/Services/ShortcutCapture.swift", "enum ShortcutCapture {")
+          + declaration(shortcut_row, "final class RecorderButton:")
+          + "final class Library: LibraryState {\nstatic let shared = Library()\n"
+          + shortcut_preferences(declaration("Sources/Nook/Services/Snippets/SnippetLibraryService.swift",
+                                              "    func syncWithPreferences()"))
+          + "}\nfinal class Row: RowState {\n" + row_actions
+          + "}\nenum Backup {\n"
+          + declaration("Sources/Nook/Services/SettingsBackup.swift", "    static func apply(settings:")
+          + "}\n}\n")
+    write("SettingsCommandDispatch.swift", "import Foundation\n"
+          + "extension SettingsFeatureTests.CommandDispatchHost {\nstatic func run() {\n"
+          # Both app entry points are named main.swift. Keep diagnostics in
+          # this generated file to avoid ambiguous #fileID source locations.
+          + "\n".join(line for line in declaration(
+              "Sources/Nook/main.swift", "if let command = SettingsBackupSupport.command(")
+              .splitlines() if not line.startswith("#sourceLocation")) + "\n"
+          + "}\n}\n")
     backup = "Sources/Nook/Services/SettingsBackup.swift"
     write("SettingsFileContract.swift", "import AppKit\nimport Darwin\n"
           + "extension SettingsFileTests {\nenum Backup {\n"
@@ -127,6 +150,21 @@ def main():
                                    "    private func removePanelMonitors()", "    func hideHistoryWindow()"])
           + "}\n}\n")
     resolver = "Sources/Nook/Services/Switcher/AXWindowResolver.swift"
+    resolver_lines = (ROOT / resolver).read_text().splitlines()
+    resolver_constants = "".join(
+        next(line for line in resolver_lines if line.startswith(prefix))
+        .replace("private static", "static", 1) + "\n"
+        for prefix in ["    static let remoteElementIDLimit:",
+                       "    static let remoteLookupBudget:",
+                       "    static let chosenWindowIDLimit:",
+                       "    static let chosenWindowBudget:"])
+    write("AXHiddenSpaceLookup.swift", "import ApplicationServices\nimport CoreGraphics\nimport Foundation\n"
+          + "extension AXHiddenSpaceLookupTests.Resolver {\n"
+          + resolver_constants
+          + "".join(declaration(resolver, prefix).replace("private static", "static", 1)
+                    for prefix in ["    static func elementsOnHiddenSpace(",
+                                   "    static func prepareForRequest("])
+          + "}\n")
     recorder = "Sources/Nook/Services/Recorder/ScreenRecorderService.swift"
     write("RecorderPreparation.swift", "import AppKit\nimport CoreFoundation\nextension RecorderPreparationTests {\n"
           + "final class Service: Fixture {\n"
@@ -142,7 +180,101 @@ def main():
           + "}\n}\nextension RecorderPreparationTests.RecorderWriter {\n"
           + declaration("Sources/Nook/Services/Recorder/RecorderWriter.swift", "    static func onMainRunLoop(")
           + "}\n")
+    write("SwitcherFullscreenScope.swift", "import AppKit\nimport ApplicationServices\nimport CoreGraphics\n"
+          + "extension SwitcherFullscreenScopeTests.Enumerator {\n"
+          + "".join(declaration("Sources/Nook/Services/Switcher/WindowEnumerator.swift", prefix)
+                    .replace("private ", "", 1) for prefix in [
+                        "    struct DisplayScope:", "    struct WindowList {", "    struct AppSnapshot:",
+                        "    struct Snapshot:", "    static func enumerateSwitcherWindows(",
+                        "    static func rememberSwitcherWindows(",
+                        "    static func beginSourcePrefetch(",
+                        "    private struct WalkApps {",
+                        "    private static func regularBundlePaths(",
+                        "    static func appPID(forWindowOwner",
+                        "    private static func walkApps(",
+                        "    static func listWindowsForCommandBar(",
+                        "    static func listWindowsForDockPreview(",
+                        "    private static func listWindows(appRules:",
+                        "    private static func listWindows(filterPID:",
+                        "    static func selectWindows(",
+                        "    private static func orderByUse(",
+                        "    private struct AccessibilityWindowSnapshot {",
+                        "    private struct AccessibilityWindowSnapshotList {",
+                        "    private static func appendAccessibilityOnlyWindows(",
+                        "    private static func appendWindowlessApps(",
+                        "    private static func switchableFrame(", "    private static func frameIsSwitchable(",
+                        "    private static func frameLooksFullscreen("])
+          + declaration("Sources/Nook/Services/Switcher/WindowEnumerator.swift",
+                        "    static func listWindows(for pid: pid_t, maximumCount: Int = 12,", overloads=2)
+          + declaration("Sources/Nook/Services/Switcher/WindowEnumerator.swift",
+                        "final class WindowServerWindowList {")
+              .replace("SpaceWindowBridge.windowIDList()",
+                       "SwitcherFullscreenScopeTests.Bridge.windowIDList()")
+              .replace("CGWindowListCreateDescriptionFromArray(",
+                       "SwitcherFullscreenScopeTests.Enumerator.CGWindowListCreateDescriptionFromArray(")
+              .replace("CGWindowListCopyWindowInfo(",
+                       "SwitcherFullscreenScopeTests.Enumerator.CGWindowListCopyWindowInfo(")
+          + "}\nextension SwitcherFullscreenScopeTests.Bridge {\n"
+          + "".join(declaration("Sources/Nook/Services/Switcher/SpaceWindowBridge.swift", prefix)
+                    .replace("private ", "", 1) for prefix in [
+                        "    private static func windowTags(of", "    static func isExcludedFromWindowCycle("])
+          + "}\n")
+    write("SwitcherHistoryReconcile.swift", "import Foundation\nimport CoreGraphics\n"
+          + "extension SwitcherQuickCommitTests.HistoryFixture {\n"
+          + declaration("Sources/Nook/Services/Switcher/WindowUseTracker.swift",
+                        "    func reconcile(")
+          + declaration("Sources/Nook/Services/Switcher/WindowUseTracker.swift", "    func recordSwitch(")
+              .replace("sourceRequest: sourceRequest)", "sourceRequest: sourceRequest, now: SwitcherHoverSelectionTests.Queue.time)", 1)
+          + declaration("Sources/Nook/Services/Switcher/WindowUseTracker.swift", "    func confirmSwitchSource(")
+          + declaration("Sources/Nook/Services/Switcher/WindowUseTracker.swift", "    func recordObservedFocus(")
+          + declaration("Sources/Nook/Services/Switcher/WindowUseTracker.swift", "    func recordDestroyedWindow(")
+          + declaration("Sources/Nook/Services/Switcher/WindowUseTracker.swift", "    private func readFocusedWindow(")
+              .replace("private func", "func", 1).replace("WindowActivator.focusedWindowID(for: ", "readAXFocus(")
+          + "}\n")
     (OUTPUT / "SwitcherWindowTitles.swift").unlink(missing_ok=True)
+    write("SwitcherWindowTitlesContract.swift", "import AppKit\nimport ApplicationServices\n"
+          + "extension SwitcherWindowTitleTests {\n"
+          + declaration("Sources/Nook/Services/Switcher/SwitcherWindowTitles.swift",
+                        "final class SwitcherWindowTitles {")
+          + "}\n")
+    write("SwitcherRememberedSelection.swift", "import AppKit\nimport ApplicationServices\n"
+          + declaration("Sources/Nook/Services/Switcher/SwitcherWindowInventory.swift",
+                        "struct SwitcherInventorySpaces {")
+          + declaration("Sources/Nook/Services/Switcher/SwitcherWindowEvents.swift",
+                        "final class SwitcherNotificationLifetime {")
+          + declaration("Sources/Nook/Services/Switcher/SwitcherWindowEvents.swift",
+                        "struct SwitcherWindowWatch {")
+          + "extension SwitcherRememberedSelectionTests.Selection {\n"
+          + declaration("Sources/Nook/Services/Switcher/SwitcherWindowSelection.swift",
+                        "    static func contains(")
+          + declaration("Sources/Nook/Services/Switcher/SwitcherWindowSelection.swift",
+                        "    static func excludesFrontmostApp(")
+          + declaration("Sources/Nook/Services/Switcher/SwitcherWindowSelection.swift",
+                        "    static func select(")
+          + "}\nextension SwitcherRememberedSelectionTests.WindowEvents {\n"
+          + declaration("Sources/Nook/Services/Switcher/SwitcherWindowEvents.swift",
+                        "    static func matchesWindowNumber(")
+          + "}\nextension SwitcherRememberedSelectionTests.Inventory.WindowEnumerator {\n"
+          + declaration("Sources/Nook/Services/Switcher/WindowEnumerator.swift",
+                        "    static func ownWindowID(")
+          + "}\nextension SwitcherRememberedSelectionTests.Inventory {\n"
+          + declaration("Sources/Nook/Services/Switcher/SwitcherWindowInventory.swift",
+                        "    private func observeScreenChanges(").replace("private func", "func", 1)
+          + "}\nextension SwitcherRememberedSelectionTests.SessionOpening.Events {\n"
+          + declaration("Sources/Nook/Services/Switcher/SwitcherWindowEvents.swift", "    enum Event {")
+          + "}\nextension SwitcherRememberedSelectionTests.SessionOpening.WindowEnumerator {\n"
+          + declaration("Sources/Nook/Services/Switcher/WindowEnumerator.swift", "    static func readFrontAppSelection(")
+          + declaration("Sources/Nook/Services/Switcher/WindowEnumerator.swift", "    private static func frontAppWindowStack(")
+          + "}\nextension SwitcherRememberedSelectionTests.SessionOpening {\n"
+          + declaration("Sources/Nook/Services/Switcher/SwitcherWindowInventory.swift",
+                        "final class SwitcherWindowInventory {")
+              .replace("NSWorkspace.shared", "desktop").replace("NSApp.windows", "desktop.windows")
+              .replace("private func remove(pid:", "func remove(pid:")
+              .replace("CGWindowListCopyWindowInfo(", "SwitcherRememberedSelectionTests.SessionOpening.windowInfo(")
+              .replace("screenObservers = observeScreenChanges()",
+                       "screenObservers = observeScreenChanges(in: desktop.notificationCenter)")
+              .replace("NotificationCenter.default.removeObserver", "desktop.notificationCenter.removeObserver")
+          + "}\n")
     write("RecorderSystemAudioTapLifecycle.swift", "import CoreAudio\nimport Foundation\n"
           + "extension RecorderSystemAudioTapLifecycleTests {\n"
           + declaration("Sources/Nook/Services/Recorder/RecorderCaptureEngine.swift",
@@ -181,6 +313,23 @@ def main():
           + declaration(watch, "    private func watch(").replace("private func", "@MainActor func", 1)
           + declaration(watch, "    func stop()")
           + "}\n}\n")
+    write("SwitcherAccessibilitySnapshot.swift", "import ApplicationServices\nimport CoreGraphics\nimport Foundation\n"
+          + "extension SwitcherAccessibilitySnapshotTests.Reader {\n"
+          + "".join(declaration("Sources/Nook/Services/Switcher/WindowEnumerator.swift", prefix)
+                    .replace("private ", "", 1) for prefix in [
+                        "    private struct AccessibilityWindowSnapshot {",
+                        "    private struct AccessibilityWindowSnapshotList {",
+                        "    private struct AccessibilityWindowAttributes {",
+                        "    private enum WindowReading: Equatable {",
+                        "    private static func accessibilityWindows(for pid: pid_t,",
+                        "    private static func userFacingReading(",
+                        "    private static func isWatermarkOverlay(",
+                        "    private static func frameLooksFullscreen(",
+                        "    private static func hasWorkingMinimizeButton(",
+                        "    private static func accessibilityWindowAttribute(",
+                        "    private static func boolAttribute(",
+                        "    private static func appendUnique(", "    private static func contains("])
+          + "}\n")
     write("TransientPasteRuntime.swift", "import AppKit\nimport Carbon.HIToolbox\nimport CoreGraphics\n"
           + "extension TransientPasteTests {\n"
           + declaration("Sources/Nook/Services/TransientPaste.swift", "final class TransientPaste {")
@@ -191,6 +340,11 @@ def main():
           + declaration("Sources/Nook/Services/Clipboard/ClipboardHistoryService.swift",
                         "    static func preparePasteShortcut(to")
           + "}\n")
+    write("TextSnippetExpansion.swift", "import AppKit\nimport Carbon.HIToolbox\nimport CoreGraphics\n"
+          + "extension TextSnippetExpansionTests {\n"
+          + declaration("Sources/Nook/Services/Snippets/TextSnippetService.swift",
+                        "    static func postExpansion(")
+          + "}\n")
     general = "Sources/Nook/UI/Settings/GeneralSettings.swift"
     write("LaunchAtLoginSettings.swift", "import Foundation\n"
           + "extension LaunchAtLoginSettingsTests.View {\n"
@@ -199,6 +353,10 @@ def main():
                                    "    private func setLaunchAtLogin("])
           + "}\n")
     cleaner_view = "Sources/Nook/UI/Cleaner/CleanerView.swift"
+    write("CleanerTrashConfirmation.swift", "import Foundation\nextension CleanerTrashConfirmationTests {\n"
+          + "final class Host: Fixture {\n"
+          + declaration(cleaner_view, "    private func clean()").replace("private func", "func", 1)
+          + "}\n}\n")
     feature_hub = "Sources/Nook/UI/Settings/FeatureHubSettings.swift"
     write("FeatureHubLayout.swift", "import AppKit\nimport SwiftUI\nextension FeatureHubLayoutTests.Page {\n"
           + "".join(declaration(feature_hub, prefix).replace("    private var", "    var", 1)
@@ -210,7 +368,24 @@ def main():
           + declaration("Sources/Nook/UI/Settings/SettingsCard.swift", "struct SettingsCard<")
           + "}\n"
           + declaration(feature_hub, "private struct FeatureHubScrollAnchor:"))
+    write("CleanerLayout.swift", "import SwiftUI\nextension CleanerLayoutTests.Results {\n"
+          + "".join(declaration(cleaner_view, prefix).replace("    private ", "    @ViewBuilder\n    ", 1)
+                    for prefix in ["    private var resultsState:", "    private var resultsGroups:",
+                                   "    private func section("])
+          + "}\n")
     # The three state checkbox is only tested through its sources, so the row must draw them.
+    if declaration(cleaner_view, "    private func groupRow(").count('Toggle("", sources: groupMarks(group), isOn: \\.self)') != 1:
+        raise ValueError("Expected the Cleaner group row to draw its checkbox from groupMarks")
+    write("CleanerRowPaging.swift", "import AppKit\nimport SwiftUI\nextension CleanerRowPagingTests.Rows {\n"
+          + declaration(cleaner_view, "    private enum DisplayGroup:").replace("private enum", "enum", 1)
+          + "".join(declaration(cleaner_view, "    private func " + name).replace("    private func", "    func", 1)
+                    for name in ["items(for group:", "groupRow(", "showMoreRows(", "expansionBinding(",
+                                 "itemRow(", "includeBinding(", "groupBinding(", "groupMarks("])
+          + "}\nextension CleanerRowPagingTests.Cleaner {\n"
+          + "".join(declaration("Sources/Nook/Services/Cleaner/JunkCleaner.swift", prefix)
+                    for prefix in ["    func setInclude(_ include: Bool, for id:",
+                                   "    func setInclude(_ include: Bool, forItems"])
+          + "}\n")
     write("NotchActivityPicker.swift", "import SwiftUI\n"
           + declaration("Sources/Nook/UI/Notch/NotchView.swift", "struct NotchShape: Shape {")
           + declaration("Sources/Nook/UI/Notch/NotchView.swift", "struct NotchActivityPicker: View {"))
@@ -469,7 +644,82 @@ def main():
     activator = "Sources/Nook/Services/Switcher/WindowActivator.swift"
     resolver = "Sources/Nook/Services/Switcher/AXWindowResolver.swift"
     (OUTPUT / "AXWindowResolver.swift").unlink(missing_ok=True)
+    write("AXWindowResolverContract.swift", "import ApplicationServices\nimport CoreGraphics\nimport Foundation\n"
+          + "extension AXWindowResolverTests.Resolver {\n"
+          + resolver_constants
+          + "".join(declaration(resolver, prefix).replace("private static", "static", 1)
+                    for prefix in ["    static func windowID(", "    static func element(",
+                                   "    private static func actionElement(",
+                                   "    private static func resolveRemoteElement(",
+                                   "    static func elementsOnHiddenSpace(",
+                                   "    static func prepareForRequest(", "    private static func isWindow(",
+                                   "    private static func isMinimized("])
+          + "}\n")
+    write("SwitcherActivationBodies.swift", "import AppKit\nimport ApplicationServices\n"
+          + declaration(activator, "final class SwitcherActivationWriteGuard {")
+              .replace("NSEvent", "SwitcherActivationTests.InputEvent")
+          + "extension SwitcherActivationTests.Activator {\n"
+          + "".join(declaration(activator, prefix).replace("private static", "static", 1)
+                    for prefix in ["    private static func activateApp(",
+                                   "    static func activateAppCooperatively(",
+                                   "    private static func activateSource(",
+                                   "    static func activationMinimizedState(",
+                                   "    static func windowMinimizedState(target:"])
+          + "}\nextension SwitcherActivationTests.HiddenSpaceActivator {\n"
+          + "".join(declaration(activator, prefix).replace("private static", "static", 1)
+                    for prefix in ["    static func raiseWindowOnHiddenSpace(",
+                                   "    private static func scheduleSourceStaging(",
+                                   "    private static func prepareWindowForActivation(",
+                                   "    private static func restoreWindowBeforeFocus(",
+                                   "    static func focusWindow(",
+                                   "    private static func stageSourceBehindTargetIfNeeded("])
+          + "}\nextension SwitcherActivationTests.Bridge {\n"
+          + declaration("Sources/Nook/Services/Switcher/SpaceWindowBridge.swift", "    private enum FocusAttempt")
+          .replace("private enum", "enum", 1)
+          + "".join(declaration("Sources/Nook/Services/Switcher/SpaceWindowBridge.swift", prefix)
+                    .replace("private static", "static", 1) for prefix in [
+                        "    static func frontWindow(", "    static func focusWithoutRaise(",
+                        "    private static func makeKeyWithoutRaise(",
+                        "    private static func finishFocusHandoff(",
+                        "    private static func makeKeyWithPress(",
+                        "    private static func postKeyPress("])
+          + declaration("Sources/Nook/Services/Switcher/SpaceWindowBridge.swift",
+                        "    private static func postFocusRecord(")
+          .replace("private static", "@discardableResult static", 1)
+          + "}\n")
+    write("SwitcherWindowClose.swift", "import AppKit\nimport ApplicationServices\n"
+          + "extension SwitcherWindowCloseTests.Activator {\n"
+          + "".join(declaration(activator, prefix)
+                    .replace("fileprivate static", "static", 1)
+                    .replace("private static", "static", 1)
+                    .replace("    static func finishPendingWindowClose(",
+                             "    @discardableResult\n    static func finishPendingWindowClose(", 1)
+                    for prefix in ["    static func closeWindow(", "    private static func closableElement(",
+                                   "    private static func leaveFullscreenToClose(",
+                                   "    static func closeWindowIncludingHiddenState(",
+                                   "    fileprivate static func finishPendingWindowClose(",
+                                   "    fileprivate static func windowExistsForClose("])
+          + "}\nextension SwitcherWindowCloseTests {\n"
+          + declaration(activator, "fileprivate final class SwitcherPendingWindowClose")
+              .replace("fileprivate final class", "final class", 1)
+          + "}\n")
+    write("NowPlayingOpen.swift", "import AppKit\n"
+          + "extension NowPlayingOpenContract.Application {\n"
+          + "".join(declaration("Sources/Nook/Services/RadialMenu/RadialNowPlayingService.swift",
+                               prefix, scope="enum RadialNowPlayingApplication {")
+                    for prefix in ["    static func runningApplication(",
+                                   "    static func playerApplication(", "    static func open("])
+          + "}\n")
     preview_provider = "Sources/Nook/Services/Switcher/WindowPreviewProvider.swift"
+    write("WindowServerCapture.swift", "import CoreGraphics\nimport CoreImage\nimport Foundation\nimport ScreenCaptureKit\n"
+          + "extension WindowServerCaptureContract.Provider {\n"
+          + "".join(declaration(preview_provider, prefix) for prefix in [
+              "    func refreshPreviews(", "    static func captureViaWindowServer(", "    func cachedPreview(",
+              "    private func store(", "    private static func rectifiedStripCapture(",
+              "    private struct PreviewTarget {",
+              "    private static func bestWindowMatch(", "    private static func titlesMatch(",
+              "    private static func frameDistance("])
+          + "}\n")
     write("ScreenshotAttachedCapture.swift", "import AppKit\nimport ScreenCaptureKit\n"
           + "extension ScreenshotAttachedCaptureTests {\nenum Engine {\n"
           + "".join(declaration("Sources/Nook/Services/QuickTools/ScreenshotCaptureEngine.swift", prefix)
@@ -489,7 +739,53 @@ def main():
                         "    func commitEdits(", "    private func flushSave(", "    private func save(",
                         "    func createPad("])
           + "}\n}\n")
+    write("WallpaperPicker.swift", "import AppKit\nimport Foundation\nimport UniformTypeIdentifiers\n"
+          + "extension WallpaperPickerContract {\nfinal class Service: Fixture {\n"
+          + "".join(declaration("Sources/Nook/Services/Wallpaper/WallpaperService.swift", prefix)
+                    .replace("private func", "func", 1) for prefix in [
+                        "    func addImages(", "    func addFolder(", "    private func present(",
+                        "    private func bringForward("])
+          + "}\n}\n")
+    write("MusicLaunchBlockerLifecycle.swift", "import AppKit\nimport Foundation\n"
+          + "extension MusicLaunchBlockerContract {\nfinal class Service: Fixture {\n"
+          + "".join(declaration("Sources/Nook/Services/Audio/MusicLaunchBlocker.swift", prefix)
+                    .replace("private ", "", 1) for prefix in [
+                        "    func syncWithPreferences(", "    private func start(", "    func stop(",
+                        "    private func handleLaunch(", "    private func handleMediaKeyEvent("])
+          + "}\n}\n")
+    middle_click_lifecycle = "".join(
+        declaration("Sources/Nook/Services/MiddleClick/MiddleClickService.swift", prefix)
+        .replace("private ", "", 1) for prefix in [
+            "    private func startMultitouch(", "    private func stopMultitouch(",
+            "    private func restartMultitouch(", "    private func installHotplugObserver(",
+            "    private func removeObservers(", "    private func stop("])
+    for function in ["IONotificationPortCreate", "IONotificationPortSetDispatchQueue",
+                     "IOServiceAddMatchingNotification", "IOServiceMatching", "IOIteratorNext",
+                     "IOObjectRelease", "IONotificationPortDestroy"]:
+        middle_click_lifecycle = middle_click_lifecycle.replace(function + "(", "IO." + function + "(")
+    write("MiddleClickTrackpad.swift", "import CoreGraphics\nimport Foundation\nimport IOKit\n"
+          + "extension MiddleClickTrackpadContract {\nfinal class Service: Fixture {\n"
+          + middle_click_lifecycle
+          + "}\n}\n")
     menu_panel = "Sources/Nook/UI/MenuPanel/MenuPanelView.swift"
+    write("MiddleClickPanelCaption.swift", "import Foundation\n"
+          + "extension MiddleClickTrackpadContract {\nfinal class Panel: PanelFixture {\n"
+          + "".join(declaration(menu_panel, prefix).replace("private ", "", 1) for prefix in [
+                "    private var middleClickCaption:", "    private func missingPermission("])
+          + "}\n}\n")
+    write("RadialMenuProfileDeletion.swift", "import Foundation\n"
+          + "extension RadialMenuProfileDeletionContract {\nfinal class Settings: Fixture {\n"
+          + declaration("Sources/Nook/UI/Settings/RadialMenuSettings.swift",
+                        "    private func deleteProfile(").replace("private ", "", 1)
+          + "}\n}\n")
+    write("RadialFilePicker.swift", "import Foundation\n"
+          + "extension RadialFilePickerTests {\nstruct Editor {\n"
+          + "let state: ItemState\nvar item: RadialMenuItem {\n"
+          + "get { state.item }\nnonmutating set { state.item = newValue }\n}\n"
+          + "".join(declaration("Sources/Nook/UI/Settings/RadialMenuSettings.swift", prefix)
+                    .replace("private func", "func", 1) for prefix in [
+                        "    private func choose(applications:", "    private func applyChosen("])
+          + "}\n}\n")
     fan_control = "Sources/Nook/Services/FanControl/FanControlService.swift"
     fan_panel = "Sources/Nook/UI/MenuPanel"
     write("FanControlCard.swift", (ROOT / fan_panel / "FanControlCurveEditor.swift").read_text()
@@ -646,6 +942,14 @@ def main():
                     .replace("    private ", "    ", 1) for prefix in [
                         "    func noteOwnInputSourceSwitch(", "    private func inputSourceChanged("])
           + "}\n")
+    write("CommandBarKillProcessOrder.swift", "import Foundation\n"
+          + "extension CommandBarKillProcessOrderContract {\nfinal class Service: Fixture {\n"
+          + declaration("Sources/Nook/Services/CommandBar/CommandBarService.swift",
+                        "    private func loadKillProcessEntries(").replace("private func", "func", 1)
+          + "}\n}\nextension CommandBarKillProcessOrderContract.Processes {\n"
+          + declaration("Sources/Nook/Services/KillProcess/KillProcessService.swift",
+                        "    var sortedEntries:")
+          + "}\n")
     write("CommandBarTermination.swift", "import AppKit\nimport Foundation\n"
           + "extension CommandBarTerminationContract {\nfinal class Host: Fixture {\n"
           + declaration("Sources/Nook/App/AppDelegate.swift", "    func applicationShouldTerminate(")
@@ -657,6 +961,17 @@ def main():
           + declaration(feature_runtime, "    func prepareRelaunchIfRequested(")
           + "}\n}\n")
     ports = "Sources/Nook/Services/PortManager/PortManagerService.swift"
+    write("PortManagerRefresh.swift", "import Darwin\nimport Foundation\n"
+          + "extension PortManagerRefreshTests {\nfinal class Service: Fixture {\n"
+          + declaration(ports, "    func refresh(")
+          + declaration(ports, "    private static func snapshot(").replace("private static", "static", 1)
+          + declaration(ports, "    private static func startTimes(").replace("private static", "static", 1)
+          + "}\n}\n")
+    write("URLCleanerPoll.swift", "import Foundation\n"
+          + "extension RepositoryFeatureTests.URLCleanerPollHost {\n"
+          + declaration("Sources/Nook/Services/URLCleanerService.swift",
+                        "    private static func pollPasteboard(").replace("private static", "static", 1)
+          + "}\n")
     write("ProcessName.swift", "import Foundation\n"
           + "extension ProcessNameContract {\nfinal class Lookup: Fixture {\n"
           + declaration("Sources/Nook/Services/ResponsibleProcess.swift", "    static func displayName(")
@@ -711,6 +1026,13 @@ def main():
                         "    private func toggleCPUApps(").replace("private func", "func", 1)
           + "}\n}\n")
     uninstall = "Sources/Nook/Services/Uninstall/AppUninstaller.swift"
+    for host, path in [("Settings", "Sources/Nook/UI/Settings/URLCleanerSettings.swift"),
+                       ("Panel", "Sources/Nook/UI/MenuPanel/PanelURLCleanerView.swift")]:
+        write(f"URLCleanerManual{host}.swift", "import Foundation\n"
+              + f"extension RepositoryFeatureTests.URLCleanerManual{host} {{\n"
+              + "".join(declaration(path, prefix).replace("private ", "", 1)
+                        for prefix in ["    private var result:", "    private func copy("])
+              + "}\n")
     write("QuickPaste.swift", "import Foundation\nimport CoreGraphics\n"
           + "extension ClipboardFeatureTests.QuickPasteHost {\n"
           + "".join(declaration(clipboard, prefix) for prefix in [
@@ -729,6 +1051,12 @@ def main():
                     for prefix in ["    private func afterShelfLeaves(", "    private func shelfDidLeave(",
                                    "    private func pasteStillLands("])
           + "}\n")
+    write("ClipboardEntryMenu.swift", "import Foundation\nextension ClipboardPlainPasteTests.Menu {\n"
+          + declaration("Sources/Nook/UI/MenuPanel/ClipboardQuickPanelView.swift",
+                        "    private func entryActions(")
+              .replace("private func", "@ClipboardPlainPasteTests.MenuBuilder func", 1)
+              .replace("some View", "[ClipboardPlainPasteTests.Item]")
+          + "}\n")
     write("ClipboardPanelPlacement.swift", "import AppKit\n"
           + declaration(clipboard, "private final class ClipboardShelfPanel:").replace(
               "private final class", "class", 1)
@@ -745,13 +1073,43 @@ def main():
               "private final class", "final class", 1)
           + "}\n")
     paste_plain = "Sources/Nook/Services/QuickTools/PastePlainService.swift"
+    write("PastePlain.swift", "import AppKit\nimport UniformTypeIdentifiers\n"
+          + "extension PastePlainTests {\nfinal class Service: Fixture {\n"
+          + "".join(declaration(paste_plain, prefix).replace("private func", "func", 1)
+                    for prefix in ["    func performPastePlain()", "    private func pastePlain(",
+                                   "    func releaseForStandardPaste()",
+                                   "    static func plainText("])
+          + "}\n}\nextension PastePlainTests.OriginalPasteHost {\n"
+          + declaration("Sources/Nook/Services/TransientPaste.swift", "    func pasteCurrentContents(")
+          + "}\n")
+    write("URLCleanerSiteSwitch.swift", "import Foundation\n"
+          + "extension RepositoryFeatureTests.URLCleanerSiteSwitchHost {\n"
+          + "".join(declaration("Sources/Nook/UI/Settings/URLCleanerSettings.swift",
+                                prefix).replace("private ", "", 1)
+                    for prefix in ["    private func addSite(", "    private func setSite(", "    private func remove("])
+          + "}\n")
     write("ClipboardSource.swift", "import Foundation\n"
           + "extension ClipboardFeatureTests.SourceHost {\n"
           + declaration("Sources/Nook/Services/Clipboard/ClipboardIgnoredApps.swift",
                         "    func sourceSinceLastCheck(")
           + "}\n")
     disk_image = "Sources/Nook/Services/DiskImageInstaller/DiskImageInstallerService.swift"
+    write("DiskImageHomebrew.swift", "import Foundation\nimport Darwin\nextension DiskImageHomebrewTests {\n"
+          + "".join(declaration(disk_image, prefix).replace("private struct", "struct", 1)
+                    for prefix in ["    private struct FileIdentity:", "    private struct Candidate {",
+                                   "    private struct CommandResult {"])
+          + "final class Service: Fixture {\n"
+          + "".join(declaration(disk_image, prefix).replace("private ", "", 1)
+                    for prefix in ["    private func inspect(", "    private func candidate(",
+                                   "    private static func isHomebrewImage(",
+                                   "    private static func fileIdentity(", "    private static func validBundle("])
+          + "}\n}\n")
     cleaner = "Sources/Nook/Services/URLCleanerService.swift"
+    write("URLCleanerRewrite.swift", "import AppKit\n"
+          + "extension ClipboardFeatureTests.URLCleanerHost {\n"
+          + "".join(declaration(cleaner, prefix).replace("private static", "static", 1) for prefix in [
+              "    private static func pollPasteboard(", "    private static func writeToPasteboard("])
+          + "}\n")
     write("CommandBarFeatureNames.swift", "import Foundation\nextension AppFeature {\n"
           + declaration(feature_hub, "    func hubTitle(")
           + declaration(feature_hub, "    func hubDescription(")
@@ -824,10 +1182,191 @@ def main():
           + "}\n")
     write("MixedStateCheckbox.swift", "import AppKit\nimport SwiftUI\n"
           + declaration("Sources/Nook/UI/SharedUI.swift", "struct MixedStateCheckbox:"))
+    write("UninstallerFlow.swift", "import AppKit\nimport Carbon.HIToolbox\nimport Combine\n"
+          + "extension UninstallerFlowTests {\n"
+          + declaration(uninstall, "    enum Phase:")
+          + declaration(uninstall, "    enum Category:")
+          + declaration(bar, "    enum Mode:")
+          + "final class Uninstaller: UninstallerState {\nstatic let shared = Uninstaller()\n"
+          + "".join(line + "\n" for line in (ROOT / uninstall).read_text().splitlines()
+                    if line.startswith(("    var selectedSize:", "    var totalSize:")))
+          + "".join(declaration(uninstall, prefix) for prefix in [
+              "    var selectedHomebrewPackage:", "    var isRemovingWithHomebrew:",
+              "    var isRemoving: Bool", "    var canRemoveSelected: Bool", "    func select(appURL:",
+              "    func retryHomebrewCheck()", "    func retryHomebrewCheck(host:", "    func cancelHostedScan(",
+              "    func reset()", "    func endHostedSession()", "    func setInclude(", "    func setAllIncluded(",
+              "    var bulkSelection:", "    struct HomebrewRemovalConfirmation",
+              "    var homebrewRemovalConfirmation:", "    func removeSelectedWithHomebrew("])
+          + "}\nfinal class Service: ServiceState {\nstatic let shared = Service()\n"
+          + "".join(declaration(bar, prefix).replace("private func", "func", 1) for prefix in [
+              "    @Published var query", "    private func stopClipboardSearch(", "    private func beginUninstallReview(",
+              "    private func handleUninstallKey(", "    func stepBack()",
+              "    private func confirmUninstallReview(",
+              "    private func finishUninstallReview()"])
+          + "}\n}\nextension UninstallerFlowTests.Finder {\n"
+          + declaration("Sources/Nook/Services/Finder/FinderCutPaste.swift", "    static func selectionURLs(")
+          + "}\n")
     # Run the whole selection and removal model. Only the platform inputs and
     # the final Trash destination are redirected into the disposable home.
+    trash_model = declaration(uninstall, "final class AppUninstaller:")
+    for system, fixture in [
+        ("FileManager.default.homeDirectoryForCurrentUser", "fixtureHome"),
+        ("fm.homeDirectoryForCurrentUser", "fixtureHome"),
+        ("NSHomeDirectory()", "fixtureHome.path"),
+        ("UninstallerSupport.searchFolders(", "fixtureFolders("),
+        ("roots: spotlightRoots(home: home)", "roots: []"),
+        ("!codeSignatureIsValid(at: appURL)", "fixtureGroups[appURL] == nil"),
+        ("= codeSigningIdentity(at:", "= fixtureSigningIdentity(at:"),
+        ("fm.trashItem(at: item.url, resultingItemURL: nil)", "moveToFixtureTrash(item.url)"),
+    ]:
+        if system not in trash_model:
+            raise ValueError(f"Uninstaller Trash fixture no longer redirects {system}")
+        trash_model = trash_model.replace(system, fixture)
+    write("UninstallerTrash.swift", "import AppKit\nimport Combine\nimport CoreServices\nimport Security\n"
+          + "extension UninstallerTrashTests {\n" + trash_model
+          + "enum Watcher {\n" + declaration("Sources/Nook/Services/Uninstall/TrashAppWatcher.swift",
+                                            "    private func offer(").replace("private func offer(", "static func offer(")
+          + "}\nfinal class Delegate: WindowHost {\n"
+          + declaration("Sources/Nook/App/AppDelegate.swift", "    func openUninstaller(for ")
+          + "}\n}\n")
     homebrew = "Sources/Nook/Services/Homebrew/HomebrewManager.swift"
+    write("AppUpdatesOperationLog.swift", "extension HomebrewOperationLogRetentionTests.Updates {\n"
+          + declaration("Sources/Nook/UI/AppUpdates/AppUpdatesListView.swift",
+                        "    private var operationLog:").replace("private var", "var", 1)
+          + "}\n")
+    write("HomebrewOwnership.swift", "import Foundation\n"
+          + "extension HomebrewOwnershipTests.Manager {\n"
+          + declaration(homebrew, "    func packageManagingApplication(")
+          + declaration(homebrew, "    private func finishOwnershipLoad(")
+          + "}\n")
+    write("UninstallerCommandBarCleanup.swift", "import Foundation\n"
+          + "extension UninstallerCommandBarCleanupTests {\n"
+          + declaration(uninstall, "    enum Phase:")
+          + "final class Uninstaller: UninstallerState {\n"
+          + "".join(declaration(uninstall, prefix).replace("private func", "func", 1)
+                    .replace("private static func", "static func", 1) for prefix in [
+                        "    var selectedHomebrewPackage:", "    var isRemovingWithHomebrew:",
+                        "    var isRemoving: Bool",
+                        "    func setInclude(", "    private func finishRemovalAfterHomebrew(",
+                        "    private static func removeCommandBarState("])
+          + "}\nfinal class Service: ServiceState {\nstatic let shared = Service()\n"
+          + "".join(declaration(bar, prefix).replace("private var", "var", 1)
+                    .replace("private func", "func", 1) for prefix in [
+                        "    var rowShortcuts:", "    private var storedAliases:",
+                        "    private var storedPins:", "    private var storedHiddenKeys:",
+                        "    private func syncRowHotkeys(", "    private var needsPreparedPanel:",
+                        "    func hasStoredApplicationState(",
+                        "    func removeApplicationState("])
+          + "}\n}\n")
     dock = "Sources/Nook/Services/DockPreview/DockPreviewService.swift"
+    write("DockPreviewScroll.swift", "import AppKit\nimport SwiftUI\n"
+          + "extension DockPreviewScrollTests {\n"
+          + declaration("Sources/Nook/UI/Switcher/DockPreviewPanelView.swift",
+                        "private struct DockPreviewPanelContent:").replace("private struct", "struct", 1)
+          + "}\n")
+    write("DockPreviewPosition.swift", "import AppKit\nimport Combine\nimport Foundation\n"
+          + declaration(dock, "private func requestDockPreviewApplicationQuit(")
+              .replace("NSRunningApplication", "DockPreviewPositionTests.App")
+          + declaration(dock, "private extension CGRect {")
+          + "extension DockPreviewPositionTests {\n"
+          + declaration(dock, "private final class DockPreviewHoverPanel:").replace("private final", "final", 1)
+          + declaration(dock, "fileprivate final class DockPreviewTarget")
+              .replace("fileprivate final", "final")
+              .replace("NSRunningApplication(processIdentifier: pid)", "App.lookup(pid)")
+              .replace("NSRunningApplication", "App")
+          + declaration(dock, "private struct PendingHover").replace("private struct", "struct", 1)
+          + declaration(dock, "private enum DockPreviewMinimizeConfirmation")
+          + declaration(dock, "final class DockPreviewPinnedPanel:")
+              .replace("UserDefaults.standard.bool(forKey: DefaultsKey.dockPreviewQuitAppOnClose)",
+                       "DockPreviewPositionTests.quitAppOnClose")
+              .replace("private var refreshTimer:", "var refreshTimer:")
+              .replace("private func refreshWindows()", "func refreshWindows()")
+          + "}\n"
+          + "extension DockPreviewPositionTests.Service {\n"
+          + declaration(dock, "    func syncWithPreferences()", scope="final class DockPreviewService:")
+              .replace("UserDefaults.standard", "defaults")
+              .replace("DockPreviewAppFilter()", "DockPreviewAppFilter(defaults: defaults)")
+              .replace("AppFeature.dockPreview.isAvailable", "featureAvailable")
+              .replace("Permissions.shared.", "permissions.")
+          + "".join(declaration(dock, prefix, scope="final class DockPreviewService:")
+                    .replace("private func", "func", 1)
+                    .replace("NotificationCenter.default", "menuCenter")
+                    .replace("NSApp.currentEvent?.window", "self.eventWindow")
+                    .replace("NSApp.windows", "self.applicationWindows")
+                    .replace("NSApp.mainMenu", "self.mainMenu")
+                    .replace("NSEvent.mouseLocation", "self.mouseLocation")
+                    .replace("WindowActivator.closeWindowIncludingHiddenState", "closeWindowIncludingHiddenState")
+                    .replace("UserDefaults.standard.bool(forKey: DefaultsKey.dockPreviewQuitAppOnClose)",
+                             "DockPreviewPositionTests.quitAppOnClose")
+                    .replace("UserDefaults.standard.bool(forKey: DefaultsKey.dockPreviewKeepDockVisible)",
+                             "keepDockVisible")
+                    for prefix in ["    private func updateAppFilter(",
+                                   "    private func observePanelMenu()",
+                                   "    private func stopMenuObservation()",
+                                   "    func stop()",
+                                   "    func sessionOwner()",
+                                   "    func togglePinned()",
+                                   "    private func createPinnedPanel(",
+                                   "    private func closePinnedPanel(",
+                                   "    private func closeAllPinnedPanels()",
+                                   "    private static func previewableWindows(",
+                                   "    private func finishClosing(",
+                                   "    private func applyClosedWindowRemoval(",
+                                   "    func beginWindowDrag(",
+                                   "    func endWindowDrag(",
+                                   "    func dockClickWasHandled()",
+                                   "    func closeWindow(",
+                                   "    func close(_ item:",
+                                   "    private func close(_ item:",
+                                   "    private func handle(type:",
+                                   "    private func discardFarMouseMove(",
+                                   "    private func admitMouseMove(",
+                                   "    private func cancelPendingMove()",
+                                   "    private func handleOnMain(",
+                                   "    private func handleMouseDown(",
+                                   "    func panelCovers(",
+                                   "    private func handleMouseMoved(",
+                                   "    private func scheduleHideIfStillOutside()",
+                                   "    private func scheduleHover(",
+                                   "    private func schedulePrefetch(",
+                                   "    private func beginHoverIfStillValid(",
+                                   "    private func beginSession(",
+                                   "    private func endSession()",
+                                   "    private func tearDownVisuals()",
+                                   "    private func cancelPendingHover()",
+                                   "    private func cancelPendingHide()",
+                                   "    private func cancelPendingMinimizeConfirmations()",
+                                   "    private func currentZone(",
+                                   "    private func showPanel(",
+                                   "    private func resizePanelForCurrentWindows()",
+                                   "    private func clampedPanelFrame("])
+          + "}\n")
+    write("DockPreviewFrameRetry.swift", "import Foundation\nextension DockPreviewFrameRestorationTests {\n"
+          + declaration("Sources/Nook/Services/DockPreview/DockPreviewFrameRestoration.swift",
+                        "    private static func restore(").replace("private static func", "static func", 1)
+          + "}\n")
+    write("DockPreviewScope.swift", "import Foundation\nextension DockPreviewScopeTests.Service {\n"
+          + "".join(declaration(dock, prefix).replace("private func", "func", 1)
+                    for prefix in ["    private func syncSpaceObservation()",
+                                   "    private func stopSpaceObservation()"])
+          + "}\nextension DockPreviewScopeTests.WindowEnumerator {\n"
+          + declaration("Sources/Nook/Services/Switcher/WindowEnumerator.swift",
+                        "    static func dockPreviewMayActivate(")
+          + "}\n")
+    write("PreviewCapturePause.swift", "import Foundation\n"
+          + "extension SwitcherModelFeatureTests.PreviewProvider {\n"
+          + declaration("Sources/Nook/Services/Switcher/WindowPreviewProvider.swift",
+                        "    private static func captureIsPaused(").replace("private static", "static", 1)
+          + "}\n")
+    write("DockAutohideInput.swift", "import CoreGraphics\nimport Foundation\nextension DockAutohideHoldTests.Service {\n"
+          + "".join(declaration(dock, prefix, scope="final class DockPreviewService:")
+                    .replace("private func", "func", 1)
+                    for prefix in ["    private func beginDockAutohideHold()",
+                                   "    private func releaseDockAutohideHold()",
+                                   "    private func handleDockHoldInput(type:",
+                                   "    private func handle(type:",
+                                   "    func commit("])
+          + "}\n")
     # The raw wheel tap runs as shipped: linear scrolling's cap, carry and
     # write-back, then the direction change. Only the services it asks and
     # the defaults it reads are fixtures.
@@ -846,10 +1385,72 @@ def main():
           + declaration("Sources/Nook/UI/Settings/NotchSettings.swift", "    private func revealDestination()")
               .replace("private func", "func", 1)
           + "}\n")
+    wheel_tap = declaration("Sources/Nook/Services/ScrollInverter.swift", "    private func handle(type:",
+                            scope="final class ScrollInverter:")
+    if wheel_tap.count("AppFeature.linearScroll.isAvailable") != 1:
+        raise ValueError("Expected one linear scrolling availability read in ScrollInverter.handle")
     wheel = "Sources/Nook/Services/ScrollInverter.swift"
+    wheel_lifecycle = declaration(wheel, "    func syncWithPreferences()").replace(
+        "ScrollDirectionPreferences()", "ScrollDirectionPreferences(defaults: UserDefaults.standard)")
+    for setting in ["linearScrollWanted", "scrollSpeedWanted"]:
+        wheel_lifecycle += declaration(wheel, f"    private static var {setting}:").replace(
+            ".isAvailable\n", ".isAvailable(in: UserDefaults.standard)\n")
+    write("LinearScrollTap.swift", "import CoreGraphics\nimport Foundation\nextension LinearScrollTapTests.Inverter {\n"
+          + wheel_lifecycle + wheel_tap.replace("private func", "func", 1)
+                     .replace("AppFeature.linearScroll.isAvailable", "AppFeature.linearScroll.isAvailable(in: defaults)")
+          + declaration("Sources/Nook/Services/ScrollInverter.swift", "    func consumeZoom(")
+          + "".join(declaration("Sources/Nook/Services/ScrollInverter.swift", prefix)
+                    .replace("private func", "func", 1) for prefix in [
+                        "    private func postPinchZoomLocked(", "    private func endPinchZoomLocked()"])
+          + declaration("Sources/Nook/Services/ScrollInverter.swift", "    static func directionApplied(to event:",
+                        scope="final class ScrollInverter:")
+          + "}\nextension LinearScrollTapTests.SideWheel {\n"
+          + declaration("Sources/Nook/Services/MouseButtons/MouseButtonShortcutService.swift",
+                        "    private func sideWheelInput(for event:").replace("private func", "func", 1)
+          + "}\n")
     mouse_buttons = "Sources/Nook/Services/MouseButtons/MouseButtonShortcutService.swift"
+    spaces_replay = declaration(mouse_buttons, "    private func replaySpacesPress(").replace("private func", "func", 1)
+    write("MouseSpacesGestureTap.swift", "import AppKit\nimport ApplicationServices\nimport CoreGraphics\n"
+          + "extension MouseSpacesGestureTapTests.Service {\n"
+          + "".join(declaration(mouse_buttons, prefix).replace("private ", "", 1)
+                    .replace("AppFeature.mouseButtonShortcuts.isAvailable",
+                             "AppFeature.mouseButtonShortcuts.isAvailable(in: UserDefaults.standard)")
+                    for prefix in ["    private struct SpacesGesturePress {", "    func setCapturing(",
+                                   "    private func handle(proxy:", "    private func armSpacesGesture(",
+                                   "    private func advanceSpacesGesture("])
+          + spaces_replay.replace("if MainHandledTap.post(down, through: proxy) { return }",
+                                  "if postThroughProxy(down) { return }")
+                         .replace("pressedButtons: NSEvent.pressedMouseButtons", "pressedButtons: pressedButtons")
+                         .replace("down.post(tap: .cgSessionEventTap)", "recordReplay(down)")
+          + "}\n")
     smooth = "Sources/Nook/Services/SmoothScrollService.swift"
     selection = "Sources/Nook/Services/QuickTools/ScreenshotSelectionController.swift"
+    write("ScrollZoomFocus.swift", "import AppKit\nimport ApplicationServices\n"
+          + "extension ScrollZoomFocusTests {\n"
+          + declaration("Sources/Nook/Services/Switcher/WindowActivator.swift", "    static func focusWindow(")
+          + "}\n")
+    smooth_handler = declaration(smooth, "    private func handle(type:").replace("private func", "func", 1)
+    smooth_handler = smooth_handler.replace("AppFeature.smoothScroll.isAvailable", "AppFeature.smoothScroll.isAvailable(in: UserDefaults.standard)")
+    smooth_handler = smooth_handler.replace("AppFeature.linearScroll.isAvailable", "AppFeature.linearScroll.isAvailable(in: defaults)")
+    smooth_post = declaration(smooth, "    private func post(vertical:").replace("private func", "func", 1)
+    if smooth_post.count("event.postToPid(target.processID)") != 1:
+        raise ValueError("Expected one targeted smooth-scroll post")
+    write("SmoothScrollRouting.swift", "import AppKit\nimport ApplicationServices\nimport CoreGraphics\n"
+          + "extension SmoothScrollRoutingTests.Capture {\n"
+          + declaration(selection, "    static func steppedLoupeNeedsRawWheel(")
+          + declaration(selection, "    static func isActiveLoupeWindow(")
+          + "}\nextension SmoothScrollRoutingTests.Service {\n"
+          + smooth_handler
+          + declaration(smooth, "    private func stopGlide()").replace("private func", "func", 1)
+          + declaration(smooth, "    private func emitFrame(at timestamp:").replace("private func", "func", 1)
+          + declaration(smooth, "    private static func pixelField(").replace("private static", "static", 1)
+          + smooth_post.replace("event.postToPid(target.processID)", "SmoothScrollRoutingTests.record(event, to: target.processID)")
+          + "}\n")
+    write("KeyboardDebounceTap.swift", "import ApplicationServices\nimport CoreGraphics\nimport Foundation\n"
+          + "extension KeyboardDebounceTapTests.Service {\n"
+          + declaration("Sources/Nook/Services/KeyboardDebounce/KeyboardDebounceService.swift",
+                        "    private func handle(type:").replace("private func", "func", 1)
+          + "}\n")
     # Entire input/mute services retain their production control flow. Only
     # visibility, scheduling, defaults and HAL transport are replaced by fixtures.
     input_source = "Sources/Nook/Services/Audio/AudioInputDeviceManager.swift"
@@ -921,6 +1522,11 @@ def main():
           + declaration("Sources/Nook/Services/Notch/NotchAudioLevelService.swift",
                         "private final class NotchAudioRing {").replace("private final class", "final class", 1)
           + "}\n")
+    write("SoundOutputSwitch.swift", "import Foundation\n"
+          + "extension SoundOutputSwitchContract {\nfinal class Mixer {\n"
+          + "var outputDevices: [Device] = []\nvar currentOutputDeviceUID: String?\nvar switchedTo: [String] = []\n"
+          + "func setUniversalOutputDeviceUID(_ uid: String) -> Bool { switchedTo.append(uid); return true }\n"
+          + declaration(mixer, "    func switchToNextSoundOutput(") + "}\n}\n")
     write("MixerOutputAdjustment.swift", "import AudioToolbox\nimport Combine\nimport CoreAudio\nimport Foundation\n"
           + "extension MixerOutputAdjustmentContract {\nfinal class Mixer {\n"
           + declaration(mixer, "    enum OutputKeyResult:")
@@ -1038,8 +1644,82 @@ def main():
               "    private func beginEditing()", "    private func commit() -> Bool"])
           + "}\n}\n")
     cleaner = "Sources/Nook/Services/Cleaner/JunkCleaner.swift"
+    write("CleanerEligibilityBodies.swift", "import Foundation\nextension CleanerEligibilityTests {\n"
+          + declaration(cleaner, "    struct Item:")
+          + declaration(cleaner, "    private static let leftoverRoots:", closing="]")
+          + declaration(cleaner, "    private static func isDirectLeftoverRootChild(")
+          + declaration(cleaner, "    private static func usesAppOwnersForLeftovers(")
+          + declaration(cleaner, "    private static func hasLivingOwner(")
+          + declaration(cleaner, "    private static func hasLivingLeftoverOwner(")
+          + declaration(cleaner, "    private static func isXcodeRunning(")
+          + declaration(cleaner, "    private static func orphanedLaunchPlistDetail(")
+          + "".join(declaration(cleaner, "    private static func " + name)
+                    .replace("private static func", "static func", 1)
+                    for name in ["scanLeftovers(", "appendLeftovers(", "scanCaches(", "scanLogs(",
+                                 "scanOrphanedLaunchPlists(", "scanDeveloperJunk(",
+                                 "directorySize(", "fileSize(", "sorted(",
+                                 "scanScreenshots(", "isScreenCapture(", "extendedAttribute(",
+                                 "installedAudioPluginBundleIDs(", "cachedAppLookup("])
+          + declaration(cleaner, "    private static func leftoverOwner(")
+          + declaration(cleaner, "    private static func containerOwner(")
+          + declaration(cleaner, "    private static func mayRemove(")
+          + "static func owner(_ url: URL, metadata: Bool = false) -> String? {\n"
+          + "leftoverOwner(entry: url.lastPathComponent, url: url, usesContainerMetadata: metadata)\n}\n"
+          + "static func canRemove(_ item: Item, installed: @autoclosure () -> Set<String> = [], audioPluginIDs: Set<String> = []) -> Bool {\n"
+          + "mayRemove(item, installedApps: installed, audioPluginIDs: audioPluginIDs)\n}\n}\n")
+    write("CleanerScanFlow.swift", "import Foundation\nextension CleanerScanFlowTests {\n"
+          + declaration(cleaner, "    enum Phase:")
+          + "final class Scanner: ScannerState {\ntypealias FileManager = FixtureTrash\nstatic let shared = Scanner()\n"
+          + declaration(cleaner, "    private static func cachedAppLookup(")
+          + declaration(cleaner, "    private static func removalCheck(")
+          + "".join(declaration(cleaner, prefix) for prefix in [
+              "    func reset()", "    func endHostedSession()", "    func cancelHostedScan(",
+              "    func scan(", "    func cleanSelected(",
+              "    func setInclude(_ include: Bool, for id:"])
+          + "}\nfinal class Schedule: ScheduleState {\ntypealias JunkCleaner = Scanner\n"
+          + declaration("Sources/Nook/Services/Cleaner/CleanerScheduler.swift",
+                        "    private func runAutomaticCleanup()")
+            .replace("private func", "func", 1)
+            .replace(".receive(on: DispatchQueue.main)\n            .sink {", ".sinkOnQueue {", 1)
+          + "}\n}\n")
 
     super_key = "Sources/Nook/Services/SuperKey/SuperKeyService.swift"
+    write("SuperKeyTap.swift", "import AppKit\nimport Carbon.HIToolbox\nimport CoreGraphics\nimport Foundation\n"
+          + declaration(super_key, "enum SuperKeyMappingResult:")
+          + "extension SuperKeyTapContract.State {\n"
+          + declaration(super_key, "    var keyboardTapForRecording:")
+            .replace("CGEvent.tapIsEnabled(tap: keyboard)", "CFMachPortIsValid(keyboard)")
+          + "}\nextension SuperKeyTapContract {\nfinal class SuperKeyService: State {\n"
+          + declaration(super_key, "    private func stop(synchronously:")
+            .replace("private func", "func", 1).replace("CGEvent.tapEnable(", "Tap.enable(")
+          + declaration(super_key, "    private func applyMapping(")
+            .replace("private func", "func", 1).replace("UserDefaults.standard", "self.defaults")
+          + declaration(super_key, "    private func performMapping(")
+            .replace("private func", "func", 1).replace("Shell.run(", "runHidutil(")
+            .replace("UserDefaults.standard", "defaults").replace("SuperKeyMappingGuard.start(", "MappingGuard.start(")
+          + "".join(declaration(super_key, prefix).replace("private func", "func", 1)
+                    for prefix in ["    private func runEventTap()", "    private func tapDidStart(",
+                                   "    private func setMappingFailure(",
+                                   "    private func confirmMapping(", "    private func mappingDidFinish(",
+                                   "    private func waitForKeyboard(", "    private func cancelKeyboardWait()",
+                                   "    private func handle(", "    private static func classify(",
+                                   "    private func repairMappingIfStale(", "    private func clearUnmappedCapsLock(",
+                                   "    private func performSoloAction(", "    private func toggleCapsLock(",
+                                   "    private func finishStart()",
+                                   "    private func stopSystemAndDeviceObservation()",
+                                   "    private func handleSystemWakeOrUnlock()",
+                                   "    private func ensureTapsEnabledAfterIdle()",
+                                   "    private func scheduleMappingReapply(",
+                                   "    private func scheduleMappingReapplyStep(",
+                                   "    private func cancelMappingReapply()"])
+            .replace("CGEvent.tapCreate(", "Tap.create(")
+            .replace("CGEvent.tapIsEnabled(", "Tap.isEnabled(").replace("CGEvent.tapEnable(", "Tap.enable(")
+          + "}\nfinal class ShortcutRecordingTap: RecordingState {\n"
+          + "".join(declaration("Sources/Nook/Services/ShortcutRecordingTap.swift", prefix)
+                    .replace("private static func", "static func", 1)
+                    for prefix in ["    static func begin(", "    static func resetSuperKey()", "    private static func handle("])
+            .replace("MainHandledTap.create(", "Tap.create(")
+          + "}\n}\n")
 
     # The recording tap's drain, verbatim, against a stub state: no tap, no
     # keyboard and no run loop. Only the environment the bodies touch changes;
@@ -1067,6 +1747,7 @@ def main():
           + "    var tap: CFMachPort?\n"
           + "    var runLoopSource: CFRunLoopSource?\n"
           + "    var handler: ((Int64, GlobalShortcutModifiers, CGEventFlags) -> Void)?\n"
+          + "    var superState = SuperKeySupport.State()\n"
           + "    var superKeyTap: CFMachPort?\n"
           + "    var watchdogArms = 0\n"
           + "    var tearDownCalls = 0\n"
@@ -1094,12 +1775,50 @@ def main():
             .replace("SuperKeyService", "SuperKeyStub")
           + "}\n}\n")
 
+    write("CleanerLastRun.swift", "import Foundation\nextension CleanerLastRunContract {\n"
+          + "final class Scheduler: SchedulerState {\n"
+          + declaration("Sources/Nook/Services/Cleaner/CleanerScheduler.swift", "    private func finishRun(")
+            .replace("private func", "func", 1)
+          + "}\nfinal class Card: CardState {\n"
+          + declaration("Sources/Nook/UI/Cleaner/CleanerView.swift", "    private var lastRunLine:")
+            .replace("private var", "var", 1)
+          + "}\n}\n")
 
     updates = "Sources/Nook/Services/AppUpdates/AppUpdatesService.swift"
+    write("AppUpdateHandoff.swift", "import Foundation\nextension AppUpdateHandoffTests {\n"
+          + "final class Service: State {\n"
+          + "".join(declaration(updates, prefix).replace("private func", "func", 1)
+                    for prefix in ["    var updateHandoffPending:", "    private func handOff(",
+                                   "    func applicationBecameActive()", "    func consumeUpdateHandoffReturn()"])
+          + "}\n}\n")
     loader = "Sources/Nook/Services/AppUpdates/AppUpdateFeedLoader.swift"
     # Only the network configuration, clock and declaration visibility change.
     # The loader, batch loop, catalog matching and fallback resolution stay verbatim.
+    write("AppUpdates.swift", "import Foundation\nimport Darwin\nextension AppUpdatesContract {\n"
+          + declaration(loader, "final class AppUpdateFeedLoader:")
+          + "final class Service {\nlet workQueue = DispatchQueue(label: \"app-updates.contract\")\n"
+          + "let clock = Clock()\nstatic let ownPackageTokens: Set<String> = [\"nook\", \"nook@beta\", \"nook-beta\"]\n"
+          + "static let onlineCatalogCacheLifetime: TimeInterval = 60 * 60\n"
+          + "var onlineCatalogCache: (loadedAt: Foundation.Date, entries: [AppUpdatesSupport.CatalogEntry])?\n"
+          + "lazy var catalogSession = URLSession(configuration: URLSessionConfiguration.ephemeral)\n"
+          + declaration(updates, "    private struct SourceResult {").replace("private struct", "struct", 1)
+          + declaration(updates, "    private func publisherFindings(").replace("private func", "func", 1).replace("Date()", "self.clock.now()")
+          + declaration(updates, "    private func onlineCatalogFindings(").replace("private func", "func", 1).replace("Date()", "self.clock.now()")
+          + declaration(updates, "    private func onlineResult(").replace("private func", "func", 1)
+          + "}\n}\n")
     # Rule mutations and completion stay verbatim; only declaration visibility changes.
+    write("AppUpdateRules.swift", "import CoreServices\nimport Foundation\nextension AppUpdateRulesContract {\n"
+          + "final class Service: State {\n"
+          + "".join(declaration(updates, prefix).replace("private func", "func", 1)
+                    .replace("private static func scannedApp(", "static func scannedApp(", 1)
+                    for prefix in ["    func skipVersion(", "    func excludeApp(", "    func addExclusion(",
+                                   "    private func setRule(", "    private func storeRule(",
+                                   "    func removeRule(",
+                                   "    private func saveRules(", "    private func reloadRules(",
+                                   "    private func applyRules(", "    private func finishCheck(",
+                                   "    private static func announcedIDs(", "    private static func saveAnnouncedIDs(",
+                                   "    private static func scannedApp(", "    private static func isOwnBundle("])
+          + "}\n}\n")
     playback_adapter = "Sources/NowPlayingAdapter/NowPlayingSelection.swift"
     adapter_entry = "Sources/NowPlayingAdapter/NowPlayingAdapter.swift"
     # Only the clock changes, so tests drive the wait for a chosen source's track.
@@ -1127,15 +1846,44 @@ def main():
           + declaration(adapter_entry, "func settlePosition(").replace("func settlePosition", "static func settlePosition", 1)
           + "}\n")
     usage = "Sources/Nook/Services/SystemMonitor/ProcessUsageService.swift"
+    write("ProcessForceQuit.swift", "import Darwin\nimport Foundation\n"
+          + "extension ProcessForceQuitTests {\n"
+          + declaration(usage, "struct ProcessUsage:")
+          + "final class Service {\nprivate let maximumCachedRows = 60\n"
+          + declaration(usage, "    func canForceQuit(")
+          + declaration(usage, "    private static func executableName(")
+          + declaration(usage, "    private func withForceQuitIdentity(").replace("private func", "func", 1)
+          + declaration(usage, "    private static func processExisted(")
+          + declaration(usage, "    private func groupedByApp(").replace("private func", "func", 1)
+          + declaration(usage, "    private func groupedNetworkByApp(").replace("private func", "func", 1)
+          + "}\n}\n")
     write("NotchActivationButton.swift", "import AppKit\n"
           + declaration("Sources/Nook/Services/Notch/NotchWindowHost.swift", "final class NotchActivationButton:"))
     write("NotchPanel.swift", "import AppKit\n"
           + declaration("Sources/Nook/Services/Notch/NotchWindowHost.swift", "final class NotchPanel:"))
     write("QuickTogglesAlert.swift", "import AppKit\nextension QuickTogglesAlertTests {\nfinal class Host: Fixture {\n"
           + declaration("Sources/Nook/Services/QuickTools/QuickTogglesService.swift", "    func emptyTrash()")
+          + declaration("Sources/Nook/Services/QuickTools/QuickTogglesService.swift", "    func confirmEmptyTrash()")
           + "}\n}\n")
     quit_panel = "Sources/Nook/Services/QuickTools/QuitAppsPanelController.swift"
     quit_service = "Sources/Nook/Services/QuickTools/QuickTogglesService.swift"
+    write("QuitAppsRuntime.swift", "import AppKit\nimport Carbon.HIToolbox\nimport Combine\nimport SwiftUI\n"
+          + "extension QuitAppsRuntimeTests {\n"
+          + declaration(quit_panel, "final class QuitAppsPanelController {")
+              .replace("private ", "")
+          + declaration(quit_panel, "final class QuitAppsModel:")
+          + declaration(quit_panel, "private struct QuitAppsView:").replace("private struct", "struct", 1)
+          + declaration(quit_panel, "private struct QuitAppsRowView:").replace("private struct", "struct", 1)
+          + "final class QuickTogglesService: ServiceState {\nstatic let shared = QuickTogglesService()\n"
+          + "".join(declaration(quit_service, prefix)
+                    for prefix in ["    func showQuitApps(", "    func quitAllApps(", "    func quitApp(",
+                                   "    private static func candidate(", "    func frontmostAppPID()"])
+          + "}\nfinal class AppDelegate {\nvar panelActivationSource: NSRunningApplication?\n"
+          + declaration("Sources/Nook/App/AppDelegate.swift", "    var panelActivationSourcePID:")
+          + "}\nstruct Editor {\n"
+          + availability_declaration("Sources/Nook/UI/Settings/RadialMenuSettings.swift",
+                                     "    private var availableQuickToggles:").replace("private var", "var", 1)
+          + "}\n}\n")
     write("OverlayPanelDeclaration.swift", "import AppKit\n"
           + declaration("Sources/Nook/UI/OverlayPanel.swift", "class OverlayPanel:"))
     shelf = "Sources/Nook/Services/Shelf/ShelfService.swift"
@@ -1209,6 +1957,19 @@ def main():
           + declaration(shelf_tiles, "    private func addStackBackplates(")
           + "}\n")
     notch = "Sources/Nook/Services/Notch/NotchService.swift"
+    write("NotchFullscreen.swift", "import CoreGraphics\nimport Foundation\nextension NotchFullscreenTests {\n"
+          + declaration("Sources/Nook/Services/Switcher/SpaceWindowBridge.swift", "    struct Topology {")
+          + "final class Service: State {\n"
+          + declaration(notch, "    var acceptsUserInteraction: Bool {")
+          + declaration(notch, "    var acceptsSystemFeedback: Bool {")
+          + declaration(notch, "    private func updateFullscreenVisibility(").replace("private func", "func", 1)
+          + declaration(notch, "    private func fullscreenEnvironmentDidChange()").replace("private func", "func", 1)
+          + "}\nfinal class PreciseVolumeRollerService: VolumeState {\n"
+          + "static let shared = PreciseVolumeRollerService()\n"
+          + declaration("Sources/Nook/Services/Audio/PreciseVolumeRollerService.swift", "    func syncWithPreferences()")
+          + declaration("Sources/Nook/Services/Audio/PreciseVolumeRollerService.swift", "    private func renewNativeKeyDrain(")
+              .replace("private func", "func", 1)
+          + "}\n}\n")
     write("NotchNotice.swift", "import AppKit\n" + declaration(notch, "struct NotchNotice:"))
     agent_view = "Sources/Nook/UI/Notch/NotchAgentsView.swift"
     write("NotchAgentLimitReading.swift", "import SwiftUI\nextension NotchAgentLimitReadingTests {\n"
@@ -1305,10 +2066,13 @@ def main():
           + declaration(update, "    private func launchAdminInstaller(").replace("private ", "", 1)
           + "}\n}\n")
     highlights = "Sources/Nook/UI/UpdateHighlightsView.swift"
+    write("NookIslandArt.swift", "import AppKit\nimport SwiftUI\n"
+          + "".join(declaration("Sources/Nook/UI/NookFrame.swift", prefix)
+                    for prefix in ["enum NookFrame", "extension View {", "private struct NookPanelModifier:",
+                                   "struct NookMainButtonStyle:", "struct NookIslandArt:"]))
     write("UpdateHighlights.swift", "import AppKit\nimport SwiftUI\nextension UpdateHighlightsTests {\n"
           + "".join(declaration(highlights, prefix) for prefix in [
-              "struct UpdateHighlightsView:", "enum UpdateHighlightsLayout", "private struct UpdateHighlightsGIF:"])
-              .replace("private struct UpdateHighlightsGIF", "struct UpdateHighlightsGIF")
+              "struct UpdateHighlightsView:", "enum UpdateHighlightsLayout"])
           + "}\n")
     canvas = "Sources/Nook/Services/Notch/NotchWindowHost.swift"
     write("NotchMissionControlPolling.swift", "import Foundation\n"
@@ -1531,6 +2295,7 @@ def main():
           + declaration(notch, "    var usesGlassSurface:")
           + declaration(notch, "    var lingeringMusic:")
           + declaration(notch, "    var expandedGeometry:").replace("var expandedGeometry", "override var expandedGeometry", 1)
+              .replace("if result.showsRooms { result.roomPagesWidth = roomPagesWidth(in: result) }", "")
           + declaration(notch, "    private var playerToggleCount:")
           + declaration(notch, "    private func compactMusicTransition(").replace("private func", "func", 1)
           + declaration(notch, "    private func rememberPresentedMusic(").replace("private func", "func", 1)
@@ -1618,7 +2383,7 @@ def main():
           + declaration(notch, "    func open(_ module:")
               .replace("NotchSupport.isEnabled()", "NotchSupport.isEnabled(in: ReviewDefaults.current)")
           + declaration(notch, "    private func stepPanel(").replace("private func", "func", 1)
-          + declaration(notch, "    private func pageSlide(")
+          + declaration(notch, "    private func pageChange(")
           + "func removeHoverExitMonitors() {}\n"
           + declaration(notch, "    func showScratchpad(")
               .replace("NotchSupport.routesScratchpad()", "NotchSupport.routesScratchpad(in: ReviewDefaults.current)")
@@ -1837,11 +2602,149 @@ def main():
     switcher_service = "Sources/Nook/Services/Switcher/AppSwitcher.swift"
     # Exercise the input and close paths themselves, with only OS effects,
     # layout and scheduling supplied by the fixture. No app windows are shown.
+    click_bodies = re.findall(
+        r"(?:onCommit|onSelect): \{\n(\s+switcher\.select\(index: (?:index|entry\.offset)\)\n"
+        r"\s+switcher\.commitSession\(\)\n)\s*\}", (ROOT / switcher).read_text())
     click_names = ["clickCard", "clickPreview", "clickTitle", "clickAppIcon", "clickWindowIcon"]
+    if len(click_bodies) != len(click_names):
+        raise ValueError("Expected all five switcher click callbacks")
     # Keep the real failure and publication paths on either side of port creation.
+    worker = declaration(switcher_service, "    private func runEventTap()")
     registration = "userInfo: Unmanaged.passUnretained(self).toOpaque()\n            ) else {\n"
     source_created = "let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)\n"
     attach_source = "            CFRunLoopAddSource("
+    if any(worker.count(anchor) != 1 for anchor in (registration, source_created, attach_source)):
+        raise ValueError("Expected one switcher tap publication before the run loop starts")
+    publish_tap = worker.split(registration)[1].split(attach_source)[0]
+    write("SwitcherHoverSelection.swift", "import AppKit\nimport Combine\n"
+          + "extension SwitcherHoverSelectionTests {\n"
+          + declaration(switcher_service, "private struct SwitcherSourceContext").replace("private struct", "struct", 1)
+          + declaration(switcher_service, "    private enum KeyCode {").replace("private enum", "enum", 1)
+          + "final class Service: Fixture, ObservableObject {\n"
+          + declaration(switcher_service, "    private struct SessionOrigin {")
+          + "private var sessionOrigin: SessionOrigin?\n"
+          + "override init() {\nsuper.init()\n"
+          + declaration(switcher_service, "        windowInventory.onReady = {")
+          + "}\n"
+          + declaration(switcher_service, "    @Published private(set) var selectedIndex").replace("private(set) ", "", 1)
+          + declaration(switcher_service, "    private func beginPendingSession(").replace("private func", "func", 1)
+              .replace("CGEventSource.flagsState(.combinedSessionState)", "replayModifiers")
+              .replace("AXIsProcessTrusted()", "true")
+          + declaration(switcher_service, "    private func resumeWindowSelection(")
+          + declaration(switcher_service, "    private func isPendingStart(")
+          + declaration(switcher_service, "    private func usesIndividualWindows(")
+              .replace("UserDefaults.standard", "SwitcherRememberedSelectionTests.Preferences.standard")
+          + declaration(switcher_service, "    private func readFrontAppWindows(")
+              .replace("WindowEnumerator.", "FrontAppEnumerator.")
+              .replace("UserDefaults.standard.bool(forKey: DefaultsKey.switcherCurrentSpaceOnly)", "self.currentSpaceOnly")
+              .replace("ProcessInfo.processInfo.systemUptime", "Queue.time")
+          + declaration(switcher_service, "    private func finishPendingSession(").replace("private func", "func", 1)
+              .replace("CGEventSource.flagsState(.combinedSessionState)", "replayModifiers")
+          + declaration(switcher_service, "    private func routeSecureInputHotKey(").replace("private func", "func", 1)
+              .replace("CFRunLoopPerformBlock(", "performCarbonBlock(").replace("CFRunLoopWakeUp(runLoop)", "")
+          + declaration(switcher_service, "    private func route(type:").replace("private func", "func", 1)
+              .replace("CGEvent.tapEnable(", "Tap.enable(")
+              .replace("CFMachPortIsValid(", "Tap.isValid(")
+              .replace("self.syncWithPreferences()", "self.recordTapRecoveryPreferenceSync()")
+          + declaration(switcher_service, "    private func verdictFromMain(").replace("private func", "func", 1)
+              .replace("MainThreadGate.mainQueue.run", "DispatchQueue.main.run")
+          + declaration(switcher_service, "    private var isTapLive:").replace("private var", "var", 1)
+              .replace("CFMachPortIsValid(", "Tap.isValid(").replace("CGEvent.tapIsEnabled(", "Tap.isEnabled(")
+          + declaration(switcher_service, "    private func removeTap(").replace("private func", "func", 1)
+              .replace("CGEvent.tapEnable(", "Tap.enable(")
+          + "func runEventTap() {\nguard let tap = createPort() else {\n"
+          + publish_tap.replace(source_created, "let source: CFRunLoopSource? = nil\n")
+          + "tap.enabled = true\nstartedTaps += 1\n}\n"
+          + "".join(declaration(switcher_service, prefix).replace("private ", "", 1)
+                    for prefix in ["    private func handle(type:", "    private func handleKeyDown(",
+                                   "    private func installTap(", "    private func finishEventTapThread(", "    func suspend(",
+                                   "    private func claimPendingKey(", "    private func setYieldsToExclusiveFullscreen(",
+                                   "    private func secureInputChanged(",
+                                   "    private func initialSelectionIndex(", "    private func discardPendingSessionStart(",
+                                   "    private func invalidateSecureInputReplays(", "    private func releaseSecureInputActionsIfIdle(",
+                                   "    private func applyNativeHotkeySuppressionIfTapLive(",
+                                   "    var keyboardInputOwnership:", "    var scrollNavigationActive:",
+                                   "    func select(index:", "    func hoverSelect(index:",
+                                   "    func hoverSelectEnded(", "    func hoverSelectIconRow(index:",
+                                   "    func hoverSelectIconRowEnded(", "    private var selectedItemID:",
+                                   "    private func handleShiftBackNavigation(", "    private func consumesShiftBackChordTab(",
+                                   "    private func advanceSelection(", "    private func advanceAppSelection(",
+                                   "    private func advanceWindowInSelectedApp(", "    private func moveSelection(",
+                                   "    private func moveIconRowSelection(", "    private func printableSearchText(",
+                                   "    private func sanitizedSearchInput(", "    private func appendSearchText(",
+                                   "    private func removeLastSearchCharacter(", "    private func applySearchFilter(",
+                                   "    private func updateSessionTitles(",
+                                   "    private func pinSearch(", "    func closeWindow(",
+                                   "    private func closeSelectedWindow(", "    private func finishClosingWindow(",
+                                   "    private func applyClosedWindowRemoval(", "    private func finishTrackingClose(",
+                                   "    func commitSession(", "    private func resumePendingCommitAfterClose(",
+                                   "    private func cancelSession(", "    private func endSession(",
+                                   "    private func refreshSessionPreviews(", "    private func enqueuePreviewUpdate(",
+                                   "    private func cancelSessionPreviews(", "    func syncWithPreferences(",
+                                   "    private static var allWindowsShortcut:",
+                                   "    private func dismissForClickOutsidePanel(", "    private var iconRowItemCount:",
+                                   "    private func iconRowIndex(", "    private func selectionIndex(forIconRowIndex",
+                                   "    private func revealSelectedIconInVisibleRow(", "    private func beginIconRowEdgeHoverIfNeeded(",
+                                   "    private func stepIconRowFromEdgeHover(", "    private func cancelIconRowEdgeHover("])
+          + "".join("func " + name + "(index: Int) {\n"
+                    + body.replace("switcher.", "self.").replace("entry.offset", "index") + "}\n"
+                    for name, body in zip(click_names, click_bodies))
+          + "}\n"
+          + "".join("struct " + name + " {\nlet window: SwitcherItem\nvar minimalPreviews = false\nvar isHovering = false\n"
+                    + declaration(switcher, "    private var showsCloseButton:", scope=scope).replace("private ", "", 1)
+                    + "}\n" for name, scope in [
+                        ("Card", "private struct WindowCard: View {"),
+                        ("Preview", "private struct SwitcherWindowPreviewTile: View {")])
+          + "}\n")
+    write("SwitcherAllWindows.swift", "import AppKit\n"
+          + "extension SwitcherAllWindowsTests.Model {\n"
+          + "".join(declaration(switcher_service, prefix).replace("private ", "", 1)
+                    for prefix in ["    private func initialSelectionIndex(",
+                                   "    private func advanceSelection(",
+                                   "    private func advanceAppSelection(",
+                                   "    private func advanceWindowInSelectedApp("])
+          + "}\n")
+    write("SwitcherScroll.swift", "import AppKit\nimport SwiftUI\n"
+          + "extension SwitcherScrollContract {\nstruct Strip: View {\n"
+          + "@ObservedObject var switcher: Model\n"
+          + "var instantSelection = false\n"
+          + "var iconRowContentWidth: CGFloat { switcher.iconRowLayout.contentWidth(simpleMode: true, windowRow: false) }\n"
+          + "var body: some View {\nif selectedWindow != nil {\nlet appWindows = selectedAppWindows\n"
+          + "if switcher.simple {\nGroup {\n"
+          + declaration(switcher, "                ScrollViewReader { proxy in")
+          + "}\n.frame(width: iconRowContentWidth - 2 * SwitcherIconRowLayout.simpleTitlePanelPadding, "
+          + "height: 25 * SwitcherIconRowLayout.scale)\n} else {\n"
+          + declaration(switcher, "                    ScrollViewReader { proxy in")
+          + "}\n}\n}\n"
+          + declaration(switcher, "    private var selectedWindow:")
+          + declaration(switcher, "    private var selectedAppWindows:")
+          + declaration(switcher, "    private func revealSelection(")
+          + "}\n}\nextension SwitcherScrollContract.Model {\n"
+          + "func search(_ query: String) { searchQuery = query; applySearchFilter(preferredItemID: selectedItemID) }\n"
+          + declaration(switcher_service, "    private var selectedItemID:")
+          + declaration(switcher_service, "    private func applySearchFilter(")
+          + "}\n")
+    write("SwitcherSearchLayout.swift", "import AppKit\nimport SwiftUI\n"
+          + "extension SwitcherSearchLayoutTests {\n"
+          + declaration(switcher_service, "struct SwitcherGrid:")
+          + declaration(switcher, "private enum SwitcherIconStyle {").replace("private enum", "enum", 1)
+          + "}\nextension SwitcherSearchLayoutTests.Model {\n"
+          + "typealias SwitcherGrid = SwitcherSearchLayoutTests.SwitcherGrid\n"
+          + "".join(declaration(switcher_service, prefix).replace("private ", "", 1)
+                    for prefix in ["    private var currentPanelSize:", "    var searchTopInset:",
+                                   "    private func pinSearch()"])
+          + "}\nextension SwitcherSearchLayoutTests.Host {\n"
+          + "".join(f"typealias {name} = SwitcherSearchLayoutTests.{name}\n"
+                    for name in ["SwitcherGrid", "HUDBackdrop", "SwitcherIconStyle", "SwitcherIconRowSurface"])
+          + declaration(switcher, "    var body: some View {", scope="struct SwitcherView: View {")
+              .replace("    var body:", "    @ViewBuilder var body:", 1)
+          + "".join(declaration(switcher, prefix).replace("private ", "", 1)
+                    for prefix in ["    private var standardPanel:", "    private var iconRowPanel:",
+                                   "    private var iconRowPanelSize:"])
+          + declaration(switcher, "    private var searchChip:").replace("    private var", "    @ViewBuilder var", 1)
+          + declaration(switcher, "    private var searchChipLabel:").replace("private ", "", 1)
+          + declaration(switcher, "    private var searchChipPlacement:").replace("private ", "", 1)
+          + "}\n")
     service = "Sources/Nook/Services/QuickTools/QuickLauncherService.swift"
     view = "Sources/Nook/UI/QuickLauncher/QuickLauncherView.swift"
     panel_layout = (ROOT / "Sources/Nook/UI/MenuPanel/PanelLayout.swift").read_text()
@@ -1871,6 +2774,13 @@ def main():
     # The panel's tabs and the rows they hold, as shipped. PanelOrderItem is
     # declared once, in QuickLauncherBodies.swift above.
     menu_panel = "Sources/Nook/UI/MenuPanel/MenuPanelView.swift"
+    write("MenuPanelSectionGates.swift", "import Foundation\n\nextension MenuPanelSectionGateContract {\n"
+          + declaration("Sources/Nook/UI/MenuPanel/PanelLayout.swift", "enum PanelSectionID:")
+          + "".join(declaration(menu_panel, prefix).replace("private enum", "enum", 1)
+                    for prefix in ["private enum UtilityPanelItem:", "private enum ControlPanelItem:",
+                                   "private enum ControlCategory:"])
+          + declaration("Sources/Nook/Services/QuickTools/QuickTogglesService.swift", "enum QuickToggleAction:")
+          + "}\n")
 
     # The Developer probe's modes and argument check, outside its development-only file.
     probe = "Sources/Nook/Support/NotchPresentationProbe.swift"
@@ -2098,6 +3008,18 @@ def main():
           + declaration(selection, "    private func installKeyMonitor()")
           + "}\n}\n")
     hop = "Sources/Nook/Services/Switcher/SpaceHop.swift"
+    write("PointerOnDisplay.swift", "import AppKit\n"
+          + "extension PointerOnDisplayContract.Bridge {\n"
+          + declaration("Sources/Nook/Services/Switcher/SpaceWindowBridge.swift", "    struct Topology {")
+          + "}\nextension PointerOnDisplayContract.Hop {\n"
+          + "".join(declaration(hop, prefix).replace("private ", "", 1)
+                    for prefix in ["    private enum TravelOutcome {", "    private func start() {",
+                                   "    private func stepWithSpaceShortcut()"])
+          + "}\nextension PointerOnDisplayContract.Overlay {\n"
+          + declaration(selection, "    func refreshGuideVisibility()")
+          + "}\nextension PointerOnDisplayContract.Dock {\n"
+          + declaration(dock, "    private func isNearDock(").replace("private func", "func", 1)
+          + "}\n")
 
     lyrics = "Sources/Nook/Services/Notch/NotchLyricsService.swift"
     lyrics_playback = (declaration(lyrics, "    private struct SpotifyStart {")
@@ -2435,6 +3357,22 @@ def main():
           + "}\n}\n")
 
     spaces_order = "Sources/Nook/Services/SpacesOrder/SpacesOrderHold.swift"
+    write("SpacesOrderRequests.swift", "import Foundation\nimport os\n"
+          + "extension SpacesOrderRequestContract {\nfinal class Host: Fixture {\n"
+          + "".join(declaration(spaces_order, prefix).replace("private ", "", 1)
+                    .replace(", privacy: .public", "")
+                    .replace("    func saveJournal(", "    @discardableResult\n    func saveJournal(", 1)
+                    for prefix in [
+              "    private func newRequest()", "    private func currentRequest()",
+              "    private func awaitingLetGoPersistence()", "    private static func isOwed(",
+              "    private var journal:", "    private func heldJournal(",
+              "    func syncWithPreferences()", "    func letGoIfRearrangingReturned()",
+              "    private func letGoIfRearrangingReturnedOnQueue(", "    func restoreForRemoval()",
+              "    func reconcile(wanted:", "    private func reconcileOnQueue(",
+              "    private func letGo(generation:", "    private func apply(",
+              "    private func saveMarker(", "    private func clearMarker()",
+              "    private func saveJournal("])
+          + "}\n}\n")
 
     self_uninstall = "Sources/Nook/Services/SelfUninstall.swift"
     write("SelfUninstallRemoval.swift", "import Foundation\n\nextension SelfUninstallContract {\nenum Host {\n"
@@ -2479,7 +3417,115 @@ def main():
 
     window_directional = "Sources/Nook/Services/WindowLayout/WindowLayoutService.swift"
     window_maximizer = "Sources/Nook/Services/WindowMaximizer.swift"
+    write("WindowStageManagerMaximizer.swift", "import AppKit\nimport CoreGraphics\n"
+          + "extension WindowStageManagerMaximizerTests {\n"
+          + declaration(window_maximizer, "private struct AXFrame:").replace("private ", "", 1)
+          + "final class Host: Fixture {\n"
+          + declaration(window_maximizer, "    private func toggle(").replace("private ", "", 1)
+          + declaration(window_maximizer, "    private func axFrame(")
+          + "}\n}\n")
     window_gesture = "Sources/Nook/Services/WindowLayout/WindowGestureSupport.swift"
+    write("WindowEdgeSnapRuntime.swift", "import AppKit\nimport CoreGraphics\nimport Foundation\n"
+          + "extension WindowEdgeSnapRuntimeTests {\n"
+          + "".join(declaration(window_directional, prefix).replace("private ", "", 1)
+                    for prefix in ["private enum WindowEdgeSnapPointerInput {",
+                                   "private struct WindowEdgeSnapDrag {",
+                                   "private struct WindowLayoutTarget {",
+                                   "private struct WindowPointerGesture {",
+                                   "private struct PendingWindowGesture {",
+                                   "private struct WindowGestureTarget {"])
+          + "final class Host: Fixture {\n"
+          + "".join(declaration(window_directional, prefix).replace("private ", "", 1)
+                    .replace("AXIsProcessTrusted()", "WindowEdgeSnapRuntimeTests.accessibilityGranted")
+                    .replace("WindowLayoutProcessStartTime(",
+                             "WindowEdgeSnapRuntimeTests.readProcessStartTime(")
+                    for prefix in [
+              "    private func observeEdgeSnapEvent(",
+              "    private func handlePointerTapEvent(",
+              "    private static func seconds(of event: CGEvent)",
+              "    private func handleEdgeSnapInput(",
+              "    private func applyDelayedEdgeSnapIfMoved(",
+              "    private func finishEdgeSnapRelease(",
+              "    private func edgeSnapWindowFollowed(",
+              "    private func edgeSnapConflictsWithWindowGesture(",
+              "    private func beginEdgeSnapResolve(",
+              "    private func resolveEdgeSnapWindow(",
+              "    private func makeEdgeSnapDrag(",
+              "    private func updateEdgeSnapDrag(",
+              "    private func restoreSnappedWindowIfNeeded(",
+              "    private func canRestoreSnappedWindow(",
+              "    private func edgeSnapWindowIsEligible(",
+              "    private func finishSnappedWindowRestore(",
+              "    private func isSnapped(",
+              "    private func cancelSettle(",
+              "    private func edgeSnapTarget(",
+              "    private var edgeSnapLayout:",
+              "    private func scheduleEdgeSnapStillCheck()",
+              "    private func armEdgeSnapStillCheck(",
+              "    private func resetEdgeSnapTrail()",
+              "    private func applyEdgeSnap(",
+              "    private func cancelEdgeSnapTracking()",
+              "    private var edgeSnapCanTrack:",
+              "    private func forwardToEdgeSnap(",
+              "    private var gestureState:",
+              "    private var trackedGestureButton:",
+              "    private func handleGestureEvent(",
+              "    private func gestureChord(",
+              "    private func arm(",
+              "    private func promote("])
+          + "}\n}\n")
+    write("WindowGestureTargetRuntime.swift", "import AppKit\nimport ApplicationServices\nimport CoreGraphics\nimport Foundation\n"
+          + "extension WindowGestureTargetRuntimeTests {\n"
+          + "".join(declaration(window_directional, prefix).replace("private ", "", 1)
+                    for prefix in ["private struct WindowPointerGesture {",
+                                   "private struct PendingWindowGesture {",
+                                   "private struct WindowGestureTarget {"])
+          + "final class Host: Fixture {\n"
+          + "".join(declaration(window_directional, prefix).replace("private ", "", 1)
+                    for prefix in ["    private func arm(", "    private func gestureTarget("])
+          + "}\n}\nextension WindowGestureTargetRuntimeTests.AXWindowResolver {\n"
+          + "".join(declaration(resolver, prefix)
+                    for prefix in ["    static func publishedElement(", "    static func prepareForRequest("])
+          + "}\n")
+    write("WindowGestureApplyRuntime.swift", "import AppKit\nimport CoreGraphics\nimport Foundation\n"
+          + "extension WindowGestureApplyRuntimeTests {\n"
+          + declaration(window_directional, "private struct WindowPointerGesture {").replace("private ", "", 1)
+          + "final class Host: Fixture {\n"
+          + "".join(declaration(window_directional, prefix).replace("private ", "", 1)
+                    for prefix in [
+              "    private func enqueueGestureApply(",
+              "    private func drainGestureApplies()",
+              "    private func flushGestureApplies()"])
+          + "}\n}\n")
+    write("WindowDirectionalModifierRuntime.swift", "import AppKit\nimport CoreGraphics\nimport Foundation\n"
+          + "extension WindowDirectionalModifierRuntimeTests {\n"
+          + "".join(declaration(window_gesture, prefix) for prefix in [
+              "struct WindowDirectionalModifierButtons {",
+              "struct WindowDirectionalModifierPointerSnapshot:",
+              "enum WindowDirectionalModifierStartupOutcome<Value> {",
+              "enum WindowDirectionalModifierStartupGuard {"])
+          + declaration(window_directional, "private struct WindowDirectionalSession {").replace("private ", "", 1)
+          + "final class Host: Fixture {\n"
+          + "".join(declaration(window_directional, prefix).replace("private ", "", 1)
+                    .replace("AXIsProcessTrusted()", "WindowDirectionalModifierRuntimeTests.accessibilityGranted")
+                    .replace("CGEvent.tapEnable(", "tapEnable(")
+                    .replace("CGEvent.tapCreate(", "createTap(")
+                    .replace("MainHandledTap.create(", "createTap(")
+                    .replace("MainHandledTap.serve(", "serveTap(")
+                    .replace("MainHandledTap.retire(", "retireTap(")
+                    .replace("Unmanaged<WindowLayoutService>", "Unmanaged<Host>")
+                    for prefix in [
+              "    private func observeDirectionalModifierEvent(",
+              "    private func beginDirectionalGesture(",
+              "    private func syncPointerTap(for demand:",
+              "    private func stopPointerTap()",
+              "    private func startDirectionalTap()",
+              "    private func stopDirectionalTap()",
+              "    private func observeDirectionalEvent(",
+              "    private func updateDirectionalGesture(",
+              "    private func finishDirectionalGesture()",
+              "    private func cancelDirectionalGesture("])
+          + "}\n}\n")
 
     factories = []
     pattern = r"static\s+func\s+(\w+)\s*\(\s*_\s+\w+:\s*AppLanguage\s*\)\s*->"
@@ -2500,6 +3546,28 @@ def main():
 
     screens = "Sources/Nook/Core/AppKitExtensions.swift"
     bridge = "Sources/Nook/Services/Switcher/SpaceWindowBridge.swift"
+    write("PointerDisplayLookups.swift", "import AppKit\nimport Carbon.HIToolbox\nimport QuartzCore\n"
+          + "extension PointerDisplayLookupContract.Screen {\n"
+          + declaration(screens, "    static var withMouse:")
+          + declaration(screens, "    static var withMenuBar:")
+          + "}\nextension PointerDisplayLookupContract.Capturer {\n"
+          + declaration("Sources/Nook/Services/QuickTools/ScreenshotService.swift",
+                        "    private func beginFullScreenCapture()").replace("private func", "func", 1)
+          + "}\nextension PointerDisplayLookupContract.Bridge {\n"
+          + declaration(bridge, "    struct Topology {")
+          + declaration(bridge, "    static func visibleSpace(near")
+          + "}\nextension PointerDisplayLookupContract.Layout {\n"
+          + declaration("Sources/Nook/Services/WindowLayout/WindowLayoutService.swift",
+                        "    private func showDirectionalIndicator(").replace("private func", "func", 1)
+          + "}\nextension PointerDisplayLookupContract.HUD {\n"
+          + declaration("Sources/Nook/UI/QuitProtection/QuitProtectionHUD.swift",
+                        "    private func positionPanel(").replace("private func", "func", 1)
+          + "}\nextension PointerDisplayLookupContract.Chooser {\n"
+          + "".join(declaration(selection, prefix).replace("private func", "func", 1)
+                    for prefix in ["    private func nudgePointer(", "    private func panelUnderMouse()"])
+          + "}\nextension PointerDisplayLookupContract.Dock {\n"
+          + declaration(dock, "    func endWindowDrag(")
+          + "}\n")
 
     write("AgentUsageEventDelivery.swift", "import Foundation\n"
           + "extension AgentUsageEventDeliveryTests {\nfinal class Host: Fixture {\n"
@@ -2507,6 +3575,11 @@ def main():
                     .replace("private func", "func", 1) for prefix in ["    private func report(", "    private func checkBudget("])
           + "}\n}\n")
 
+    write("ScrollingTitleMotion.swift", "import Foundation\n"
+          + "extension ScrollingTitleMotionTests {\nfinal class Host: Fixture {\n"
+          + declaration("Sources/Nook/UI/Switcher/ScrollingTitle.swift",
+                        "    private var shouldScroll:").replace("private var", "var", 1)
+          + "}\n}\n")
 
     write("AgentUsageArchiveSave.swift", "import Foundation\n"
           + "extension AgentUsageArchiveSaveTests {\nfinal class Host: Fixture {\n"
@@ -2582,14 +3655,61 @@ def main():
     # widening production interfaces or presenting an application window.
     service = "Sources/Nook/Services/QuitProtection/QuitProtectionService.swift"
     checks = "Tests/Fixtures/QuitProtectionRoutingChecks.swift"
+    write("QuitProtectionRouting.swift", "import AppKit\nimport ApplicationServices\nimport Combine\n"
+          + "extension QuitProtectionRoutingContract {\n"
+          # Model an active, trusted session; every fixture tap uses a local Mach port.
+          + declaration(service, "final class QuitProtectionService:")
+              .replace("tapCreation: EventTap.Creation = .live", "tapCreation: EventTap.Creation = EventTapInstallationTests.localCreation()")
+              .replace("AXIsProcessTrusted()", "true")
+          + "}\n" + f'#sourceLocation(file: {json.dumps(checks)}, line: 1)\n'
+          + (ROOT / checks).read_text() + "\n#sourceLocation()\n")
 
     # The mouse-navigation tap answers the same refusal: its resync has to
     # replace a tap that ended before the deferred teardown ran, and the
     # refusal names the tap it released so a newer one is left alone.
     mouse = "Sources/Nook/Services/MouseNavigation/MouseNavigationService.swift"
+    mouse_start = declaration(mouse, "    private func start()")
+    mouse_stop = declaration(mouse, "    private func stop()")
+    mouse_sync = declaration(mouse, "    func syncWithPreferences()")
+    mouse_refused = declaration(mouse, "    private func tapWasRefused(")
+    if ("tapWasRefused($0)" not in mouse_start
+            or "syncWithPreferences()" not in mouse_refused
+            or "stop()" not in mouse_refused):
+        raise ValueError("Expected the mouse-navigation tap to be released before it is synced again")
     checks = "Tests/Fixtures/MouseNavigationTapTransitionChecks.swift"
+    write("MouseNavigationTapTransition.swift",
+          "import AppKit\nimport Carbon.HIToolbox\nimport Combine\nimport CoreGraphics\n"
+          + "enum MouseNavigationTapTransitionContract {\n"
+          + "enum AppFeature {\ncase mouseNavigation\nvar isAvailable: Bool { true }\n}\n"
+          + "enum UserDefaults {\n"
+          + 'static let standard = Foundation.UserDefaults(suiteName: "vorss.tests.mouse-nav-transition")!\n}\n'
+          + "final class SessionActivity {\nstatic let shared = SessionActivity()\nlet isActive = true\n}\n"
+          + "}\nextension MouseNavigationTapTransitionContract {\n"
+          + "final class MouseNavigationService {\n"
+          + "let tapCreation: EventTap.Creation\n"
+          + "init(tapCreation: EventTap.Creation) { self.tapCreation = tapCreation }\n"
+          + "var isRunning = false\nvar eventTap: EventTap?\n"
+          + "var passThroughButtons: Set<Int64> = []\nvar keyboardObserver: NSObjectProtocol?\n"
+          + "var webURLHandlers: Set<String> = []\nvar webHandlerObservers: [NSObjectProtocol] = []\n"
+          + "var webHandlerRefreshWork: DispatchWorkItem?\nvar webHandlerRefreshGeneration = 0\n"
+          + "func observeWebHandlerChanges() {}\n"
+          + "static func registeredWebURLHandlers() -> Set<String> { [] }\n"
+          + "func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {\n"
+          + "Unmanaged.passUnretained(event)\n}\n"
+          + mouse_start.replace("private func start()", "func start()", 1)
+              .replace("AXIsProcessTrusted()", "true")
+          + mouse_stop.replace("private func stop()", "func stop()", 1)
+          + mouse_sync.replace("AXIsProcessTrusted()", "true")
+          + mouse_refused.replace("private func tapWasRefused(", "func tapWasRefused(", 1)
+          + "}\n}\n" + f'#sourceLocation(file: {json.dumps(checks)}, line: 1)\n'
+          + (ROOT / checks).read_text() + "\n#sourceLocation()\n")
     hud = "Sources/Nook/UI/QuitProtection/QuitProtectionHUD.swift"
     checks = "Tests/Fixtures/QuitProtectionHUDChecks.swift"
+    write("QuitProtectionHUDBodies.swift",
+          f'#sourceLocation(file: {json.dumps(hud)}, line: 1)\n'
+          + (ROOT / hud).read_text() + "\n"
+          + f'#sourceLocation(file: {json.dumps(checks)}, line: 1)\n'
+          + (ROOT / checks).read_text() + "\n#sourceLocation()\n")
 
 
 if __name__ == "__main__":

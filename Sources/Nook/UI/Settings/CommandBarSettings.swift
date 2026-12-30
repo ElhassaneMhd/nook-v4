@@ -562,9 +562,12 @@ struct CommandBarSettings: View {
         case .actions: return text.sourceActions
         case .apps: return text.sourceApps
         case .menus: return text.sourceMenus
+        case .windows: return text.sourceWindows
         case .quitApps: return text.sourceQuitApps
+        case .uninstallApps: return l10n.s.uninstallerName
         case .settingsPages: return text.sourceSettingsPages
         case .macSettings: return text.sourceMacSettings
+        case .snippets: return text.sourceSnippets
         case .clipboard: return text.sourceClipboard
         case .emoji: return text.sourceEmoji
         case .folders: return text.sourceFolders
@@ -573,6 +576,7 @@ struct CommandBarSettings: View {
         case .selection: return text.sourceSelection
         case .links: return text.linksTitle
         case .files: return text.sourceFiles
+        case .killProcess: return FeatureStrings.killProcess(l10n.language).pageTitle
         }
     }
 

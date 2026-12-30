@@ -14,10 +14,10 @@ struct ProcessUsageRow: View {
 
     var body: some View {
         Group {
-            if false {
+            if AppFeature.killProcess.isAvailable {
                 activatableContent
                     .contextMenu {
-                        Button("Force Quit",
+                        Button(FeatureStrings.killProcess(l10n.language).forceKillButton,
                                role: .destructive) {
                             ProcessUsageService.shared.confirmForceQuit(row, inNotch: inNotch)
                         }

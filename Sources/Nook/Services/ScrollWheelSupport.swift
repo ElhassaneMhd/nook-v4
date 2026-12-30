@@ -41,12 +41,120 @@ enum ScrollWheelAxis {
     case vertical, horizontal
 }
 
+struct ScrollZoomAction {
+    let axis: ScrollWheelAxis
+    let modifier: ScrollHorizontalModifier
+    let delta: Double
+}
+
+struct ScrollZoomPreferences: Equatable {
+    let pinchZoom: ScrollHorizontalModifier?
+
+    var isEnabled: Bool {
+        pinchZoom != nil
+    }
+
+    init(isAvailable: Bool, boolFor: (String) -> Bool, stringFor: (String) -> String?) {
+        func modifier(_ enabled: String, _ key: String) -> ScrollHorizontalModifier? {
+            isAvailable && boolFor(enabled) ? ScrollZoomModifier(storageValue: stringFor(key)).modifier : nil
+        }
+        pinchZoom = modifier(DefaultsKey.pinchZoomEnabled, DefaultsKey.pinchZoomModifier)
+    }
+
+    func action(for event: CGEvent) -> ScrollZoomAction? {
+        guard let modifier = pinchZoom else { return nil }
+        for axis in [ScrollWheelAxis.vertical, .horizontal] {
+            if let delta = ScrollWheelSupport.zoomDelta(event, modifier: modifier, axis: axis) {
+                return ScrollZoomAction(axis: axis, modifier: modifier, delta: delta)
+            }
+        }
+        return nil
+    }
+}
+
+struct ScrollZoomGestureState {
+    private(set) var preferences: ScrollZoomPreferences?
+    private(set) var pinchModifier: ScrollHorizontalModifier?
+    private(set) var pinchLocation: CGPoint?
+    private var acceptsEvents = false
+
+    mutating func update(_ preferences: ScrollZoomPreferences) -> Bool {
+        guard self.preferences != preferences else { return false }
+        self.preferences = preferences
+        acceptsEvents = false
+        return endPinch()
+    }
+
+    mutating func start() { acceptsEvents = preferences?.isEnabled == true }
+
+    mutating func stop() -> Bool {
+        acceptsEvents = false
+        preferences = nil
+        return endPinch()
+    }
+
+    func accepts(_ preferences: ScrollZoomPreferences) -> Bool {
+        acceptsEvents && self.preferences == preferences
+    }
+
+    mutating func beginPinch(_ modifier: ScrollHorizontalModifier, at point: CGPoint) -> (endPrevious: Bool, begin: Bool) {
+        // AppKit latches a gesture to its starting view. A moved pointer may
+        // be over another view even inside the same window.
+        let changed = pinchModifier != modifier || pinchLocation != point
+        let endPrevious = changed && pinchModifier != nil
+        pinchModifier = modifier
+        pinchLocation = point
+        return (endPrevious, changed)
+    }
+
+    mutating func endPinch() -> Bool {
+        guard pinchModifier != nil else { return false }
+        pinchModifier = nil
+        pinchLocation = nil
+        return true
+    }
+}
+
+/// Both independently installed direction features share one tap. Resolve their
+/// effective settings once so raw and smoothed wheels honor removal identically.
+struct ScrollDirectionPreferences {
+    let invertVertical: Bool
+    let invertHorizontal: Bool
+    let horizontalModifier: ScrollHorizontalModifier?
+    let zoom: ScrollZoomPreferences
+
+    var isEnabled: Bool {
+        invertVertical || invertHorizontal || horizontalModifier != nil || zoom.isEnabled
+    }
+
+    init(isAvailable: (AppFeature) -> Bool,
+         boolFor: (String) -> Bool,
+         stringFor: (String) -> String?) {
+        invertVertical = isAvailable(.scrollInverter) && boolFor(DefaultsKey.scrollInverterEnabled)
+        invertHorizontal = isAvailable(.scrollInverter) && boolFor(DefaultsKey.scrollInverterHorizontalEnabled)
+        horizontalModifier = isAvailable(.scrollHorizontal) && boolFor(DefaultsKey.scrollHorizontalEnabled)
+            ? ScrollHorizontalModifier(storageValue: stringFor(DefaultsKey.scrollHorizontalModifier)) : nil
+        zoom = ScrollZoomPreferences(isAvailable: isAvailable(.scrollZoom),
+                                     boolFor: boolFor, stringFor: stringFor)
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.init(isAvailable: { defaults.bool(forKey: $0.availabilityKey) },
+                  boolFor: { defaults.bool(forKey: $0) },
+                  stringFor: { defaults.string(forKey: $0) })
+    }
+}
 
 struct ScrollWheelEventTraits: Equatable {
     let isContinuous: Bool
     let momentumPhase: Int64
     let scrollPhase: Int64
     let scrollCount: Int64
+}
+
+struct ScrollWheelInversionPlan: Equatable {
+    let vertical: Bool
+    let horizontal: Bool
 }
 
 /// The three delta fields a scroll event carries per axis: the line count,
@@ -180,6 +288,58 @@ enum ScrollWheelSupport {
         stripScrollsHorizontally && !stripScrollsVertically && !enclosingScrollsVertically
     }
 
+    /// The raw wheel path uses the same redirection as smoothing, then applies
+    /// inversion and any speed multiplier to the axes the user will actually scroll.
+    static func applyDirection(to event: CGEvent, isContinuous: Bool,
+                               invertVertical: Bool, invertHorizontal: Bool,
+                               horizontalModifier: ScrollHorizontalModifier?,
+                               speedMultiplier: Int = 1,
+                               targetsOwnWindow: @autoclosure () -> Bool = false) {
+        let redirected = event.getIntegerValueField(.eventSourceUserData) == horizontalRedirectTag
+            || (horizontalModifier.map {
+                redirectVerticalScroll(event, modifier: $0, targetsOwnWindow: targetsOwnWindow())
+            } ?? false)
+        // Capture both axes before any set: writing a line delta makes the
+        // system rederive its point and fixed-point fields.
+        let vertical = ScrollWheelAxisDelta(event, axis: .vertical)
+        let horizontal = ScrollWheelAxisDelta(event, axis: .horizontal)
+        let plan = ScrollWheelSupport.inversionPlan(
+            hasVerticalMovement: vertical.hasMovement,
+            hasHorizontalMovement: horizontal.hasMovement,
+            shiftRedirectsVertical: !isContinuous && event.flags.contains(.maskShift),
+            invertVertical: invertVertical,
+            invertHorizontal: invertHorizontal
+        )
+        let factor = Int64(speedMultiplier)
+        let verticalFactor = plan.vertical ? -factor : factor
+        let horizontalFactor = plan.horizontal ? -factor : factor
+        let changeVertical = vertical.hasMovement && verticalFactor != 1
+        let changeHorizontal = horizontal.hasMovement && horizontalFactor != 1
+        if changeVertical {
+            event.setIntegerValueField(.scrollWheelEventDeltaAxis1,
+                                       value: Int64(Int16(clamping: vertical.line * verticalFactor)))
+        }
+        if changeHorizontal {
+            event.setIntegerValueField(.scrollWheelEventDeltaAxis2,
+                                       value: Int64(Int16(clamping: horizontal.line * horizontalFactor)))
+        }
+        // A slow discrete notch can carry one line but just one point. Multiplying
+        // that line alone would replace its precise distance with a full line's pixels.
+        let preservePrecision = speedMultiplier != 1 || isContinuous || redirected
+        if changeVertical && (preservePrecision || vertical.line == 0) {
+            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1,
+                                       value: Int64(Int32(clamping: vertical.point * verticalFactor)))
+            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1,
+                                      value: vertical.fixedPoint * Double(verticalFactor))
+        }
+        if changeHorizontal && (preservePrecision || horizontal.line == 0) {
+            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2,
+                                       value: Int64(Int32(clamping: horizontal.point * horizontalFactor)))
+            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2,
+                                      value: horizontal.fixedPoint * Double(horizontalFactor))
+        }
+    }
+
     /// The list is front to back in Quartz coordinates. Do not restrict layers:
     /// capture overlays sit above ordinary windows. An external window in front
     /// must stop the search instead of exposing one of our windows behind it.
@@ -210,6 +370,23 @@ enum ScrollWheelSupport {
         return true
     }
 
+    /// Shift redirects a discrete vertical wheel tick sideways above the event tap.
+    /// Select the setting for the direction the user will see, while leaving
+    /// genuine two-axis events independent.
+    static func inversionPlan(hasVerticalMovement: Bool,
+                              hasHorizontalMovement: Bool,
+                              shiftRedirectsVertical: Bool,
+                              invertVertical: Bool,
+                              invertHorizontal: Bool) -> ScrollWheelInversionPlan {
+        let shiftRedirectsVertically = shiftRedirectsVertical
+            && hasVerticalMovement
+            && !hasHorizontalMovement
+        return ScrollWheelInversionPlan(
+            vertical: hasVerticalMovement
+                && (shiftRedirectsVertically ? invertHorizontal : invertVertical),
+            horizontal: hasHorizontalMovement && invertHorizontal
+        )
+    }
 }
 
 // MARK: - Linear scrolling
@@ -275,6 +452,38 @@ extension ScrollWheelSupport {
         return ticks < 0 ? -lines : lines
     }
 
+    /// The fields to write back into a wheel event under linear scrolling,
+    /// plus the fraction of a line to carry into the next event. A discrete
+    /// event gets only its line count, since the system rederives the other
+    /// two fields from it; a continuous event gets all three, with the point
+    /// count kept whole. The carry keeps sub-notch events from being lost and
+    /// is dropped on a reversal, like the glide's.
+    static func linearDelta(_ delta: ScrollWheelAxisDelta,
+                            isContinuous: Bool,
+                            linesPerNotch: Int,
+                            speedMultiplier: Int = 1,
+                            carry: Double) -> (delta: ScrollWheelAxisDelta, carry: Double) {
+        let ticks = isContinuous
+            ? continuousTicks(fixedPointDelta: delta.fixedPoint, pointDelta: Double(delta.point))
+            : discreteTicks(line: delta.line, fixedPoint: delta.fixedPoint, point: delta.point)
+        // Scale each fraction before rounding it. The next tick may arrive
+        // with a different modifier.
+        let lines = linearLines(ticks: ticks, linesPerNotch: linesPerNotch) * Double(speedMultiplier)
+        let kept = SmoothScrollSupport.carry(carry, continuing: lines)
+        if isContinuous {
+            let points = SmoothScrollSupport.wholePixels(lines * pointsPerLine,
+                                                         carry: kept * pointsPerLine)
+            let wholeLines = points.pixels / pointsPerLine
+            return (ScrollWheelAxisDelta(line: Int64(wholeLines.rounded(.towardZero)),
+                                         point: Int64(points.pixels),
+                                         fixedPoint: wholeLines),
+                    points.carry / pointsPerLine)
+        }
+        let wholeLines = SmoothScrollSupport.wholePixels(lines, carry: kept)
+        return (ScrollWheelAxisDelta(line: Int64(wholeLines.pixels), point: 0, fixedPoint: 0),
+                wholeLines.carry)
+    }
+
     /// Writes linear scrolling's fields into a wheel event; an axis passed as
     /// nil did not move and is left alone. Both line counts go in first,
     /// since a line write can rederive the pixel fields; a continuous event's
@@ -312,6 +521,46 @@ extension ScrollWheelSupport {
     }
 }
 
+/// Opt-in modifier-held scroll speed. Resolved the same way direction
+/// preferences are, so raw and smoothed wheels honour hub removal identically.
+struct ScrollSpeedPreferences {
+    let modifier: ScrollHorizontalModifier?
+    let multiplier: Int
+
+    init(isAvailable: Bool, boolFor: (String) -> Bool, stringFor: (String) -> String?,
+         intFor: (String) -> Int) {
+        if isAvailable, boolFor(DefaultsKey.scrollSpeedEnabled) {
+            modifier = stringFor(DefaultsKey.scrollSpeedModifier)
+                .flatMap(ScrollHorizontalModifier.init(rawValue:)) ?? .option
+            multiplier = ScrollWheelSupport.sanitizedSpeedMultiplier(
+                intFor(DefaultsKey.scrollSpeedMultiplier))
+        } else {
+            modifier = nil
+            multiplier = ScrollWheelSupport.defaultSpeedMultiplier
+        }
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.init(isAvailable: AppFeature.scrollSpeed.isAvailable(in: defaults),
+                  boolFor: { defaults.bool(forKey: $0) },
+                  stringFor: { defaults.string(forKey: $0) },
+                  intFor: { defaults.integer(forKey: $0) })
+    }
+
+    /// The horizontal modifier is the one active for this app. It takes priority
+    /// on vertical-only ticks. Resolve the target only for a real speed shortcut.
+    func matchingModifier(for event: CGEvent, horizontalModifier: ScrollHorizontalModifier?,
+                          isExcepted: @autoclosure () -> Bool,
+                          targetsOwnWindow: @autoclosure () -> Bool) -> ScrollHorizontalModifier? {
+        guard let modifier, modifier.isHeldAlone(in: event.flags) else { return nil }
+        if !ScrollWheelAxisDelta(event, axis: .horizontal).hasMovement {
+            guard horizontalModifier != modifier,
+                  ScrollWheelAxisDelta(event, axis: .vertical).hasMovement else { return nil }
+        }
+        guard !isExcepted(), !targetsOwnWindow() else { return nil }
+        return modifier
+    }
+}
 
 // MARK: - HID stage
 

@@ -148,7 +148,11 @@ final class NotchService: ObservableObject {
     @Published private(set) var captureControlsCollapsed = false
     @Published private(set) var captureSelectionInProgress = false
     @Published var pinned = false
-    @Published private(set) var selected: NotchModule = .controls
+    @Published private(set) var selected: NotchModule = .controls {
+        didSet { roomPages[selected.room] = selected }
+    }
+    /// The page last open in each room, which its tab returns to.
+    private var roomPages: [NotchRoom: NotchModule] = [:]
     @Published private(set) var showingAppPanel = false
     @Published private(set) var showingSections = false
     @Published private(set) var sectionQuery = ""
@@ -266,6 +270,7 @@ final class NotchService: ObservableObject {
             || (expanded && MediaWorkspaceView.panelModalActive)
             || (expanded && selected == .downloads && NotchDownloadService.shared.isChoosingFolder)
             || (expanded && selected == .scratchpad && ScratchpadService.shared.modalInteractionActive)
+            || (expanded && showingAppPanel && WallpaperService.shared.isChoosingSource)
             || (expanded && !showingSections && selected == .calendar && Permissions.shared.keepsCalendarPrompt)
             || (expanded && !showingSections && selected == .files && fileInteractionActive)
             || CameraPreviewService.shared.keepsNotchPermissionPrompt
@@ -974,6 +979,8 @@ final class NotchService: ObservableObject {
         var result = geometry.page(module, controls: NotchSupport.controls(),
                                    sectionsButton: !NotchQuickAccessConfiguration.current().actions.contains(.explore))
         if result.pageTop == .wrapsCamera { result.pageTrailingControls = playerToggleCount }
+        // Settings previews the page itself, without the rooms around it.
+        result.showsRooms = false
         return result
     }
 
@@ -1044,11 +1051,27 @@ final class NotchService: ObservableObject {
         if !showingSections, !showingAppPanel, selectedMetric == nil, !modules.isEmpty {
             result.pageContentWidth = NotchLayout.naturalContentWidth(selected, controls: homeControls,
                                                                       within: geometry.contentWidth)
+            if result.showsRooms { result.roomPagesWidth = roomPagesWidth(in: result) }
         } else {
             result.sectionsButtonInRow = false
         }
         return result
     }
+    private func roomPagesWidth(in geometry: NotchGeometry) -> CGFloat {
+        NotchRoomPages.measured(openRoom.pages(in: modules), selected: selected, language: L10n.shared.language,
+                                room: geometry.contentWidth).width
+    }
+
+    /// The room the open page belongs to.
+    var openRoom: NotchRoom { selected.room }
+
+    /// A tab opens its room on the page last used there. The open room's own
+    /// tab leaves a detail or the search for the page under it.
+    func open(room: NotchRoom) {
+        guard captureControls == nil, let page = room.page(in: modules, last: roomPages[room]) else { return }
+        select(page)
+    }
+
     /// The gallery keeps its search in the top row and a detail its way
     /// back; with no sections the island shows only how to add them.
     private var expandedPageTop: NotchPageTop {
@@ -1387,7 +1410,7 @@ final class NotchService: ObservableObject {
     }
 
     private func refreshModules() {
-        let updated = NotchSupport.modules()
+        let updated = NotchRoom.ordered(NotchSupport.modules())
         if modules != updated { modules = updated }
         let selection = modules.contains(selected) ? selected : modules.first ?? .controls
         if selected != selection { selected = selection }
@@ -1635,7 +1658,7 @@ final class NotchService: ObservableObject {
         // An open page is followed again only from an exit report.
         if !expanded { removeHoverExitMonitors() }
         mutatePresentation(transitionContent: !changesPresentation ? .none : !expanded ? .reveal
-                               : pageSlide(to: destination, appPanel: appPanel, metric: metric, sections: sections)) {
+                               : pageChange(to: destination, appPanel: appPanel, metric: metric, sections: sections)) {
             showingCommandBar = false
             showingAppPanel = appPanel
             showingSections = sections
@@ -4308,6 +4331,7 @@ final class NotchService: ObservableObject {
         // Read with the floating buttons rather than on every layout pass,
         // which would decode them each time.
         next.sectionsButtonInRow = !access.actions.contains(.explore)
+        next.showsRooms = true
         if next != geometry { menuSpaceGeneration += 1; geometry = next }
         // A new camera or bar, such as a notch fit being adjusted, measures the
         // menus again at once rather than leaving the wings off until the timer.
@@ -4840,16 +4864,14 @@ final class NotchService: ObservableObject {
         open(next, takeFocus: nil)
     }
 
-    /// One open page giving way to another slides along the page order;
-    /// anything else entering or leaving, such as a detail or the gallery, fades.
-    private func pageSlide(to destination: NotchModule, appPanel: Bool, metric: MetricDetailKind?,
-                           sections: Bool) -> NotchContentTransition {
+    /// One open page gives way to another at once. The tabs share its layer,
+    /// so any motion would carry them along. Anything else entering or
+    /// leaving, such as a detail or the gallery, fades.
+    private func pageChange(to destination: NotchModule, appPanel: Bool, metric: MetricDetailKind?,
+                            sections: Bool) -> NotchContentTransition {
         guard destination != selected, !showingCommandBar, !showingAppPanel, !appPanel, selectedMetric == nil,
-              metric == nil, !showingSections, !sections,
-              let from = modules.firstIndex(of: selected), let to = modules.firstIndex(of: destination) else {
-            return .replace
-        }
-        return to > from ? .slideNext : .slidePrevious
+              metric == nil, !showingSections, !sections else { return .replace }
+        return .none
     }
 
     private func removeEventMonitors() {

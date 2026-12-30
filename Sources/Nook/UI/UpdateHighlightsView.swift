@@ -3,49 +3,40 @@
 
 import SwiftUI
 
-/// The release's Dynamic Island demonstration, stored inside the app bundle.
+/// The short tour of the island, with drawn art.
 struct UpdateHighlightsView: View {
     @ObservedObject private var l10n = L10n.shared
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var availableSize = NSScreen.pointerVisibleFrame.size
     let onFinish: () -> Void
 
     private var text: NotchTourStrings { FeatureStrings.notchTour(l10n.language) }
-    private var animationURL: URL? {
-        Bundle.main.url(forResource: "highlights-notch", withExtension: "gif", subdirectory: "Gifs")
-    }
 
     var body: some View {
         let size = UpdateHighlightsLayout.size(in: availableSize)
         VStack(spacing: 16) {
             VStack(spacing: 4) {
-                Text(FeatureStrings.notch(l10n.language).title).font(.title2.weight(.semibold))
+                Text(AppInfo.name).font(.title2.weight(.semibold))
                 Text(AppInfo.isDeveloperBuild ? text.preview : "Nook \(AppInfo.version)")
                     .font(.caption).foregroundStyle(.secondary)
             }
             .frame(height: 42)
+            .onNookFrame()
 
             ScrollView {
                 VStack(spacing: 16) {
-                    Group {
-                        if let animationURL {
-                            UpdateHighlightsGIF(url: animationURL, animates: !reduceMotion)
-                        } else {
-                            Image(systemName: "rectangle.topthird.inset.filled")
-                                .font(.system(size: 72, weight: .light)).foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(height: UpdateHighlightsLayout.artworkHeight(in: size))
-                    .clipped()
-                    .accessibilityHidden(true)
+                    NookIslandArt()
+                        .frame(height: UpdateHighlightsLayout.artworkHeight(in: size))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 
                     Text(text.caption)
                         .font(.callout).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .padding(18)
                 .frame(maxWidth: .infinity)
             }
+            .nookPanel()
 
             HStack {
                 Button(l10n.s.highlightsConfigure) {
@@ -55,58 +46,31 @@ struct UpdateHighlightsView: View {
                     SettingsRouter.shared.request(AppFeature.notch.settingsDestination)
                     appDelegate()?.openSettingsFromHighlights()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
+                .foregroundStyle(.white.opacity(0.72))
                 Spacer()
                 Button(l10n.s.supportIntroDoneButton, action: onFinish)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(NookMainButtonStyle(fill: .white))
                     .keyboardShortcut(.defaultAction)
             }
+            .padding(.horizontal, 12)
             .frame(height: 32)
+            .onNookFrame()
         }
-        .frame(maxWidth: 500)
-        .padding(24)
+        .padding(.horizontal, NookFrame.inset)
+        .padding(.bottom, 14)
         .frame(width: size.width, height: size.height)
+        .background(Color.black.ignoresSafeArea())
     }
 }
 
 enum UpdateHighlightsLayout {
     static func size(in available: CGSize) -> CGSize {
         CGSize(width: min(600, max(1, available.width - 32)),
-               height: min(660, max(1, available.height - 32)))
+               height: min(480, max(1, available.height - 32)))
     }
 
     static func artworkHeight(in size: CGSize) -> CGFloat {
-        min(400, max(80, size.height - 260))
-    }
-}
-
-private struct UpdateHighlightsGIF: NSViewRepresentable {
-    let url: URL
-    let animates: Bool
-
-    func makeNSView(context: Context) -> NSView {
-        let container = NSView()
-        container.wantsLayer = true
-        container.layer?.masksToBounds = true
-
-        let imageView = NSImageView()
-        imageView.translatesAutoresizingMaskIntoConstraints = false
-        imageView.imageScaling = .scaleProportionallyUpOrDown
-        imageView.animates = animates
-        let image = NSImage(contentsOf: url)
-        image?.size = NSSize(width: 451, height: 400)
-        imageView.image = image
-        container.addSubview(imageView)
-        NSLayoutConstraint.activate([
-            imageView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            imageView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            imageView.topAnchor.constraint(equalTo: container.topAnchor),
-            imageView.bottomAnchor.constraint(equalTo: container.bottomAnchor)
-        ])
-        return container
-    }
-
-    func updateNSView(_ view: NSView, context: Context) {
-        (view.subviews.first as? NSImageView)?.animates = animates
+        min(220, max(80, size.height - 260))
     }
 }

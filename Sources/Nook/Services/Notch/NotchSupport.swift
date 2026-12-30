@@ -7,7 +7,8 @@ import Foundation
 import CoreGraphics
 
 enum NotchModule: String, CaseIterable, Identifiable {
-    case controls, mixer, music, clipboard, captures, files, system, tools, calendar, notifications, timer, camera, downloads, scratchpad, agents, watch, browser, video
+    case controls, music, mixer, clipboard, captures, files, system, tools, calendar, notifications, timer, camera, downloads, scratchpad, agents, watch, browser, video, windows, dock, mouse, keyboard,
+         helpers, sound, display, upkeep
     var id: String { rawValue }
 
     var symbol: String {
@@ -33,6 +34,14 @@ enum NotchModule: String, CaseIterable, Identifiable {
         case .watch: return "eye"
         case .browser: return "globe"
         case .video: return "play.rectangle"
+        case .windows: return "macwindow.on.rectangle"
+        case .dock: return "dock.rectangle"
+        case .mouse: return "computermouse"
+        case .keyboard: return "keyboard"
+        case .helpers: return "wand.and.stars"
+        case .sound: return "hifispeaker"
+        case .display: return "sun.max"
+        case .upkeep: return "wrench.and.screwdriver"
         }
     }
 
@@ -57,12 +66,21 @@ enum NotchModule: String, CaseIterable, Identifiable {
         case .watch: return "o"
         case .browser: return "e"
         case .video: return "y"
+        case .windows: return "l"
+        case .dock: return "j"
+        case .mouse: return "u"
+        case .keyboard: return "x"
+        case .helpers: return "k"
+        case .sound: return "z"
+        case .display: return "q"
+        case .upkeep: return "h"
         }
     }
 
     func isAvailable(in defaults: UserDefaults = .standard) -> Bool {
         switch self {
         case .controls, .music, .browser, .video: return true
+        case .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display, .upkeep: return !NotchFeaturePages.features(self).isEmpty
         case .timer: return AppFeature.notchTimer.isAvailable(in: defaults)
         case .camera: return AppFeature.cameraPreview.isAvailable(in: defaults)
         case .downloads: return AppFeature.notchDownloads.isAvailable(in: defaults)
@@ -244,10 +262,21 @@ struct NotchBand: Equatable {
     var trailingSectionsButton = false
     /// Where the row does not hold it, such a page shows it itself.
     var pageSectionsButton = false
+    /// What the names of the room's pages take at the start of the row.
+    var roomPagesWidth: CGFloat = 0
+    static let roomPagesGap: CGFloat = 12
 
     init() {}
 
     init(geometry: NotchGeometry, contentWidth: CGFloat) {
+        if geometry.showsRooms {
+            // The tabs hold the camera's row; a page's controls share the row
+            // under it with the names of the room's pages.
+            height = NotchLayout.roomPagesHeight
+            side = max(0, contentWidth)
+            roomPagesWidth = geometry.roomPagesWidth
+            return
+        }
         besideCamera = geometry.headerCameraGap > 0
         height = geometry.headerRowHeight
         side = besideCamera
@@ -258,7 +287,9 @@ struct NotchBand: Equatable {
     }
 
     /// What the leading side leaves the page's own controls.
-    var leadingRoom: CGFloat { max(0, side - (sectionsButton ? Self.sectionsButtonRoom : 0)) }
+    var leadingRoom: CGFloat {
+        max(0, side - (sectionsButton ? Self.sectionsButtonRoom : 0) - (roomPagesWidth > 0 ? roomPagesWidth + Self.roomPagesGap : 0))
+    }
 }
 
 /// Shared measurements keep the window's content budget and its SwiftUI
@@ -270,6 +301,19 @@ enum NotchLayout {
     static let navigationHeight: CGFloat = 36
     static let spacing: CGFloat = 12
     static let bottomInset: CGFloat = 16
+    /// The row under the tabs: the names of the room's pages and the open
+    /// page's own controls, inside the panel the tabs open into.
+    static let roomPagesTop: CGFloat = 10
+    static let roomPagesHeight: CGFloat = 32
+    /// How far the panel sits inside the island's black frame.
+    static let roomPanelInset: CGFloat = 7
+    /// How far the page sits inside the island's edges when a panel holds it.
+    static let roomPageInset: CGFloat = 38
+    static let roomPageBottomInset: CGFloat = 22
+    /// Beside the camera the tabs keep at least their symbols.
+    static let roomTabsMinimumSide: CGFloat = 170
+    /// The island as wide as five named tabs beside a camera.
+    static func roomsWidth(_ layout: NotchSize) -> CGFloat { layout == .spacious ? 860 : 800 }
     /// A level reading shown below the page: its capsule and the gap above it.
     static let levelBelowRowHeight: CGFloat = 28 + spacing
 
@@ -1521,7 +1565,11 @@ struct NotchQuickAccessConfiguration: Equatable, Codable {
         // These retired keys have no registration defaults, so even an empty
         // saved value is an explicit legacy choice rather than a fresh install.
         let legacyKeys = [DefaultsKey.notchQuickAccessSide, DefaultsKey.notchQuickAccessSecond, DefaultsKey.notchQuickAccessThird]
-        guard legacyKeys.contains(where: { defaults.object(forKey: $0) != nil }) else { return .initial }
+        guard legacyKeys.contains(where: { defaults.object(forKey: $0) != nil }) else {
+            // The tabs already lead everywhere these buttons did, so a fresh
+            // island floats none until some are added in Settings.
+            return Self(buttons: [])
+        }
         let side = NotchQuickAccessSide(rawValue: defaults.string(forKey: DefaultsKey.notchQuickAccessSide) ?? "") ?? .left
         var actions: [NotchQuickAction] = [.explore]
         for key in [DefaultsKey.notchQuickAccessSecond, DefaultsKey.notchQuickAccessThird] {
@@ -2333,6 +2381,11 @@ struct NotchGeometry: Equatable {
     /// Nothing floating beside the island leads to its sections, so the
     /// open page's row starts with the island's own button for them.
     var sectionsButtonInRow = false
+    /// The open island is a black frame with a tab for every room beside the
+    /// camera and the page in a panel under them.
+    var showsRooms = false
+    /// What the names of the open room's pages take of the row under the tabs.
+    var roomPagesWidth: CGFloat = 0
     /// The 28-point controls a page that wraps the camera hands the row,
     /// as the player's lyrics and queue toggles while a song plays.
     var pageTrailingControls = 0
@@ -2411,14 +2464,16 @@ struct NotchGeometry: Equatable {
     /// leaves, or the player's cover. Narrower layouts keep a full row below
     /// the camera.
     var headerCameraGap: CGFloat {
-        isNotched && !requiresFullWidthHeader && contentWidth >= cameraWidth + pageBandSide * 2 ? cameraWidth : 0
+        isNotched && (showsRooms || !requiresFullWidthHeader) && contentWidth >= cameraWidth + pageBandSide * 2 ? cameraWidth : 0
     }
     /// What each side of the camera keeps for the page's row.
-    var pageBandSide: CGFloat { pageTop == .wrapsCamera ? NotchLayout.musicBandSide : 100 }
+    var pageBandSide: CGFloat {
+        showsRooms ? NotchLayout.roomTabsMinimumSide : pageTop == .wrapsCamera ? NotchLayout.musicBandSide : 100
+    }
     /// The sections button leads the row, unless the page lays out its
     /// leading side itself, as the player does: the row then ends with it.
-    var rowShowsSectionsButton: Bool { sectionsButtonInRow && pageTop != .wrapsCamera }
-    var sectionsButtonEndsRow: Bool { sectionsButtonInRow && pageTop == .wrapsCamera }
+    var rowShowsSectionsButton: Bool { sectionsButtonInRow && !showsRooms && pageTop != .wrapsCamera }
+    var sectionsButtonEndsRow: Bool { sectionsButtonInRow && !showsRooms && pageTop == .wrapsCamera }
     /// The page's controls and then the button, each control taking the
     /// button's room.
     var trailingSectionsRoom: CGFloat { CGFloat(pageTrailingControls) * NotchBand.sectionsButtonRoom + 28 }
@@ -2446,15 +2501,21 @@ struct NotchGeometry: Equatable {
     /// the row has to lead to the sections from.
     var headerRowHeight: CGFloat {
         if headerCameraGap > 0 { return max(cameraHeight, NotchLayout.headerHeight) }
-        return pageTop == .row || rowShowsSectionsButton ? NotchLayout.headerHeight : 0
+        return showsRooms || pageTop == .row || rowShowsSectionsButton ? NotchLayout.headerHeight : 0
     }
     /// From the top of the island to the top of the page. A page that wraps
     /// the camera starts with the row and lays out its leading side itself.
     var pageTopInset: CGFloat {
+        if showsRooms {
+            return headerTopInset + headerRowHeight + NotchLayout.roomPagesTop + NotchLayout.roomPagesHeight + NotchLayout.spacing
+        }
         guard pageTop != .wrapsCamera, headerRowHeight > 0 else { return headerTopInset }
         return headerTopInset + headerRowHeight + NotchLayout.spacing
     }
-    var headerChromeHeight: CGFloat { pageTopInset - headerTopInset + NotchLayout.bottomInset }
+    /// The open page's margins inside the island.
+    var pageInset: CGFloat { showsRooms ? NotchLayout.roomPageInset : NotchLayout.horizontalInset }
+    var pageBottomInset: CGFloat { showsRooms ? NotchLayout.roomPageBottomInset : NotchLayout.bottomInset }
+    var headerChromeHeight: CGFloat { pageTopInset - headerTopInset + pageBottomInset }
     /// Floating circles sit below the menu bar even when the top row wraps the camera.
     var quickAccessCenterY: CGFloat {
         max(headerTopInset + headerRowHeight / 2,
@@ -2746,6 +2807,10 @@ struct NotchGeometry: Equatable {
     var expanded: CGSize { expandedSize(module: .controls) }
     var expandedWidth: CGFloat {
         let chosen = NotchLayout.preferredWidth(layout, custom: customWidth)
+        if showsRooms, layout != .custom {
+            // Every room shares one width, so the tabs never move under the pointer.
+            return min(max(chosen, NotchLayout.roomsWidth(layout)), screen.width - 24 - NotchQuickAccessLayout.gutter * 2)
+        }
         // Under a preset, a page with a width of its own takes no more, still
         // wrapping the camera with its row where the chosen width would have.
         // Each side keeps its room for the page's controls past the sections
@@ -2762,7 +2827,7 @@ struct NotchGeometry: Equatable {
         } ?? chosen
         return min(max(preferred, cameraWidth + 36), screen.width - 24 - NotchQuickAccessLayout.gutter * 2)
     }
-    var contentWidth: CGFloat { max(0, expandedWidth - NotchLayout.horizontalInset * 2) }
+    var contentWidth: CGFloat { max(0, expandedWidth - pageInset * 2) }
     /// Content height available before a page needs to scroll.
     var contentBudget: CGFloat {
         switch layout {
@@ -2779,7 +2844,7 @@ struct NotchGeometry: Equatable {
     var musicExtrasHeight: CGFloat { layout == .custom ? min(216, contentBudget) : 216 }
     /// The camera's row the player starts with, which its cover tucks into;
     /// none where the island has no room beside a camera.
-    var musicBandHeight: CGFloat { headerCameraGap > 0 ? headerRowHeight : 0 }
+    var musicBandHeight: CGFloat { headerCameraGap > 0 && !showsRooms ? headerRowHeight : 0 }
     /// The player's height at rest. The island keeps this room for it, and
     /// the page holds it there while lyrics or the queue grow the island.
     var musicPlayerHeight: CGFloat { NotchLayout.musicPlayerHeight(band: musicBandHeight) }
@@ -2868,6 +2933,8 @@ struct NotchGeometry: Equatable {
             case .agents:
                 // Only the cards a person chose; a short set leaves a short island.
                 contentHeight = min(budget, agentsHeight.map { $0 > 0 ? $0 : NotchLayout.emptyHeight } ?? budget)
+            case .windows, .dock, .mouse, .keyboard, .helpers, .sound, .display, .upkeep:
+                contentHeight = min(budget, NotchFeaturePages.height(module, width: contentWidth))
             // Lists and previews fill the chosen content budget.
             case .mixer, .calendar, .clipboard, .captures, .files, .notifications, .downloads, .camera, .scratchpad, .watch, .browser, .video:
                 contentHeight = budget
@@ -2902,7 +2969,7 @@ struct NotchGeometry: Equatable {
     }
 
     func contentSize(for size: CGSize) -> CGSize {
-        CGSize(width: max(0, size.width - NotchLayout.horizontalInset * 2),
+        CGSize(width: max(0, size.width - pageInset * 2),
                height: max(0, size.height - headerTopInset - headerChromeHeight))
     }
     var appPanelSize: CGSize { contentSize(for: expandedSize(module: .tools, panel: true)) }

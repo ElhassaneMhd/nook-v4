@@ -745,7 +745,7 @@ extension Strings {
         obStatusRecheck: "Zkontrolovat znovu",
         obStepDoneTitle: "Hotovo!",
         obStepDoneBody: "Nook se už stará o váš Mac.",
-        obDoneHint: "Hledejte černou díru na řádku nabídek, vpravo nahoře na obrazovce.",
+        obDoneHint: "Hledejte ikonu Nook na řádku nabídek, vpravo nahoře na obrazovce.",
         obWhatsNewTitle: "Novinky v této verzi",
         obWhatsNewFallback: "Tato aktualizace obsahuje nejnovější opravy a vylepšení.",
         obLanguageUpdateTitle: "Nyní i ve vašem jazyce",

@@ -741,11 +741,19 @@ enum ShortcutRecordingCaption {
 enum GlobalShortcutRole: CaseIterable, Identifiable {
     case keepAwake
     case shelf
+    case switcher
+    case switcherWindow
+    case switcherAllWindows
     case clipboard
+    case soundOutputSwitcher
+    case pastePlain
+    case finderRename
     case colorPicker
     case screenOCR
     case screenQR
     case micMute
+    case quitAll
+    case quitAllExceptFront
     case quickLauncher
     case screenshot
     case screenshotScrolling
@@ -755,7 +763,9 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
     case recentCaptures
     case screenshotClipboard
     case cameraPreview
+    case radialMenu
     case scratchpad
+    case snippetLibrary
     case commandBar
     case commandBarEmoji
     case screenRecorder
@@ -763,6 +773,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
     case displayBrightnessIncrease
     case keyboardBrightnessDecrease
     case keyboardBrightnessIncrease
+    case pointerNextDisplay
     case notch
     case halo
 
@@ -772,11 +783,19 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         switch self {
         case .keepAwake: return DefaultsKey.keepAwakeShortcut
         case .shelf: return DefaultsKey.shelfShortcut
+        case .switcher: return DefaultsKey.switcherShortcut
+        case .switcherWindow: return DefaultsKey.switcherWindowShortcut
+        case .switcherAllWindows: return DefaultsKey.switcherAllWindowsShortcut
         case .clipboard: return DefaultsKey.clipboardHistoryShortcut
+        case .soundOutputSwitcher: return DefaultsKey.soundOutputSwitcherShortcut
+        case .pastePlain: return DefaultsKey.pastePlainShortcut
+        case .finderRename: return DefaultsKey.finderRenameShortcut
         case .colorPicker: return DefaultsKey.colorPickerShortcut
         case .screenOCR: return DefaultsKey.screenOCRShortcut
         case .screenQR: return DefaultsKey.screenQRShortcut
         case .micMute: return DefaultsKey.micMuteShortcut
+        case .quitAll: return DefaultsKey.quitAppsShortcut
+        case .quitAllExceptFront: return DefaultsKey.quitAppsExceptFrontShortcut
         case .quickLauncher: return DefaultsKey.quickLauncherShortcut
         case .screenshotScrolling: return DefaultsKey.screenshotScrollingShortcut
         case .screenshot: return DefaultsKey.screenshotShortcut
@@ -786,7 +805,9 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .recentCaptures: return DefaultsKey.recentCapturesShortcut
         case .screenshotClipboard: return DefaultsKey.screenshotClipboardShortcut
         case .cameraPreview: return DefaultsKey.cameraPreviewShortcut
+        case .radialMenu: return DefaultsKey.radialMenuShortcut
         case .scratchpad: return DefaultsKey.scratchpadShortcut
+        case .snippetLibrary: return DefaultsKey.snippetLibraryShortcut
         case .commandBar: return DefaultsKey.commandBarShortcut
         case .commandBarEmoji: return DefaultsKey.commandBarEmojiShortcut
         case .screenRecorder: return DefaultsKey.recorderShortcut
@@ -794,6 +815,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .displayBrightnessIncrease: return DefaultsKey.displayBrightnessIncreaseShortcut
         case .keyboardBrightnessDecrease: return DefaultsKey.keyboardBrightnessDecreaseShortcut
         case .keyboardBrightnessIncrease: return DefaultsKey.keyboardBrightnessIncreaseShortcut
+        case .pointerNextDisplay: return DefaultsKey.pointerDisplayShortcut
         case .notch: return DefaultsKey.notchShortcut
         case .halo: return DefaultsKey.haloShortcut
         }
@@ -803,11 +825,19 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         switch self {
         case .keepAwake: return .keepAwakeDefault
         case .shelf: return .shelfDefault
+        case .switcher: return .switcherDefault
+        case .switcherWindow: return .switcherWindowDefault
+        case .switcherAllWindows: return .switcherAllWindowsDefault
         case .clipboard: return .clipboardDefault
+        case .soundOutputSwitcher: return .soundOutputSwitcherDefault
+        case .pastePlain: return .pastePlainDefault
+        case .finderRename: return .finderRenameDefault
         case .colorPicker: return .colorPickerDefault
         case .screenOCR: return .screenOCRDefault
         case .screenQR: return .screenQRDefault
         case .micMute: return .micMuteDefault
+        case .quitAll: return .quitAllDefault
+        case .quitAllExceptFront: return .quitAllExceptFrontDefault
         case .quickLauncher: return .quickLauncherDefault
         case .screenshotScrolling: return .screenshotScrollingDefault
         case .screenshot: return .screenshotDefault
@@ -817,7 +847,9 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .recentCaptures: return .recentCapturesDefault
         case .screenshotClipboard: return .screenshotClipboardDefault
         case .cameraPreview: return .cameraPreviewDefault
+        case .radialMenu: return .radialMenuDefault
         case .scratchpad: return .scratchpadDefault
+        case .snippetLibrary: return .snippetLibraryDefault
         case .commandBar: return .commandBarDefault
         case .commandBarEmoji: return .commandBarEmojiDefault
         case .screenRecorder: return .screenRecorderDefault
@@ -825,6 +857,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .displayBrightnessIncrease: return .displayBrightnessIncreaseDefault
         case .keyboardBrightnessDecrease: return .keyboardBrightnessDecreaseDefault
         case .keyboardBrightnessIncrease: return .keyboardBrightnessIncreaseDefault
+        case .pointerNextDisplay: return .pointerNextDisplayDefault
         case .notch: return .notchDefault
         case .halo: return .haloDefault
         }
@@ -836,7 +869,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
 
     static let clearedShortcutStorageValue = "none"
 
-    var supportsClearing: Bool { self == .keepAwake }
+    var supportsClearing: Bool { self == .keepAwake || self == .snippetLibrary }
 
     func assignedShortcut(storedValue: (String) -> String? = { UserDefaults.standard.string(forKey: $0) })
         -> GlobalShortcut? {
@@ -854,6 +887,14 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
     /// answers without any take-over at all, which the picker's key is not.
     var permittedSystemShortcutIDs: Set<Int32> {
         switch self {
+        case .switcher:
+            return [SwitcherNativeSymbolicHotKey.commandTab.rawValue,
+                    SwitcherNativeSymbolicHotKey.commandShiftTab.rawValue]
+        case .switcherWindow:
+            return [SwitcherNativeSymbolicHotKey.nextWindow.rawValue,
+                    SwitcherNativeSymbolicHotKey.previousWindow.rawValue]
+        case .switcherAllWindows:
+            return SwitcherNativeSymbolicHotKey.ids
         default:
             return []
         }
@@ -863,11 +904,20 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         switch self {
         case .keepAwake: return strings.keepAwakeTitle
         case .shelf: return strings.shelfName
+        case .switcher: return strings.switcherShortcutHintApps
+        case .switcherWindow: return strings.switcherShortcutHintWindows
+        case .switcherAllWindows: return FeatureStrings.switcherShortcuts(L10n.shared.language).allWindows
         case .clipboard: return FeatureStrings.clipboard(L10n.shared.language).title
+        case .soundOutputSwitcher: return strings.soundOutputSwitcherTitle
+        case .pastePlain: return strings.pastePlainName
+        case .finderRename: return FeatureStrings.finderRename(L10n.shared.language).hubTitle
         case .colorPicker: return strings.colorPickerName
         case .screenOCR: return strings.ocrName
         case .screenQR: return strings.qrScanName
         case .micMute: return strings.micMuteName
+        case .quitAll: return FeatureStrings.quickToggles(L10n.shared.language).quitAllTitle
+        case .quitAllExceptFront:
+            return FeatureStrings.quickToggles(L10n.shared.language).quitOthersTitle
         case .quickLauncher: return strings.launcherName
         case .screenshot:
             return FeatureStrings.screenshot(L10n.shared.language).pageTitle
@@ -884,7 +934,9 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .screenshotClipboard:
             return FeatureStrings.screenshot(L10n.shared.language).editClipboardImage
         case .cameraPreview: return FeatureStrings.cameraPreview(L10n.shared.language).pageTitle
+        case .radialMenu: return FeatureStrings.radialMenu(L10n.shared.language).pageTitle
         case .scratchpad: return FeatureStrings.scratchpad(L10n.shared.language).pageTitle
+        case .snippetLibrary: return FeatureStrings.snippets(L10n.shared.language).libraryTitle
         case .commandBar: return FeatureStrings.commandBar(L10n.shared.language).pageTitle
         case .commandBarEmoji: return FeatureStrings.commandBar(L10n.shared.language).sourceEmoji
         case .screenRecorder: return FeatureStrings.recorder(L10n.shared.language).pageTitle
@@ -896,6 +948,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
             return FeatureStrings.brightness(L10n.shared.language).keyboardBrightnessDecrease
         case .keyboardBrightnessIncrease:
             return FeatureStrings.brightness(L10n.shared.language).keyboardBrightnessIncrease
+        case .pointerNextDisplay: return PointerDisplayStrings.localized(L10n.shared.language).title
         case .notch: return FeatureStrings.notch(L10n.shared.language).title
         case .halo: return FeatureStrings.halo(L10n.shared.language).title
         }
@@ -906,6 +959,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
                          isOn: (String) -> Bool = { UserDefaults.standard.bool(forKey: $0) },
                          isAvailable: (AppFeature) -> Bool = { $0.isAvailable },
                          includeInactive: Bool = false,
+                         radialMenuShortcuts: () -> [GlobalShortcut] = { RadialMenuSupport.profileShortcuts() },
                          storedValue: (String) -> String? = { UserDefaults.standard.string(forKey: $0) })
         -> GlobalShortcutRole? {
         let candidates = includeInactive
@@ -913,6 +967,9 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
             : activeRoles(isOn: isOn, isAvailable: isAvailable, storedValue: storedValue)
         return candidates.first { candidate in
             guard candidate != role else { return false }
+            // The radial menu's role key only seeds the first wheel. Every
+            // wheel registers its own combination, so those are the ones taken.
+            if candidate == .radialMenu { return radialMenuShortcuts().contains(shortcut) }
             return candidate.assignedShortcut(storedValue: storedValue) == shortcut
         }
     }
@@ -925,12 +982,20 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         switch self {
         case .keepAwake: return [DefaultsKey.hotkeyEnabled]
         case .shelf: return [DefaultsKey.shelfEnabled, DefaultsKey.shelfShortcutEnabled]
+        case .switcher, .switcherWindow: return [DefaultsKey.switcherEnabled]
+        case .switcherAllWindows:
+            return [DefaultsKey.switcherEnabled, DefaultsKey.switcherAllWindowsShortcutEnabled]
         case .clipboard: return [DefaultsKey.clipboardHistoryEnabled,
                                  DefaultsKey.clipboardHistoryShortcutEnabled]
+        case .soundOutputSwitcher: return [DefaultsKey.soundOutputSwitcherEnabled]
+        case .pastePlain: return [DefaultsKey.pastePlainEnabled]
+        case .finderRename: return [DefaultsKey.finderRenameEnabled]
         case .colorPicker: return [DefaultsKey.colorPickerShortcutEnabled]
         case .screenOCR: return [DefaultsKey.screenOCRShortcutEnabled]
         case .screenQR: return [DefaultsKey.screenQRShortcutEnabled]
         case .micMute: return [DefaultsKey.micMuteShortcutEnabled]
+        case .quitAll: return [DefaultsKey.quitAppsShortcutEnabled]
+        case .quitAllExceptFront: return [DefaultsKey.quitAppsExceptFrontShortcutEnabled]
         case .quickLauncher: return [DefaultsKey.quickLauncherShortcutEnabled]
         case .screenshotScrolling: return [DefaultsKey.screenshotScrollingShortcutEnabled]
         case .screenshot: return [DefaultsKey.screenshotShortcutEnabled]
@@ -940,7 +1005,9 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .recentCaptures: return [DefaultsKey.recentCapturesShortcutEnabled]
         case .screenshotClipboard: return [DefaultsKey.screenshotClipboardShortcutEnabled]
         case .cameraPreview: return [DefaultsKey.cameraPreviewShortcutEnabled]
+        case .radialMenu: return [DefaultsKey.radialMenuEnabled]
         case .scratchpad: return [DefaultsKey.scratchpadShortcutEnabled]
+        case .snippetLibrary: return [DefaultsKey.snippetLibraryEnabled]
         case .commandBar: return [DefaultsKey.commandBarShortcutEnabled]
         case .commandBarEmoji: return [DefaultsKey.commandBarEmojiShortcutEnabled]
         case .screenRecorder: return [DefaultsKey.recorderShortcutEnabled]
@@ -948,6 +1015,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
             return [DefaultsKey.brightnessControlEnabled, DefaultsKey.displayBrightnessShortcutsEnabled]
         case .keyboardBrightnessDecrease, .keyboardBrightnessIncrease:
             return [DefaultsKey.keyboardBrightnessShortcutsEnabled]
+        case .pointerNextDisplay: return [DefaultsKey.pointerDisplayEnabled]
         case .notch: return [DefaultsKey.notchEnabled, DefaultsKey.notchShortcutEnabled]
         case .halo: return [DefaultsKey.notchEnabled, DefaultsKey.haloEnabled]
         }
@@ -960,21 +1028,29 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         switch self {
         case .keepAwake: return .keepAwake
         case .shelf: return .shelf
+        case .switcher, .switcherWindow, .switcherAllWindows: return .switcher
         case .clipboard: return .clipboardHistory
+        case .soundOutputSwitcher: return .soundOutputSwitcher
+        case .pastePlain: return .pastePlain
+        case .finderRename: return .finderRename
         case .colorPicker: return .colorPicker
         case .screenOCR, .screenQR: return .screenOCR
         case .micMute: return .micMute
+        case .quitAll, .quitAllExceptFront: return .quitApps
         case .quickLauncher: return .quickLauncher
         case .screenshot, .screenshotScrolling, .screenshotFullScreen, .screenshotLastCapture, .recentCaptures,
              .screenshotClipboard, .screenshotUpload:
             return .screenshot
         case .cameraPreview: return .cameraPreview
+        case .radialMenu: return .radialMenu
         case .scratchpad: return .scratchpad
+        case .snippetLibrary: return .textSnippets
         case .commandBar: return .commandBar
         case .commandBarEmoji: return .commandBar
         case .screenRecorder: return .screenRecorder
         case .displayBrightnessDecrease, .displayBrightnessIncrease: return .brightness
         case .keyboardBrightnessDecrease, .keyboardBrightnessIncrease: return .brightness
+        case .pointerNextDisplay: return .windowLayout
         case .notch: return .notch
         case .halo: return .notch
         }
@@ -985,7 +1061,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
     /// service and follows that feature's availability.
     var group: FeatureGroup {
         switch self {
-        case .keyboardBrightnessDecrease, .keyboardBrightnessIncrease: return .energyDisplay
+        case .keyboardBrightnessDecrease, .keyboardBrightnessIncrease: return .mouseKeyboard
         default: return feature.group
         }
     }
@@ -998,6 +1074,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
     /// promise refuses the combination instead of making it.
     var supportsTakeOver: Bool {
         switch self {
+        case .switcher, .switcherWindow, .switcherAllWindows, .radialMenu: return false
         default: return true
         }
     }
@@ -1026,7 +1103,11 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
     /// plain `FeatureRuntime.sync` of this same list.
     static var featuresToSilenceWhileRecording: [AppFeature] {
         var seen: Set<AppFeature> = []
-        return allCases.compactMap { seen.insert($0.feature).inserted ? $0.feature : nil }
+        var features = allCases.compactMap { seen.insert($0.feature).inserted ? $0.feature : nil }
+        // Window layout keeps one shortcut per action instead of a role, so it
+        // is the one holder of global keys the list above cannot reach.
+        if seen.insert(.windowLayout).inserted { features.append(.windowLayout) }
+        return features
     }
 
     /// Roles whose shortcut is live given a defaults reader, for the keyboard

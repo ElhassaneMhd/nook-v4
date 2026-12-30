@@ -5,7 +5,7 @@
 "NSAudioCaptureUsageDescription" = "O Nook usa o áudio dos apps no mixer de volume e para animar as barras de música da Dynamic Island. Você decide se quer incluir o som do Mac em gravações só de áudio ou de tela, transmiti-lo via AirPlay ou compartilhar uma gravação.";
 
 /* macOS Bluetooth permission prompt. */
-"NSBluetoothAlwaysUsageDescription" = "O Nook usa o Bluetooth apenas para ler a bateria dos periféricos conectados. Nada sai do seu Mac.";
+"NSBluetoothAlwaysUsageDescription" = "O Nook lê a bateria dos dispositivos conectados e, se você ativar, desliga o Bluetooth enquanto o Mac dorme. Nada sai do seu Mac.";
 
 /* macOS Microphone permission prompt. */
 "NSMicrophoneUsageDescription" = "O Nook usa o microfone apenas quando você o ativa para uma gravação só de áudio ou de tela. Você decide se compartilha a gravação. Ao criar um link temporário, você envia o vídeo com o áudio que escolheu manter.";

@@ -42,6 +42,67 @@ enum InstalledApps {
         let lastUsed: Date?
     }
 
+    /// Nil means cancellation. An unreadable bundle still has a finished
+    /// result, including whatever last-used date Spotlight could provide.
+    static func usage(of url: URL, cancel: CleanerSupport.ScanCancellation,
+                      lastUsedDate: (URL) -> Date? = spotlightLastUsed,
+                      visited: (() -> Void)? = nil) -> Usage? {
+        guard !cancel.isCancelled else { return nil }
+        let size = allocatedSize(of: url, cancel: cancel, visited: visited)
+        guard !cancel.isCancelled else { return nil }
+        return Usage(size: size, lastUsed: lastUsedDate(url))
+    }
+
+    /// A missing bundle finishes with an unavailable size. Only cancellation
+    /// stops the remaining apps from being measured.
+    static func measureUsage(of apps: [InstalledApp], cancel: CleanerSupport.ScanCancellation,
+                             publish: ([String: Usage]) -> Void) {
+        var batch: [String: Usage] = [:]
+        for app in apps {
+            guard let result = usage(of: app.url, cancel: cancel) else { return }
+            batch[app.id] = result
+            if batch.count == 8 {
+                publish(batch)
+                batch.removeAll(keepingCapacity: true)
+            }
+        }
+        if !batch.isEmpty { publish(batch) }
+    }
+
+    private static func spotlightLastUsed(_ url: URL) -> Date? {
+        guard let item = MDItemCreate(nil, url.path as CFString) else { return nil }
+        return MDItemCopyAttribute(item, kMDItemLastUsedDate) as? Date
+    }
+
+    private static func allocatedSize(of url: URL, cancel: CleanerSupport.ScanCancellation,
+                                      visited: (() -> Void)?) -> Int64? {
+        var info = stat()
+        guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { return nil }
+        var total = info.st_blocks * Int64(S_BLKSIZE)
+        var hardLinks = Set<UninstallerSupport.FileIdentity>()
+        var failed = false
+        guard let walker = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [],
+                                                           options: [], errorHandler: { _, _ in
+            failed = true
+            return false
+        }) else { return nil }
+        for case let item as URL in walker {
+            guard !cancel.isCancelled, lstat(item.path, &info) == 0 else { return nil }
+            let kind = info.st_mode & S_IFMT
+            // The enumerator already skips symlink targets. Calling
+            // skipDescendants here can skip the next real directory instead.
+            if kind == S_IFLNK { continue }
+            if kind == S_IFREG, info.st_nlink > 1 {
+                let identity = UninstallerSupport.FileIdentity(device: UInt64(bitPattern: Int64(info.st_dev)),
+                                                               inode: UInt64(info.st_ino))
+                if !hardLinks.insert(identity).inserted { continue }
+            }
+            total += info.st_blocks * Int64(S_BLKSIZE)
+            visited?()
+        }
+        return failed ? nil : total
+    }
+
     static func url(for bundleID: String) -> URL? {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
     }

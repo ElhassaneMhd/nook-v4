@@ -58,13 +58,17 @@ enum NotchBrowserSupport {
         guard isWeb(url), let type = mimeType?.lowercased() else { return false }
         if videoTypes.contains(type) { return true }
         return ["application/octet-stream", "binary/octet-stream"].contains(type)
-            && videoExtensions.contains(url.pathExtension.lowercased())
+            && namesVideo(url)
     }
 
+    static func namesVideo(_ url: URL) -> Bool { videoExtensions.contains(url.pathExtension.lowercased()) }
+
     private static func search(_ text: String) -> URL? {
-        var allowed = CharacterSet.alphanumerics
-        allowed.insert(charactersIn: "-._~")
+        query(text).flatMap { URL(string: "https://duckduckgo.com/?q=" + $0) }
+    }
+
+    static func query(_ text: String) -> String? {
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
         return text.addingPercentEncoding(withAllowedCharacters: allowed)
-            .flatMap { URL(string: "https://duckduckgo.com/?q=" + $0) }
     }
 }

@@ -65,9 +65,9 @@ final class AudioInputDeviceManager: ObservableObject {
     /// The microphone selector lives in the mixer panel section, so it
     /// follows the mixer's hub availability.
     func syncWithPreferences() {
-        inputPriorityIsActive = false
+        inputPriorityIsActive = AppFeature.audioPriority.isAvailable
             && UserDefaults.standard.bool(forKey: DefaultsKey.audioPriorityInputEnabled)
-        if AppFeature.mixer.isAvailable || false {
+        if AppFeature.mixer.isAvailable || AppFeature.audioPriority.isAvailable {
             start()
         } else {
             stop()

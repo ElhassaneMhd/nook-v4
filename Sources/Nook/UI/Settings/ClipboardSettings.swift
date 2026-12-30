@@ -7,8 +7,10 @@ struct ClipboardSettings: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var features = FeatureRuntime.shared
     @ObservedObject private var history = ClipboardHistoryService.shared
+    @ObservedObject private var pastePlain = PastePlainService.shared
     @ObservedObject private var permissions = Permissions.shared
     @State private var clearingIDs: [UUID: Date]?
+    @AppStorage(DefaultsKey.pastePlainEnabled) private var pastePlainEnabled = false
     @AppStorage(DefaultsKey.clipboardHistoryEnabled) private var enabled = false
     @AppStorage(DefaultsKey.clipboardHistoryLimit) private var limit = 50
     @AppStorage(DefaultsKey.clipboardHistoryRetentionDays) private var retentionDays = 0
@@ -103,6 +105,47 @@ struct ClipboardSettings: View {
                 clipboardAutoClearSection
             }
 
+            if AppFeature.finderCutPaste.isAvailable {
+                Section {
+                    Toggle(text.pasteImageAsFile, isOn: $pasteImageAsFile)
+                        .onChange(of: pasteImageAsFile) { _, _ in
+                            FinderCutPaste.shared.syncWithPreferences()
+                        }
+                    Text(text.pasteImageAsFileCaption)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if pasteImageAsFile, !permissions.accessibility {
+                        PermissionRow(kind: .accessibility)
+                    }
+                }
+            }
+
+            if AppFeature.pastePlain.isAvailable {
+                Section {
+                    Toggle(l10n.s.pastePlainName, isOn: $pastePlainEnabled)
+                        .onChange(of: pastePlainEnabled) { _, _ in
+                            PastePlainService.shared.syncWithPreferences()
+                        }
+                    Text(l10n.s.pastePlainCaption)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    ShortcutPreferenceRow(role: .pastePlain,
+                                          isEnabled: pastePlainEnabled) {
+                        PastePlainService.shared.syncWithPreferences()
+                    }
+                    if pastePlainEnabled, pastePlain.shortcutRegistrationFailed {
+                        Text(l10n.s.shortcutUnavailable)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    if pastePlainEnabled, !permissions.accessibility {
+                        PermissionRow(kind: .accessibility)
+                    }
+                } header: {
+                    Text(l10n.s.pastePlainName)
+                }
+                .settingsFormSectionAnchor(.pastePlain)
+            }
 
             if AppFeature.clipboardHistory.isAvailable {
                 clipboardStatsSection
@@ -149,7 +192,7 @@ struct ClipboardSettings: View {
                 .disabled(!enabled)
             ShortcutPreferenceRow(role: .clipboard,
                                   isEnabled: enabled && shortcutEnabled,
-                                  additionalConflict: { _ in nil }) {
+                                  additionalConflict: WindowLayoutService.shared.shortcutConflictTitle) {
                 ClipboardHistoryService.shared.syncHotkey()
             }
             if enabled, shortcutEnabled, history.shortcutRegistrationFailed {

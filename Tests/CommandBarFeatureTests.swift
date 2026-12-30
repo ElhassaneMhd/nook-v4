@@ -180,6 +180,28 @@ enum CommandBarFeatureTests {
 
     private static func checkConfirmationKeys(_ suite: TestSuite) {
         // The uninstaller fixture already extracts CommandBarService.Mode.
+        typealias Mode = UninstallerFlowTests.Mode
+        let ids = ["action.power.restart", "action.power.shutDown", "action.power.logOut",
+                   "action.clipboardClearRecent", "action.emptyTrash", "quit.example", "kill.42"]
+        let prompts = ids.map { Mode.confirm(entryID: $0) }
+            + [.uninstallReview(entryID: "app"), .uninstallHomebrewConfirm(entryID: "app")]
+        for mode in prompts {
+            for key in [kVK_Return, kVK_ANSI_KeypadEnter] {
+                suite.expect(mode.consumesRepeatedReturn(key, isRepeat: true)
+                             && !mode.consumesRepeatedReturn(key, isRepeat: false),
+                             "\(mode) requires a fresh press of key \(key)")
+            }
+            for key in [kVK_Escape, kVK_UpArrow, kVK_DownArrow, kVK_Tab, kVK_ANSI_A] {
+                suite.expect(!mode.consumesRepeatedReturn(key, isRepeat: true),
+                             "\(mode) leaves key \(key) to its normal handler")
+            }
+        }
+        for mode in [Mode.search, .argument(entryID: "volume"), .actions(entryID: "app"),
+                     .naming(entryID: "app"), .capturingShortcut(entryID: "app")] {
+            suite.expect(!mode.consumesRepeatedReturn(kVK_Return, isRepeat: true)
+                         && !mode.consumesRepeatedReturn(kVK_ANSI_KeypadEnter, isRepeat: true),
+                         "the confirmation guard does not intercept Return in \(mode)")
+        }
     }
 
     static func run(_ suite: TestSuite) {
@@ -206,10 +228,25 @@ enum CommandBarFeatureTests {
         for language in AppLanguage.allCases {
             let strings = Strings.localized(language)
             let hub = FeatureStrings.hub(language)
+            for (feature, expected) in [
+                (AppFeature.mouseButtonShortcuts, FeatureStrings.mouseButtons(language).pageTitle),
+                (.textSnippets, FeatureStrings.snippets(language).pageTitle),
+                (.windowLayout, FeatureStrings.windowLayout(language).title),
+                (.notch, FeatureStrings.notch(language).title),
+            ] {
+                suite.expect(feature.hubTitle(strings, hub: hub, language: language) == expected,
+                             "feature names honor explicit \(language) rather than the global interface language")
+            }
         }
         for language in AppLanguage.allCases {
             CatalogBuildHost.L10n.shared.language = language
             CatalogBuildHost.builtLanguages = []
+            let rows = CatalogBuildHost.build(automationDenied: false)
+            suite.expect(CatalogBuildHost.builtLanguages == (language == .enUS ? [.enUS] : [language, .enUS]),
+                         "the catalog indexes English alongside \(language) without rebuilding English twice")
+            suite.expect(rows.count == 1 && rows[0].title == FeatureStrings.quickToggles(language).ejectTitle
+                         && CommandBarSearch.matches(title: rows[0].title, keywords: rows[0].keywords, query: "eject"),
+                         "the production catalog builder retains one localized English-searchable command")
         }
         let englishBar = FeatureStrings.commandBar(.enUS)
         let englishToggles = FeatureStrings.quickToggles(.enUS)
@@ -568,6 +605,11 @@ enum CommandBarFeatureTests {
 
         // MARK: Command bar, what the person controls
 
+        suite.expect(CommandBarSource.allCases.map(\.rawValue) == [
+            "actions", "apps", "menus", "windows", "quitApps", "uninstallApps", "settingsPages",
+            "macSettings", "snippets", "clipboard", "emoji", "folders", "answers", "calculator",
+            "selection", "links", "files", "killProcess",
+        ], "source ids are stable (they persist inside the disabled list)")
         // The four rows that open another category are built as the app's
         // own actions, but they carry that category's prefix, so a filter on
         // the prefix alone drops them: the same rows turn up in the empty bar
@@ -586,6 +628,16 @@ enum CommandBarFeatureTests {
             CommandBarPreferences.killProcessBrowserRowID,
             "uninstall.browse", "uninstall.finder",
         ]
+        suite.expect(CommandBarPreferences.actionBrowseRowIDs == actionBrowseIDs
+                && actionEntriesCode.contains("id: \"uninstall.browse\"")
+                && actionEntriesCode.contains("id: \"uninstall.finder\"")
+                && actionEntriesCode.contains("id: CommandBarPreferences.emojiBrowserRowID")
+                && actionEntriesCode.contains("id: CommandBarPreferences.killProcessBrowserRowID"),
+               "the app's own actions build all four rows that open another category, and the actions list names every one of them")
+        suite.expect(Set(actionBrowseIDs.map(CommandBarPreferences.source(ofRowID:)))
+                    == [.uninstallApps, .emoji, .killProcess]
+                && actionBrowseIDs.allSatisfy(CommandBarPreferences.isActionRow),
+               "a row is filed under the category it opens, so the actions list has to admit a navigation row by name and not by prefix")
         suite.expect(CommandBarPreferences.isActionRow("action.cleaner")
                 && !CommandBarPreferences.isActionRow("app.Safari")
                 && !CommandBarPreferences.isActionRow("settings.appearance")
@@ -597,7 +649,25 @@ enum CommandBarFeatureTests {
         // list has to drop it with them, or the one surface that still offers
         // it is the one that can run it.
         let emojiSwitchedOff = CommandBarPreferences.disabledSources(from: "emoji")
+        suite.expect(!CommandBarPreferences.isActionRow(
+                    CommandBarPreferences.emojiBrowserRowID, disabled: emojiSwitchedOff)
+                && CommandBarPreferences.isActionRow(
+                    CommandBarPreferences.emojiBrowserRowID, disabled: []),
+               "the row that opens the emoji browser leaves the actions list while emoji is switched off, and returns when it is switched back on")
         let killSwitchedOff = CommandBarPreferences.disabledSources(from: "killProcess")
+        suite.expect(!CommandBarPreferences.isActionRow(
+                    CommandBarPreferences.killProcessBrowserRowID, disabled: killSwitchedOff)
+                && CommandBarPreferences.isActionRow("action.cleaner", disabled: killSwitchedOff),
+               "the row that opens the kill process browser leaves the actions list while that source is switched off, and an action of the app's own cannot be switched off")
+        suite.expect(actionBrowseIDs.allSatisfy {
+            CommandBarPreferences.isActionRow($0, disabled: emojiSwitchedOff)
+                || CommandBarPreferences.isActionRow($0, disabled: killSwitchedOff)
+        } && !actionBrowseIDs.contains {
+            CommandBarPreferences.isActionRow(
+                $0, disabled: CommandBarPreferences.disabledSources(
+                    from: "uninstallApps,emoji,killProcess"))
+        },
+               "a navigation row whose destination is still on stays in the actions list, and a category whose navigation rows are all switched off is left with nothing to show")
         // The rule above only reaches the bar if the Actions list and its chip
         // both ask it with the sources the person switched off. Each body ends
         // at the next declaration, so a renamed or moved site fails here
@@ -1067,6 +1137,8 @@ enum CommandBarFeatureTests {
                 && CommandBarPreferences.rankBias(for: .apps)
                     > CommandBarPreferences.rankBias(for: .actions),
                "apps lead commands, while a file needs a plainly better match")
+        suite.expect(CommandBarPreferences.rankBias(for: .uninstallApps) == 0,
+               "uninstall browse entries have no source ranking boost")
 
         // MARK: Command Bar ASCII layout switch
 
@@ -1082,6 +1154,8 @@ enum CommandBarFeatureTests {
         suite.expect(InputSourceSelection.asciiLayoutID(currentID: pinyinSourceID, snapshots: [latinSource, pinyinSource])
                 == latinSourceID,
                "an input method borrows the enabled ASCII layout")
+        suite.expect(InputSourceSelection.asciiLayoutID(currentID: latinSourceID, snapshots: [latinSource, russianSource]) == nil,
+               "a bar opened on an ASCII layout switches nothing and restores nothing")
         suite.expect(InputSourceSelection.asciiLayoutID(currentID: russianSourceID, snapshots: [russianSource]) == nil,
                "with no ASCII layout enabled there is nothing to borrow")
         suite.expect(InputSourceSelection.asciiLayoutID(currentID: nil, snapshots: [russianSource, latinSource]) == latinSourceID,
@@ -1105,8 +1179,18 @@ enum CommandBarFeatureTests {
                "the bar borrows the ASCII layout through the shared TIS selection")
         suite.expect(commandBarServiceSource.contains("restoreSuspendedInputSource"),
                "closing the bar gives the suspended input source back")
+        suite.expect(commandBarServiceSource.range(
+                of: #"AppFeature\.uninstaller\.isAvailable,\s*UninstallerSupport\.selection\(for:\s*app\.url\) != nil"#,
+                options: .regularExpression) != nil,
+               "the uninstall row is offered only for an app the uninstaller will take")
         let appDelegateSource = (try? String(
             contentsOfFile: "Sources/Nook/App/AppDelegate.swift", encoding: .utf8)) ?? ""
+        suite.expect(commandBarServiceSource.contains("appDelegate()?.openUninstaller(for: url)")
+                && appDelegateSource.contains("uninstaller.select(appURL: appURL, trashMove: trashMove) || (trashMove == nil && uninstaller.isRemoving)"),
+               "the uninstall row still opens the page on a removal already running")
+        suite.expect(commandBarServiceSource.contains("UninstallerSupport.acceptedApplicationIDs(apps)")
+                && commandBarServiceSource.contains("uninstallable: uninstallableAppIDs"),
+               "the uninstall browse lists only the apps the background scan saw the uninstaller accept")
         suite.expect(commandBarServiceSource.range(
                 of: #"installedApplications\(\s*includeSystemApplications: true,\s*includeBundledApplications: true,"#,
                 options: .regularExpression) != nil,
@@ -1114,6 +1198,9 @@ enum CommandBarFeatureTests {
         let uninstallCatalogSource = (try? String(
             contentsOfFile: "Sources/Nook/Services/CommandBar/CommandBarCatalog.swift",
             encoding: .utf8)) ?? ""
+        suite.expect(uninstallCatalogSource.contains("uninstallable.contains($0.id)")
+                && uninstallCatalogSource.contains("UninstallerSupport.selection(for: url) != nil"),
+               "the uninstall browse and the Finder selection row offer only apps the uninstaller will take")
         let asciiSettingsSource = (try? String(
             contentsOfFile: "Sources/Nook/UI/Settings/CommandBarSettings.swift",
             encoding: .utf8)) ?? ""
@@ -1129,6 +1216,8 @@ enum CommandBarFeatureTests {
         let superKeySource = (try? String(
             contentsOfFile: "Sources/Nook/Services/SuperKey/SuperKeyService.swift",
             encoding: .utf8)) ?? ""
+        suite.expect(superKeySource.contains("InputSourceSelection.selectableInputSources()"),
+               "the Super key cycle shares the TIS plumbing instead of its own copy")
 
         // MARK: The Mac's own Settings panes
         let openablePane: [String: Any] = [
@@ -1227,6 +1316,16 @@ enum CommandBarFeatureTests {
                "names survive the round trip")
         suite.expect(CommandBarPreferences.decodeAliases("not json").isEmpty,
                "a corrupt name list decodes as none")
+        suite.expect(CommandBarPreferences.acceptsAlias(rowID: "app.x")
+                && !CommandBarPreferences.acceptsAlias(rowID: "menu.1.Bold")
+                && !CommandBarPreferences.acceptsAlias(rowID: "window.4")
+                && !CommandBarPreferences.acceptsAlias(rowID: "clipboard.abc")
+                && !CommandBarPreferences.acceptsAlias(rowID: "uninstall.x"),
+               "only rows that are the same thing tomorrow can be named")
+        suite.expect(!CommandBarPreferences.acceptsPin(rowID: "uninstall.x")
+                && !CommandBarPreferences.acceptsPin(rowID: "menu.1.Bold")
+                && CommandBarPreferences.acceptsPin(rowID: "app.x"),
+               "an uninstall row is offered fresh each time, so it cannot be pinned")
 
         var barPins = CommandBarPreferences.togglingPin("action.screenshot", in: [])
         barPins = CommandBarPreferences.togglingPin("app.chat", in: barPins)
@@ -3332,8 +3431,14 @@ enum CommandBarTerminationContract {
         }
     }
     enum Finder {
+        static var io = FinderNewFileIO()
         static var closing = false
+        static func beginTermination() -> Bool {
+            closing = true
+            return !io.isIdle
+        }
         static func finishPendingIOBeforeTermination(_ completion: @escaping () -> Void) {
+            io.whenIdle(completion)
         }
         static func cancelTermination() { closing = false }
     }
@@ -3345,6 +3450,7 @@ enum CommandBarTerminationContract {
         var videoQuitDeadline: SuspendingClock.Instant?
         var closing = false
         var stopRequests = 0
+        var onFinish: (() -> Void)?
 
         func shouldCancelTerminationForVideo() -> Bool {
             RecorderSupport.shouldCancelVideoQuit(isFinishing: phase == .finishingVideo || phase == .finishing,
@@ -3361,10 +3467,15 @@ enum CommandBarTerminationContract {
             return phase == .finishing
         }
         func finishAudioBeforeTermination(_ completion: @escaping () -> Void) {
+            if phase == .finishing { onFinish = completion }
+            else { completion() }
         }
         func cancelTermination() { closing = false }
         func finish() {
             phase = .idle
+            let completion = onFinish
+            onFinish = nil
+            completion?()
         }
     }
     final class Runtime {
@@ -3376,6 +3487,7 @@ enum CommandBarTerminationContract {
         func cancelRelaunch() { relaunchRequested = false }
         func prepareRelaunchIfRequested() -> Bool {
             preparationCount += 1
+            idleAtPreparation = Finder.io.isIdle
             return relaunchAllowed
         }
     }
@@ -3416,6 +3528,7 @@ enum CommandBarTerminationContract {
     static func run(_ suite: TestSuite) {
         func reset(borrowed: Bool) -> (Host, Application) {
             Recorder.shared = Recorder()
+            Finder.io = FinderNewFileIO()
             Finder.closing = false
             Runtime.shared = Runtime()
             Bar.instance = nil
@@ -3431,6 +3544,10 @@ enum CommandBarTerminationContract {
             while app.replies.isEmpty && ProcessInfo.processInfo.systemUptime < deadline {
                 _ = RunLoop.current.run(mode: mode, before: Date(timeIntervalSinceNow: 0.005))
             }
+        }
+        defer {
+            Bar.instance = nil
+            CommandBarInputSourceContract.reset(notices: false)
         }
         let (idle, idleApp) = reset(borrowed: false)
         suite.expect(idle.applicationShouldTerminate(idleApp) == .terminateNow
@@ -3450,6 +3567,12 @@ enum CommandBarTerminationContract {
         suite.expect(host.applicationShouldTerminate(app) == .terminateLater,
                      "a repeated quit waits for the same pending restoration")
         awaitReply(app)
+        suite.expect(app.replies == [true] && app.sourceAtReply == ["original"]
+                     && CommandBarInputSourceContract.Sources.selected == ["original"],
+                     "the next run-loop turn restores once before sending the single quit reply")
+        suite.expect(!host.terminationPreparationPending
+                     && CommandBarInputSourceContract.InputSourceBorrow.restoreTo == nil,
+                     "completed termination preparation releases its pending state")
         suite.expect(Bar.instance == nil && CommandBarInputSourceContract.Island.instance == nil,
                      "quit restores a borrowed layout without loading the bar or the island")
         let (restoredHost, restoredApp) = reset(borrowed: true)
@@ -3458,10 +3581,17 @@ enum CommandBarTerminationContract {
         suite.expect(restoredHost.applicationShouldTerminate(restoredApp) == .terminateLater,
                      "a repeated quit cannot bypass an already queued reply after another path restored")
         awaitReply(restoredApp)
+        suite.expect(restoredApp.replies == [true]
+                     && CommandBarInputSourceContract.Sources.selected == ["original"],
+                     "an earlier successful restoration is not selected again before the pending reply")
         let (refusedHost, refusedApp) = reset(borrowed: true)
         CommandBarInputSourceContract.Sources.acceptsSelection = false
         _ = refusedHost.applicationShouldTerminate(refusedApp)
         awaitReply(refusedApp)
+        suite.expect(refusedApp.replies == [true]
+                     && CommandBarInputSourceContract.InputSourceBorrow.restoreTo == "original"
+                     && !refusedHost.terminationPreparationPending,
+                     "an unavailable original layout cannot strand termination waiting for a reply")
 
         // AppKit's terminate-later loop can be nested inside a main-queue
         // callback. That queue cannot drain another block until the modal
@@ -3483,6 +3613,8 @@ enum CommandBarTerminationContract {
         while !modalLoopFinished && ProcessInfo.processInfo.systemUptime < modalDeadline {
             _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.005))
         }
+        suite.expect(modalLoopFinished && repliedInsideModalLoop,
+                     "restoration and reply finish inside a modal loop nested in the main queue")
         // A regression may only deliver after leaving the modal mode; drain
         // that reply before fixture cleanup while retaining the failed verdict.
         awaitReply(modalApp)
@@ -3491,13 +3623,32 @@ enum CommandBarTerminationContract {
         // nested modal loop. The restart helper must not start until I/O and
         // its main-thread completion (including follow-on cleanup) finish.
         let (finderHost, finderApp) = reset(borrowed: true)
+        let io = Finder.io
         let release = DispatchSemaphore(value: 0)
         let started = DispatchSemaphore(value: 0)
         let wrote = DispatchSemaphore(value: 0)
         let cleaned = DispatchSemaphore(value: 0)
         var committed = false
+        io.enqueue({
+            started.signal()
+            _ = release.wait(timeout: .now() + 5)
+            if io.checkOnMain({ Thread.isMainThread && Finder.closing }) {
+                wrote.signal()
+                return true
+            }
+            return false
+        }, completion: { result in
+            committed = result && Thread.isMainThread
+            io.enqueue { cleaned.signal() }
+        })
+        suite.expect(started.wait(timeout: .now() + 2) == .success,
+                     "Finder termination fixture has an accepted operation")
         var finderLoopFinished = false
         DispatchQueue.main.async {
+            suite.expect(finderHost.applicationShouldTerminate(finderApp) == .terminateLater
+                         && Finder.closing && finderApp.replies.isEmpty
+                         && Runtime.shared.preparationCount == 0,
+                         "quit closes admission but does not reply or start the relaunch helper before I/O")
             suite.expect(finderHost.applicationShouldTerminate(finderApp) == .terminateLater,
                          "repeated termination shares the pending Finder barrier")
             release.signal()
@@ -3508,6 +3659,13 @@ enum CommandBarTerminationContract {
         while !finderLoopFinished && ProcessInfo.processInfo.systemUptime < finderDeadline {
             _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.005))
         }
+        suite.expect(finderLoopFinished && finderApp.replies == [true]
+                     && wrote.wait(timeout: .now()) == .success && committed
+                     && cleaned.wait(timeout: .now()) == .success,
+                     "Finder preflight, I/O, main completion and cleanup drain in the nested modal loop")
+        suite.expect(Runtime.shared.preparationCount == 1 && Runtime.shared.idleAtPreparation
+                     && finderApp.sourceAtReply == ["original"],
+                     "the relaunch helper is prepared once after Finder I/O and input source restoration")
         awaitReply(finderApp)
 
         for phase in [Recorder.Phase.recording, .finishing] {
@@ -3522,10 +3680,15 @@ enum CommandBarTerminationContract {
                          "the relaunch and quit reply wait for finalization without a second Stop")
             Recorder.shared.finish()
             awaitReply(audioApp, mode: .modalPanel)
+            suite.expect(audioApp.replies == [true] && Runtime.shared.preparationCount == 1
+                         && !audioHost.terminationPreparationPending
+                         && Bar.instance == nil && CommandBarInputSourceContract.Island.instance == nil,
+                         "finalized audio releases exactly one deferred AppKit reply")
         }
 
         let (both, bothApp) = reset(borrowed: true)
         let releaseFinder = DispatchSemaphore(value: 0)
+        Finder.io.enqueue { _ = releaseFinder.wait(timeout: .now() + 4) }
         Recorder.shared.phase = .finishing
         Runtime.shared.relaunchAllowed = false
         suite.expect(both.applicationShouldTerminate(bothApp) == .terminateLater, "quit waits for both active services")
@@ -3535,6 +3698,10 @@ enum CommandBarTerminationContract {
                      "finished audio cannot release a quit while Finder still has pending I/O")
         releaseFinder.signal()
         awaitReply(bothApp, mode: .modalPanel)
+        suite.expect(bothApp.replies == [false] && bothApp.sourceAtReply == ["original"]
+                     && !Finder.closing && !Recorder.shared.closing && !both.terminationPreparationPending
+                     && Bar.instance == nil && CommandBarInputSourceContract.Island.instance == nil,
+                     "refusing relaunch after both barriers restores input and reopens both services")
 
         let (failedHost, failedApp) = reset(borrowed: false)
         Runtime.shared.relaunchAllowed = false
@@ -3545,6 +3712,9 @@ enum CommandBarTerminationContract {
         Runtime.shared.relaunchAllowed = false
         _ = failedAsyncHost.applicationShouldTerminate(failedAsyncApp)
         awaitReply(failedAsyncApp)
+        suite.expect(failedAsyncApp.replies == [false] && !Finder.closing && !Recorder.shared.closing
+                     && !failedAsyncHost.terminationPreparationPending,
+                     "a failed restart helper also cancels deferred quit and reopens admission")
 
         typealias Spawn = RelaunchFixture.DetachedProcess
         Spawn.attempts = 0
@@ -3640,6 +3810,9 @@ enum CommandBarKillProcessOrderContract {
         let memoryBytes: Double
     }
     enum Catalog {
+        static func killProcessEntries(_ processes: [Entry], killStrings: KillProcessFeatureStrings) -> [String] {
+            processes.map(\.name)
+        }
     }
     final class Processes {
         typealias KillProcessEntry = Entry
@@ -3660,6 +3833,7 @@ enum CommandBarKillProcessOrderContract {
         var presentationLifecycle = Lifecycle()
         var presentationID = UUID()
         var isVisible = true
+        func indexEntries() {}
         func refreshResults() {}
     }
     static func run(_ suite: TestSuite) {
@@ -3672,6 +3846,10 @@ enum CommandBarKillProcessOrderContract {
                                             (.name, true, ["Browser", "Mail", "Xcode"])] {
             processes.sortBy = sort
             processes.sortAscending = ascending
+            let service = Service()
+            service.loadKillProcessEntries(for: service.presentationID)
+            suite.expect(service.killProcessEntries == expected,
+                         "the Command Bar lists processes in the Kill Process page's \(sort) order, found \(service.killProcessEntries)")
         }
     }
 }
@@ -3687,6 +3865,12 @@ enum CommandBarDropletContract {
                 .components(separatedBy: "\n")
                 .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
                 .joined(separator: "\n")
+        }
+        func body(_ source: String, _ signature: String) -> String {
+            let parts = source.components(separatedBy: signature)
+            guard parts.count > 1 else { return "" }
+            return parts[1].components(separatedBy: "\n    func ").first?
+                .components(separatedBy: "\n    private func ").first ?? ""
         }
         let droplet = code("Sources/Nook/UI/CommandBar/CommandBarDroplet.swift")
         let view = code("Sources/Nook/UI/CommandBar/CommandBarView.swift")
@@ -3712,8 +3896,26 @@ enum CommandBarDropletContract {
         suite.expect(revealed.contains("panel.makeKey()") && revealed.contains("self.focusField(in: panel)"),
                      "the bar takes the keyboard again once the drop shows it, as the window bar does")
 
+        let hurry = body(droplet, "func hurry() {")
+        suite.expect(hurry.contains("guard falling, let fall, let reveal else { return }")
+                     && hurry.contains("generation += 1") && hurry.contains("stage.removeAnimation(forKey: \"reveal\")")
+                     && hurry.contains("fall.motion.remainder(from:") && hurry.contains("reveal(length)")
+                     && hurry.contains("fadeOut(current, duration: length)") && hurry.contains("CATransaction.flush()")
+                     && hurry.contains("mascot.root.opacity = 0"),
+                     "typing as the drop falls shows the bar at once and plays the rest of the fall under it")
 
+        let retract = body(droplet, "func retract(from bar: CGRect, look: NotchMascotLook, mood: NotchMascotMood) {")
+        let rewindCall = retract.range(of: "if falling, !Self.reducesMotion, rewind(homecoming: mood) { return }")
+        let cancelCall = retract.range(of: "cancel()")
+        suite.expect(rewindCall != nil && cancelCall != nil && rewindCall!.lowerBound < cancelCall!.lowerBound,
+                     "closing a drop that still falls rewinds it before anything cancels it")
 
+        let rewind = body(droplet, "private func rewind(homecoming mood: NotchMascotMood) -> Bool {")
+        suite.expect(rewind.contains("generation += 1") && rewind.contains("stage.removeAnimation(forKey: \"reveal\")")
+                     && rewind.contains("fall.motion.rewound(from:")
+                     && rewind.contains("self.panel?.orderOut(nil)")
+                     && rewind.contains("NotchService.shared.setMascotInBar(false, homecoming: mood)"),
+                     "a rewound drop never shows the bar, rises as motion of its own and brings the companion home")
         // Played backward through the layer's clock, Core Animation drops the
         // fill before the first frame and the bar's shape flashes. The way
         // back is a motion of its own instead.
