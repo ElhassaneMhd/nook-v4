@@ -35,7 +35,7 @@ struct NotchFeaturePageView: View {
                                      count: NotchFeaturePages.columns(width: size.width)),
                       spacing: NotchFeaturePages.rowSpacing) {
                 ForEach(NotchFeaturePages.features(page), id: \.self) { feature in
-                    NotchFeatureRow(feature: feature, accent: accent,
+                    NotchFeatureRow(feature: feature, isOn: NotchFeaturePages.isOn(feature), accent: accent,
                                  missing: NotchFeaturePages.missing(feature, accessibility: permissions.accessibility,
                                                             screenRecording: permissions.screenRecording))
                 }
@@ -47,6 +47,9 @@ struct NotchFeaturePageView: View {
 
 private struct NotchFeatureRow: View {
     let feature: AppFeature
+    /// Handed in, so a change redraws the row. Looked up in here, SwiftUI saw
+    /// the same row as before and left the switch as it was.
+    let isOn: Bool
     let accent: Color
     let missing: AppPermission?
     @ObservedObject private var l10n = L10n.shared
@@ -54,7 +57,6 @@ private struct NotchFeatureRow: View {
 
     private var title: String { feature.hubTitle(l10n.s, hub: FeatureStrings.hub(l10n.language)) }
     private var caption: String { feature.hubDescription(FeatureStrings.hub(l10n.language)) }
-    private var isOn: Bool { NotchFeaturePages.isOn(feature) }
 
     var body: some View {
         HStack(spacing: 11) {

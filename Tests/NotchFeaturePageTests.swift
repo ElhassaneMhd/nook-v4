@@ -38,6 +38,11 @@ enum NotchFeaturePageTests {
         suite.expect(NotchFeaturePages.missing(.middleClick, accessibility: false, screenRecording: false, in: defaults) == nil,
                      "a feature that is off asks for nothing")
 
+        // The click itself is checked by `Nook --rooms-pictures` in a development build.
+        let rowSource = (try? String(contentsOfFile: "Sources/Nook/UI/Notch/NotchFeaturePageView.swift", encoding: .utf8)) ?? ""
+        suite.expect(rowSource.contains("NotchFeatureRow(feature: feature, isOn: NotchFeaturePages.isOn(feature),")
+                     && !rowSource.contains("var isOn: Bool { NotchFeaturePages"),
+                     "a row is handed its state, so its switch redraws when a click changes it")
         suite.expect(NotchFeaturePages.columns(width: 700) == 2 && NotchFeaturePages.columns(width: 420) == 1, "narrow pages use one column")
         suite.expect(NotchFeaturePages.height(.dock, width: 700) == NotchFeaturePages.rowHeight
                      && NotchFeaturePages.height(.mouse, width: 420) > NotchFeaturePages.height(.mouse, width: 700),

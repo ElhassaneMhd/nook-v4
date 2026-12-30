@@ -34,6 +34,9 @@ All notable changes to this project are documented here. The format follows
 - The cleaner asks before it empties the Trash, which cannot be undone.
 - The round buttons beside the island are off until you add them in Island settings. Buttons you arranged yourself stay.
 
+### Fixed
+- The switches on the island's feature pages show a change at once. A click turned the tool on, but the switch stayed drawn as off.
+
 ## [4.0.0] - 2026-12-23
 
 ### Summary

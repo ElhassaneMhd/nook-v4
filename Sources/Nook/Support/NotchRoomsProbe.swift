@@ -39,6 +39,21 @@ enum NotchRoomsProbe {
             let left = service.openRoom == .keep && !service.showingSections
             service.open(room: .play)
             guard left, service.selected == .video else { print("ROOMS FAILED: the tab lost its page"); exit(1) }
+            // A click must turn a tool on and show it: the switch once stayed
+            // drawn as off while the tool was already on.
+            if !AppFeature.wallpaper.isAvailable {
+                service.open(.upkeep, takeFocus: false)
+                hide()
+                try? await Task.sleep(for: .milliseconds(1300))
+                let before = switchPicture()
+                clickWallpaperSwitch()
+                try? await Task.sleep(for: .milliseconds(900))
+                let turnedOn = AppFeature.wallpaper.isAvailable, redrawn = before != nil && switchPicture() != before
+                save(to: folder + "/clicked.png")
+                FeatureRuntime.shared.setAvailable([.wallpaper], false)
+                guard turnedOn, redrawn else { print("CLICK FAILED: on \(turnedOn), drawn \(redrawn)"); exit(1) }
+                print("CLICK OK")
+            }
             // The page each tool opens in Settings, for the ones turned on.
             let settings = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 960, height: 680), styleMask: [.titled],
                                     backing: .buffered, defer: false)
@@ -74,6 +89,37 @@ enum NotchRoomsProbe {
         }
         app.run()
         exit(1)
+    }
+
+    @MainActor private static var island: NSWindow? {
+        NSApp.windows.compactMap { $0 as? NotchPanel }.max { $0.frame.width < $1.frame.width }
+    }
+
+    /// Where the Wallpaper switch sits on the spacious Upkeep page.
+    private static func wallpaperSwitch(in view: NSView) -> CGRect {
+        CGRect(x: view.bounds.midX - 45, y: 276, width: 34, height: 24)
+    }
+
+    @MainActor private static func switchPicture() -> Data? {
+        guard let view = island?.contentView,
+              let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+        view.cacheDisplay(in: view.bounds, to: picture)
+        let scale = CGFloat(picture.pixelsWide) / view.bounds.width, area = wallpaperSwitch(in: view)
+        return picture.cgImage?.cropping(to: area.applying(CGAffineTransform(scaleX: scale, y: scale)))
+            .flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
+    }
+
+    @MainActor private static func clickWallpaperSwitch() {
+        guard let window = island, let view = window.contentView else { return }
+        let area = wallpaperSwitch(in: view)
+        let point = CGPoint(x: area.midX, y: view.bounds.height - area.midY)
+        func event(_ type: NSEvent.EventType) -> NSEvent? {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+        }
+        guard let down = event(.leftMouseDown), let up = event(.leftMouseUp) else { return }
+        NSApp.postEvent(up, atStart: false)
+        window.sendEvent(down)
     }
 
     @MainActor private static func hide() {
