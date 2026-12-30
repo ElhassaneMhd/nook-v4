@@ -31,8 +31,8 @@ Keep that identity across rebuilds: ad-hoc signatures change with the binary and
 can invalidate macOS permission grants. Check the build output for signing
 failures. For stale grants, see [troubleshooting](docs/TROUBLESHOOTING.md#resetting-permissions).
 
-Official releases use Developer ID signing and notarization through the protected
-release workflow. Local signing does not produce an official release.
+Official releases use Developer ID signing and notarization. Local signing does
+not produce an official release.
 
 ## Scope and implementation
 
@@ -107,12 +107,15 @@ Publication requires an explicit release decision, including beta or stable.
 
 Before sending a version tag, validate the final commit on `main`, confirm its
 verified signature, and match `Resources/Info.plist` and the release notes to the
-chosen version. Use a signed tag such as `vX.Y.Z-beta.N` or `vX.Y.Z`.
-Sending the tag starts [the release workflow](.github/workflows/release.yml).
+chosen version. Set the release date in `CHANGELOG.md`. Use a tag such as
+`vX.Y.Z-beta.N` or `vX.Y.Z`.
 
-The protected `release-signing` environment holds the signing and notarization
-credentials. The workflow builds, signs and notarizes the app and DMG, then
-publishes an immutable release. Confirm publication succeeded; a pushed tag alone
-is not a published version. Beta releases remain prereleases and do not replace
-the latest stable release or its Homebrew cask. Do not move published tags or
-replace published artifacts.
+`Tools/release.sh` builds, signs and notarizes the app and its disk image, checks
+them the way another Mac would and prints the checksum. It needs a Developer ID
+Application certificate in the keychain and the notarization key in the
+environment, as `Tools/notarize.sh` describes. It publishes nothing: attach the
+disk image from `dist` to a GitHub release by hand.
+
+The license asks for the source of every version people can download, so the tag
+must be readable by anyone who can get the app. Do not move published tags or
+replace published disk images.

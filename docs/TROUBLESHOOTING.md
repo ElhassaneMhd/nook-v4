@@ -6,12 +6,12 @@ The permission and uninstall commands below all point at Nook's bundle identifie
 
 ## The app will not open
 
-Official Nook builds are signed with an Apple Developer ID and notarized, so they open with no security warning.
+A copy that Apple has checked opens with no security warning. macOS stops any other copy on its first launch. Open it only if you built it yourself or trust where it came from.
 
-If you built the app yourself or grabbed an unofficial copy, macOS Gatekeeper may stop it on the first launch. To open it anyway, do one of these.
+1. Open Nook once, and close the warning.
+2. Open System Settings, Privacy and Security, find the note about Nook being blocked, and click Open Anyway.
 
-1. Right click, or Control click, Nook in Applications, choose Open, and confirm.
-2. Or open System Settings, Privacy and Security, find the note about Nook being blocked, and click Open Anyway.
+On macOS 14 you can also Control click Nook in Applications, choose Open, and confirm.
 
 Nook lives in the menu bar, so once it starts, look for its icon up there rather than in the Dock.
 
