@@ -32,6 +32,9 @@ if CommandLine.arguments.contains("--uninstall") {
 // commands above come first, so `--selftest` beside a probe mode runs the
 // selftest, not the probe.
 if CommandLine.arguments.contains(UpkeepRemovalProbe.flag) { UpkeepRemovalProbe.runAndExit() }
+if let index = CommandLine.arguments.firstIndex(of: SitePicturesProbe.flag), CommandLine.arguments.indices.contains(index + 2) {
+    SitePicturesProbe.runAndExit(folder: CommandLine.arguments[index + 1], samples: CommandLine.arguments[index + 2])
+}
 if let index = CommandLine.arguments.firstIndex(of: NotchRoomsProbe.flag), CommandLine.arguments.indices.contains(index + 1) {
     NotchRoomsProbe.runAndExit(folder: CommandLine.arguments[index + 1])
 }

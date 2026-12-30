@@ -444,3 +444,10 @@ final class Permissions: ObservableObject {
         }
     }
 }
+
+#if NOOK_DEVELOPMENT
+extension Permissions {
+    /// Lets a picture show the sample calendar without asking for the real one.
+    func showSampleCalendar() { calendarAccess = .fullAccess }
+}
+#endif
