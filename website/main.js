@@ -13,7 +13,7 @@ const glow = document.querySelector('.glow');
 const tabs = document.querySelector('.tabs');
 const bar = document.querySelector('.bar');
 const hero = document.querySelector('.hero');
-const plain = matchMedia('(max-width: 760px), (max-height: 520px), (prefers-reduced-motion: reduce)');
+const plain = matchMedia('(max-width: 760px), (max-height: 580px), (prefers-reduced-motion: reduce)');
 
 const PAGE = 860;            // the island picture's width, in points
 const BODY = 832;            // the island itself, without the small curves
