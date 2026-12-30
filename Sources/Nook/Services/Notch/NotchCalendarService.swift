@@ -245,3 +245,10 @@ final class NotchCalendarService: NSObject, ObservableObject {
         events = []; countdown = nil; loading = false
     }
 }
+
+#if NOOK_DEVELOPMENT
+extension NotchCalendarService {
+    /// Made-up events for pictures of the island. Never reads a calendar.
+    func showSample(_ sample: [NotchCalendarEvent]) { events = sample; loading = false }
+}
+#endif

@@ -750,3 +750,10 @@ private final class NotchMusicPipeReader {
         }
     }
 }
+
+#if NOOK_DEVELOPMENT
+extension NotchMusicService {
+    /// A made-up song for pictures of the island. Never reads a player.
+    func showSample(_ sample: NotchPlayback, artwork cover: NSImage?) { playback = sample; artwork = cover }
+}
+#endif

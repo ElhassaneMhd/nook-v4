@@ -2331,3 +2331,10 @@ private final class ClipboardShelfPanel: OverlayPanel {
         allowsFrameBelowScreen ? frameRect : super.constrainFrameRect(frameRect, to: screen)
     }
 }
+
+#if NOOK_DEVELOPMENT
+extension ClipboardHistoryService {
+    /// Made-up copies for pictures of the island. Never reads the clipboard.
+    func showSample(_ sample: [ClipboardHistoryEntry]) { entries = sample }
+}
+#endif
