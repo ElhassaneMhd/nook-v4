@@ -984,3 +984,10 @@ final class AgentUsageService: ObservableObject {
         }
     }
 }
+
+#if NOOK_DEVELOPMENT
+extension AgentUsageService {
+    /// Made-up agent runs for pictures of the island. Never reads a session log.
+    func showSample(_ sample: AgentUsageSnapshot) { snapshot = sample }
+}
+#endif

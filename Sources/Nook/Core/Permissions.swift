@@ -449,5 +449,8 @@ final class Permissions: ObservableObject {
 extension Permissions {
     /// Lets a picture show the sample calendar without asking for the real one.
     func showSampleCalendar() { calendarAccess = .fullAccess }
+
+    /// The same for the pages that would otherwise ask for a permission. Grants nothing.
+    func showSampleAccess() { accessibilityScope = .granted; screenRecording = true }
 }
 #endif

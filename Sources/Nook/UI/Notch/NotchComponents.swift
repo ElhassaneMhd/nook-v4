@@ -650,7 +650,11 @@ struct NotchSurfaceBackground: View {
             if #available(macOS 26, *), showsGlass, presentation.restingBlack < 1 {
                 let shape = NotchBackdropShape(contour: presentation.contour)
                 Color.clear
+#if NOOK_DEVELOPMENT
+                    .glassEffect(SitePicturesProbe.active ? .identity : .clear, in: shape)
+#else
                     .glassEffect(.clear, in: shape)
+#endif
                     .environment(\.appearsActive, true)
                     .materialActiveAppearance(.active)
                     .overlay {
