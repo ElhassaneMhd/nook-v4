@@ -793,6 +793,8 @@ for lproj in Resources/FinderNewFileExtension/*.lproj(N); do
 done
 cp -R Resources/FinderNewFileTemplates "$STAGE/Contents/Resources/"
 cp CHANGELOG.md "$STAGE/Contents/Resources/CHANGELOG.md"
+# The GPL asks for its text to travel with every copy of the app.
+cp LICENSE "$STAGE/Contents/Resources/LICENSE.txt"
 for lproj in Resources/*.lproj(N); do
     cp -R "$lproj" "$STAGE/Contents/Resources/"
 done
