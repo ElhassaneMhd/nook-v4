@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nook: a home for your work, in your Mac’s notch</title>
-<meta name="description" content="Nook turns the notch on your MacBook into five small rooms for the things you keep reaching for.">
+<meta name="description" content="Nook turns the notch on your MacBook into five small rooms for the things you keep reaching for, with a video player and a browser inside.">
 <link rel="icon" href="media/icon.png">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -15,7 +15,7 @@
     <div class="stage">
       <header class="bar">
         <a class="name" href="#top"><img src="media/icon.png" alt="" width="26" height="26">Nook</a>
-        <nav aria-label="Page"><a href="#features">Features</a><a href="#settings">Settings</a><a href="#download">Download</a></nav>
+        <nav aria-label="Page"><a class="wide" href="#watch">Video and browser</a><a href="#features">Features</a><a href="#settings">Settings</a><a href="#download">Download</a></nav>
       </header>
       <div class="glow" aria-hidden="true"></div>
       <div class="scene" aria-hidden="true"></div>
@@ -25,7 +25,7 @@
 
       <section class="copy hero">
         <h1><span>A home for your work.</span> <span>A shortcut to your flow.</span> <span>Closer, wherever you go.</span></h1>
-        <p>Nook turns the notch on your MacBook into five small rooms for the things you keep reaching for.</p>
+        <p>Nook turns the notch on your MacBook into five small rooms, with a video player and a browser inside.</p>
         <p class="note">For Apple silicon Macs with macOS 14 or later.</p>
       </section>
 
@@ -55,7 +55,7 @@
 
       <section class="copy room" id="play" data-page="play-music">
         <h2>Change the song, not the window.</h2>
-        <p>Play has the controls for whatever is playing and a volume slider for each app. There’s a small browser too, and video you can watch right there in the island.</p>
+        <p>Play has the controls for whatever is playing and a volume slider for each app. It also has <a href="#watch">a video player and a browser</a>, right there in the island.</p>
         <img class="flat" src="media/play-music.webp" width="860" height="260" loading="lazy" alt="Nook’s Play room open on Now Playing, with a song’s artwork, its progress and playback buttons.">
       </section>
 
@@ -72,6 +72,33 @@
       </section>
     </div>
   </div>
+
+  <section class="watch" id="watch" data-page="play">
+    <div class="lead">
+      <h2>Your notch plays video. It browses the web, too.</h2>
+      <p>Watch a lesson, check a clip or look something up while your work stays where it is. Both pages are there from the start, in Play.</p>
+    </div>
+    <div class="uses">
+      <div data-tab="video">
+        <h3>Video</h3>
+        <ul>
+          <li data-case="follow"><h4>Follow a lesson</h4><p>Search YouTube with a word or two and play the lesson above your work. The island stays open while it plays.</p></li>
+          <li data-case="drop"><h4>Check a clip</h4><p>Drop a video file on the page and it starts playing. You can also paste a link.</p></li>
+          <li data-case="listen"><h4>Keep listening</h4><p>Close the island and a video from your Mac keeps its sound, with a small sign beside the camera. YouTube pauses until you come back.</p></li>
+          <li data-case="full"><h4>Fill the screen</h4><p>One click gives the video your whole display. Press Escape and it’s back in the island.</p></li>
+        </ul>
+      </div>
+      <div data-tab="browser">
+        <h3>Browser</h3>
+        <ul>
+          <li data-case="lookup"><h4>Look something up</h4><p>Type a question or an address without switching apps. The page is still there when you open the island again.</p></li>
+          <li data-case="local"><h4>Preview your site</h4><p>Open localhost in the island and reload after each change. Your editor never moves.</p></li>
+          <li data-case="signed"><h4>Keep a web app close</h4><p>Sign in to the chat or board you check all day. Its logins stay on your Mac, separate from Safari.</p></li>
+          <li data-case="send"><h4>Send it to the player</h4><p>Found a YouTube video while browsing? One button moves it to the Video page.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
 
   <section class="halo" id="halo">
     <div class="words">
@@ -138,15 +165,15 @@
     <section class="shelf" data-page="play" aria-labelledby="all-play">
       <div class="head">
         <h3 id="all-play">Play</h3>
-        <p>Sound, video and a small browser.</p>
+        <p>Video, a small browser and sound.</p>
       </div>
       <dl>
+        <div><dt>Video</dt><dd>Play a file or a link, or search YouTube.</dd></div>
+        <div><dt>Browser</dt><dd>Search or open a page, with its own logins.</dd></div>
         <div><dt>Now Playing</dt><dd>Artwork, progress and controls for the player you use.</dd></div>
         <div><dt>Lyrics</dt><dd>Follow the words of the current song.</dd></div>
         <div><dt>Up next</dt><dd>See the songs your player has lined up.</dd></div>
         <div><dt>Bars follow the music</dt><dd>The island’s bars move with the sound.</dd></div>
-        <div><dt>Browser</dt><dd>Search or open a page, with its own logins.</dd></div>
-        <div><dt>Video</dt><dd>Play a file or a link, or search YouTube.</dd></div>
         <div><dt>Volume mixer</dt><dd>A separate volume for each app.</dd></div>
         <div><dt>Output switcher</dt><dd>Change speakers with a shortcut.</dd></div>
         <div><dt>Preferred audio devices</dt><dd>Use the devices you like best, automatically.</dd></div>

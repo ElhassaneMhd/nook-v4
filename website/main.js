@@ -3,6 +3,7 @@
 // wait while you read, and make way for the next. Everything follows the
 // scroll position, so it also runs backwards. Phones and people who prefer
 // less motion get the plain page.
+import './watch.js';
 import './explorer.js';
 
 const { pages: shapes, pieces: places } = await fetch('media/pieces.json').then(reply => reply.json());

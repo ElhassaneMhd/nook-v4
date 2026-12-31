@@ -1,6 +1,6 @@
 # Website
 
-The page in `website/` presents Nook. It is online at https://nook-island.vercel.app.
+The page in `website/` presents Nook. It is online at https://nook.mehdioui.com, and also at https://nook-island.vercel.app.
 
 ## Idea
 
@@ -22,10 +22,11 @@ Pieces of the real app float around a glowing notch. Scrolling pulls each one in
 ## What is on it
 
 1. The opening, then seven pages in the app's order: Calendar and AI Agents in Now, Clipboard and Files in Keep, Now Playing in Play, Windows in Desk, Upkeep in Mac.
-2. Halo, with a ring to try. Its pages and the island's own tabs lead to their rooms.
-3. Everything Nook can do: scroll through all of them while the panel stays in view, or pick a room and a feature. A small scene shows each one working. There is a search field. The scenes are drawn, with made-up content. Fan control is left out because it needs a version signed with an Apple team.
-4. The settings: a sidebar that opens pictures of twelve real pages.
-5. The three styles, privacy, questions and the download, which links to the latest release on GitHub and explains the first launch.
+2. The video player and the browser: one island acts out eight uses, by scrolling or picking. `watch.js` has the scenes and `index.html` their words.
+3. Halo, with a ring to try. Its pages and the island's own tabs lead to their rooms.
+4. Everything Nook can do: scroll through all of them while the panel stays in view, or pick a room and a feature. A small scene shows each one working. There is a search field. The scenes are drawn, with made-up content. Fan control is left out because it needs a version signed with an Apple team.
+5. The settings: a sidebar that opens pictures of twelve real pages.
+6. The three styles, privacy, questions and the download, which links to the latest release on GitHub and explains the first launch.
 
 When a feature is added to `AppFeature`, add its line to the list in `index.html`, and its icon and scene to `features.js` under the same name. The page shows the plain list when scripts are off. The settings command below also writes `features.json`, with every feature, its room and the app's own words.
 
