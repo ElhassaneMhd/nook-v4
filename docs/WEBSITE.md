@@ -1,6 +1,6 @@
 # Website
 
-The page in `website/` presents Nook. It isn't published yet.
+The page in `website/` presents Nook. It isn't online yet.
 
 ## Idea
 
@@ -23,9 +23,13 @@ Pieces of the real app float around a glowing notch. Scrolling pulls each one in
 
 1. The opening, then seven pages in the app's order: Calendar and AI Agents in Now, Clipboard and Files in Keep, Now Playing in Play, Windows in Desk, Upkeep in Mac.
 2. Halo, with a ring to try. Its pages and the island's own tabs lead to their rooms.
-3. The three styles, privacy, questions and the download, which says "Coming soon" until there is a release.
+3. Everything Nook can do: scroll through all of them while the panel stays in view, or pick a room and a feature. A small scene shows each one working. There is a search field. The scenes are drawn, with made-up content. Fan control is left out because it needs a version signed with an Apple team.
+4. The settings: a sidebar that opens pictures of twelve real pages.
+5. The three styles, privacy, questions and the download, which links to the latest release on GitHub and explains the first launch.
 
-Before it goes online: link the download, and remove the `noindex` line in `index.html`.
+When a feature is added to `AppFeature`, add its line to the list in `index.html`, and its icon and scene to `features.js` under the same name. The page shows the plain list when scripts are off. The settings command below also writes `features.json`, with every feature, its room and the app's own words.
+
+Before it goes online: remove the `noindex` line in `index.html`. Once a release is notarized, remove the steps for the first launch.
 
 ## How it works
 
@@ -45,4 +49,11 @@ To take the pictures again, use a development build, then cut the pieces. `piece
 ```bash
 Nook --site-pictures <folder> <sample files folder>
 python3 website/tools/pieces.py <folder> website/media
+```
+
+The settings pictures have their own command. Run it with a throwaway home folder, so your own setup stays out of the pictures:
+
+```bash
+CFFIXED_USER_HOME=<empty folder> Nook --window-pictures <folder> settings
+python3 website/tools/settings.py <folder> website/media
 ```

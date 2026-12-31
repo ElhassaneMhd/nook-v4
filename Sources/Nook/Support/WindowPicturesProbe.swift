@@ -8,7 +8,8 @@ import SwiftUI
 
 /// Saves a picture of every window outside the island, each in an unseen
 /// window: `Nook --window-pictures <folder>`. It works on a drawn capture and
-/// a short drawn recording, never on the screen.
+/// a short drawn recording, never on the screen. Add `settings` at the end for
+/// every settings page and the list of features the website shows.
 enum WindowPicturesProbe {
     static let flag = "--window-pictures"
 
@@ -16,6 +17,11 @@ enum WindowPicturesProbe {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         Task { @MainActor in
+            if CommandLine.arguments.last == "settings" {
+                await settings(folder: folder)
+                print("SETTINGS PICTURES OK")
+                exit(0)
+            }
             for section in PanelSectionID.allCases {
                 UserDefaults.standard.set(section.rawValue, forKey: DefaultsKey.panelSectionOrder)
                 await picture(MenuPanelView(), size: nil, dark: true, to: folder + "/panel-\(section.rawValue).png")
@@ -58,7 +64,30 @@ enum WindowPicturesProbe {
         exit(1)
     }
 
+    @MainActor private static func settings(folder: String) async {
+        let hub = FeatureStrings.hub(L10n.shared.language)
+        let features = AppFeature.allCases.map { feature in
+            ["id": feature.rawValue, "room": feature.room?.rawValue ?? "", "name": feature.hubTitle(L10n.shared.s, hub: hub),
+             "text": feature.hubDescription(hub)]
+        }
+        try? JSONSerialization.data(withJSONObject: features, options: [.prettyPrinted, .sortedKeys])
+            .write(to: URL(fileURLWithPath: folder + "/features.json"))
+        // The monitor page asks for notifications, which only an app bundle may do.
+        let pages: [SettingsPage] = [
+            .general, .features, .notch, .notchMascot, .shortcuts, .advanced, .clipboard, .shelf, .textSnippets, .urlCleaner,
+            .cutPaste, .screenshot, .media, .switcher, .dock, .windowLayout, .autoQuit, .quitProtection, .mouse, .keyDebounce,
+            .superKey, .energy, .quickTools, .radialMenu, .commandBar, .cleaner, .uninstaller, .homebrew, .appUpdates,
+            .killProcess, .portManager,
+        ]
+        for page in pages {
+            SettingsRouter.shared.page = page
+            await picture(SettingsView(), size: CGSize(width: 960, height: 680), dark: true, wait: 0.7,
+                          access: true, to: folder + "/settings-\(page).png")
+        }
+    }
+
     @MainActor private static func picture(_ view: some View, size: CGSize?, dark: Bool, wait: Double = 0.9,
+                                           access: Bool = false,
                                            to path: String) async {
         let window = FarWindow(contentRect: CGRect(x: 0, y: 0, width: 960, height: 680),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -74,6 +103,10 @@ enum WindowPicturesProbe {
         window.setFrameOrigin(CGPoint(x: -9000, y: -9000))
         window.orderFrontRegardless()
         try? await Task.sleep(for: .seconds(wait))
+        if access { // The page reads the real permissions when it opens, so this comes after.
+            Permissions.shared.showSampleAccess()
+            try? await Task.sleep(for: .seconds(0.3))
+        }
         guard let image = windowImage(window) else { print("no picture for \(path)"); window.close(); return }
         try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
             .write(to: URL(fileURLWithPath: path))

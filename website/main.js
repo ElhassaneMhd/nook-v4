@@ -3,6 +3,8 @@
 // wait while you read, and make way for the next. Everything follows the
 // scroll position, so it also runs backwards. Phones and people who prefer
 // less motion get the plain page.
+import './explorer.js';
+
 const { pages: shapes, pieces: places } = await fetch('media/pieces.json').then(reply => reply.json());
 
 const root = document.documentElement;
@@ -81,7 +83,7 @@ const soft = t => t * t * (3 - 2 * t);
 const settle = t => 1 - (1 - t) ** 3.2;
 const hex = value => [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16));
 
-const copies = [...document.querySelectorAll('[data-page]')];
+const copies = [...document.querySelectorAll('.copy[data-page]')];
 const pages = copies.map((copy, i) => ({
   copy, id: copy.id, name: copy.dataset.page, room: copy.dataset.page.split('-')[0], height: shapes[copy.dataset.page].height,
   color: hex(getComputedStyle(copy).getPropertyValue('--room').trim()), at: FIRST + i * STEP, last: i === copies.length - 1,
@@ -181,7 +183,7 @@ function draw(p, time) {
   // Pieces lean toward the pointer, nearer ones more, until the island is open.
   lean = 1 - open;
   // A narrow window leaves no room for the name and the note beside the open island.
-  show(bar, left < 130 ? 1 - open : 1);
+  show(bar, left < 290 ? 1 - open : 1);
   tabs.style.visibility = open > .95 ? 'visible' : 'hidden';
 
   island.style.width = `${mix(Math.min(300, w * .3), BODY * unit, open)}px`;
@@ -281,6 +283,19 @@ document.addEventListener('click', event => {
 plain.addEventListener('change', choose);
 choose();
 visit(location.hash.slice(1));
+
+// Settings: the sidebar opens the page it names.
+const settings = document.querySelector('.settings');
+const panes = [...settings.querySelectorAll('figure')];
+const openPane = () => {
+  const chosen = settings.querySelector('input:checked').id;
+  for (const pane of panes) {
+    pane.classList.toggle('on', pane.dataset.for === chosen);
+    if (pane.dataset.for === chosen) pane.querySelector('img').loading = 'eager';
+  }
+};
+settings.addEventListener('change', openPane);
+openPane();
 
 // Halo: pointing at a page lights it, as in the app.
 const ring = document.querySelector('.ring');
