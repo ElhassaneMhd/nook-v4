@@ -3,6 +3,8 @@
 // wait while you read, and make way for the next. Everything follows the
 // scroll position, so it also runs backwards. Phones and people who prefer
 // less motion get the plain page.
+import './explorer.js';
+
 const { pages: shapes, pieces: places } = await fetch('media/pieces.json').then(reply => reply.json());
 
 const root = document.documentElement;
@@ -281,30 +283,6 @@ document.addEventListener('click', event => {
 plain.addEventListener('change', choose);
 choose();
 visit(location.hash.slice(1));
-
-// Every feature: typing keeps the ones that match, by name, description or room.
-const find = document.querySelector('.find');
-const none = document.querySelector('.none');
-const shelves = [...document.querySelectorAll('.shelf')].map(shelf => ({
-  shelf, name: shelf.querySelector('h3').textContent, items: [...shelf.querySelectorAll('dl > div')],
-}));
-const plainText = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'");
-find.hidden = false;
-find.addEventListener('input', event => {
-  const words = plainText(event.target.value).split(/\s+/).filter(Boolean);
-  let count = 0;
-  for (const { shelf, name, items } of shelves) {
-    let here = 0;
-    for (const item of items) {
-      const text = plainText(`${name} ${item.firstChild.textContent} ${item.lastChild.textContent}`);
-      item.hidden = !words.every(word => text.includes(word));
-      if (!item.hidden) here++;
-    }
-    shelf.hidden = !here;
-    count += here;
-  }
-  none.textContent = !words.length ? '' : count ? `${count} ${count === 1 ? 'feature' : 'features'} found.` : 'Nothing matches. Try another word.';
-});
 
 // Settings: the sidebar opens the page it names.
 const settings = document.querySelector('.settings');

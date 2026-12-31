@@ -23,11 +23,11 @@ Pieces of the real app float around a glowing notch. Scrolling pulls each one in
 
 1. The opening, then seven pages in the app's order: Calendar and AI Agents in Now, Clipboard and Files in Keep, Now Playing in Play, Windows in Desk, Upkeep in Mac.
 2. Halo, with a ring to try. Its pages and the island's own tabs lead to their rooms.
-3. Everything Nook can do: every feature by room, with a search field. Fan control is left out because it needs a version signed with an Apple team.
+3. Everything Nook can do: pick a room, then a feature, and a small scene shows it working. There is a search field. The scenes are drawn, with made-up content. Fan control is left out because it needs a version signed with an Apple team.
 4. The settings: a sidebar that opens pictures of twelve real pages.
 5. The three styles, privacy, questions and the download, which links to the latest release on GitHub and explains the first launch.
 
-When a feature is added to `AppFeature`, add its line to the list in `index.html`. The settings command below also writes `features.json`, with every feature, its room and the app's own words.
+When a feature is added to `AppFeature`, add its line to the list in `index.html`, and its icon and scene to `features.js` under the same name. The page shows the plain list when scripts are off. The settings command below also writes `features.json`, with every feature, its room and the app's own words.
 
 Before it goes online: remove the `noindex` line in `index.html`. Once a release is notarized, remove the steps for the first launch.
 
