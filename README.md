@@ -6,16 +6,46 @@
 
 <p align="center">
   A Dynamic Island for the MacBook notch.<br>
-  Music, timers, calendar, files and live activity, right where the camera sits.
+  Watch a video, browse the web and keep your day close, right where the camera sits.
 </p>
 
 <p align="center">
+  <a href="https://nook.mehdioui.com">Website</a> ·
+  <a href="#watch-and-browse-in-the-notch">Video and browser</a> ·
   <a href="#what-it-does">Features</a> ·
   <a href="#install">Install</a> ·
   <a href="#privacy">Privacy</a> ·
   <a href="#build-from-source">Build</a> ·
   <a href="#license-and-credit">License</a>
 </p>
+
+## Watch and browse in the notch
+
+Nook has a video player and a browser inside the island. Both are there from the start, in Play. Your work stays where it is while you use them.
+
+<p align="center">
+  <img src="docs/assets/readme/video.png" width="880" alt="The island open over a document, playing a video of a ferry at dusk, with buttons for full screen and stop.">
+</p>
+
+**Video**
+
+- **Follow a lesson.** Search YouTube with a word or two and play the lesson above your work. The island stays open while it plays.
+- **Check a clip.** Drop a video file on the page and it starts playing, or paste a link.
+- **Keep listening.** Close the island and a video from your Mac keeps its sound, with a small sign beside the camera. YouTube pauses until you come back.
+- **Fill the screen.** One click gives the video your whole display, and Escape brings it back.
+
+<p align="center">
+  <img src="docs/assets/readme/browser.png" width="880" alt="The island open over a document, showing a café website from localhost in its browser.">
+</p>
+
+**Browser**
+
+- **Look something up.** Type a question or an address without switching apps. The page is still there when you open the island again.
+- **Preview your site.** Open localhost in the island and reload after each change while your editor stays put.
+- **Keep a web app close.** Sign in to the chat or board you check all day. Its logins stay on your Mac, separate from Safari.
+- **Send it to the player.** Found a YouTube video while browsing? One button moves it to the Video page.
+
+The pictures are drawings with made-up content. [See each one move on the website](https://nook.mehdioui.com/#watch).
 
 ## What it does
 
@@ -29,8 +59,6 @@ Nook turns the dark area around the notch into a small, live surface. It stays o
 - **Live activity.** Downloads, long terminal commands and AI agent runs, with progress on the bar.
 - **System.** Battery, charging, connected devices, keep awake and display brightness.
 - **Styles.** Dark, Light or Glass for the open island, while the bar around the camera stays black.
-- **Browser.** Look something up without leaving the island. It keeps its own logins, separate from Safari.
-- **Video.** Drop in a video, search YouTube or paste a link, watch it in the island or full screen, and keep listening when it closes.
 - **Keep open.** Pin the island and it stays until you unpin it.
 - **Rooms.** Tabs beside the camera group the island’s pages: Now, Keep, Play, Desk and Mac. [How they work](docs/ROOMS.md).
 - **Desk.** Window switcher and layouts, Dock previews, scroll and mouse button tools, a super key and a quit guard. Each one stays off until you turn it on.
