@@ -802,6 +802,11 @@ final class FanControlService: ObservableObject {
     // MARK: - Registration and local reads
 
     private func refreshAccessState() {
+        // Never register an administrator helper that would refuse every call.
+        if !FanControlIdentifiers.canTrustHelper, !Self.hasRegisteredHelperForRemoval {
+            accessState = .unavailable
+            return
+        }
         switch Self.appService.status {
         case .notRegistered: accessState = .notRegistered
         case .enabled: accessState = .enabled
