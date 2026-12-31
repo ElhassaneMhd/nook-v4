@@ -6,6 +6,8 @@ The page in `website/` presents Nook. It is online at https://nook.mehdioui.com,
 
 One sentence: "Let me watch a lesson while I write code." Visitors change either half, and the island and the work behind it change with it. It shows what Nook is for: doing a second thing without leaving the first.
 
+The island on the first screen works. Its tabs open, and the sentence follows. Visitors can search for and play a video, browse a few made-up pages, change the song, paste a copied line into the work, drag files out and back, arrange the window behind it and flip switches. A click on the work closes it; the pointer or a click opens it again. Nothing typed there is sent or kept.
+
 - **Goal:** someone who has never heard of Nook gets it on the first screen and can download it there.
 - **Line:** "A home for your work. A shortcut to your flow. Closer, wherever you go." closes the page.
 - **Length:** about five screens. Keep it short.
@@ -38,7 +40,7 @@ Once a release is notarized, remove the steps for the first launch.
 
 - Plain HTML, CSS and scripts. There is nothing to install or build. The typeface, Gabarito, comes from Google Fonts.
 - `main.js` has the endings of the sentence. To add one, give it its words, its room, a line about it and a picture (`shot`) or a scene.
-- `island.js` and `island.css` draw the video player and the browser.
+- `island.js` and `island.css` make the island work. Most pages are pictures of the app with buttons laid over them, placed in the app's points (a third of a picture's pixels). If a picture changes, check those places. The video player, the browser and the music controls are drawn. What reaches the screen behind it, such as pasting, files and windows, is the `desk` in `main.js`.
 - `explorer.js` is the feature list. `features.js` and `scenes.css` are its icons and scenes.
 - Without scripts, the page keeps its first sentence and a plain list of features. People who prefer less motion see each scene's last picture.
 
