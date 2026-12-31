@@ -23,7 +23,7 @@ Pieces of the real app float around a glowing notch. Scrolling pulls each one in
 
 1. The opening, then seven pages in the app's order: Calendar and AI Agents in Now, Clipboard and Files in Keep, Now Playing in Play, Windows in Desk, Upkeep in Mac.
 2. Halo, with a ring to try. Its pages and the island's own tabs lead to their rooms.
-3. Everything Nook can do: pick a room, then a feature, and a small scene shows it working. There is a search field. The scenes are drawn, with made-up content. Fan control is left out because it needs a version signed with an Apple team.
+3. Everything Nook can do: scroll through all of them while the panel stays in view, or pick a room and a feature. A small scene shows each one working. There is a search field. The scenes are drawn, with made-up content. Fan control is left out because it needs a version signed with an Apple team.
 4. The settings: a sidebar that opens pictures of twelve real pages.
 5. The three styles, privacy, questions and the download, which links to the latest release on GitHub and explains the first launch.
 

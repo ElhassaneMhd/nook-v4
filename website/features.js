@@ -199,6 +199,7 @@ export const playScene = (stage, name, moving) => {
   for (const [target, text, raw] of moves) {
     for (const part of stage.querySelectorAll(target)) {
       const run = part.animate(raw || frames(text), { duration: 4200, iterations: moving ? 3 : 1, fill: 'both' });
+      if (moving) run.currentTime = 300;
       if (!moving) run.finish();
     }
   }
