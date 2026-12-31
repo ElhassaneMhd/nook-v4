@@ -1,6 +1,6 @@
 # Support
 
-Nook is a free and open source project, looked after on a best effort basis. There is no support contract and no promised response time, though every issue and question gets read and appreciated.
+Nook is a free and open source project, looked after on a best effort basis. There is no support contract and no promised response time.
 
 Before you reach out, the [documentation](#documentation) below answers most of what comes up, and the [troubleshooting guide](docs/TROUBLESHOOTING.md) covers the usual fixes.
 
@@ -26,4 +26,4 @@ Please keep security vulnerabilities out of public issues. The [security policy]
 
 ## Supporting the project
 
-Nook is free and it will stay that way. If it is useful to you, a ⭐ on the repository helps other people find it. Contributions of code, translations and bug reports are all welcome, and the [contributing guide](CONTRIBUTING.md) shows where to start.
+If Nook is useful to you, a ⭐ on the repository helps other people find it. Contributions of code, translations and bug reports are all welcome, and the [contributing guide](CONTRIBUTING.md) shows where to start.
