@@ -125,13 +125,10 @@ enum AdminShell {
 /// The password is asked once, when installing (or removing) the rule.
 enum Sudoers {
     static let rulePath = "/etc/sudoers.d/nook-clamshell"
-    // Rule files written under earlier names; removed whenever the rule is
+    // Rule files Nook wrote under earlier names; removed whenever the rule is
     // (re)installed or removed, so the closed-lid permission migrates without an
-    // extra password prompt.
-    private static let legacyRulePaths = [
-        "/etc/sudoers.d/nook-utils-clamshell",
-        "/etc/sudoers.d/vorss-clamshell",
-    ]
+    // extra password prompt. Never list another app's rule here.
+    private static let legacyRulePaths = ["/etc/sudoers.d/nook-utils-clamshell"]
 
     /// Serializes native writes and read/reapply probes. Authorization runs
     /// separately with probes suspended, so a probe cannot resurrect a stale

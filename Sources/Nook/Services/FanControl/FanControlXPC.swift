@@ -8,13 +8,21 @@ import CryptoKit
 #endif
 
 enum FanControlIdentifiers {
-    static let teamID = "3D485NHW29"
-
     #if NOOK_DEVELOPMENT
     static let appBundleID = "com.elhassanemhd.Nook.dev"
     #else
     static let appBundleID = "com.elhassanemhd.Nook"
     #endif
+
+    /// The fan helper runs as administrator and must know who is calling. A
+    /// copy signed by nobody cannot prove that, so it goes without fan control.
+    static var canTrustHelper: Bool {
+        #if NOOK_DEVELOPMENT
+        return currentLeafCertificateSHA1() != nil
+        #else
+        return SigningTeam.current != nil
+        #endif
+    }
 
     static let helperID = "\(appBundleID).fan-control"
     static let plistName = "\(helperID).plist"
@@ -26,7 +34,7 @@ enum FanControlIdentifiers {
         }
         return "identifier \"\(appBundleID)\" and certificate leaf = H\"\(hash)\""
         #else
-        return "anchor apple generic and certificate leaf[subject.OU] = \"\(teamID)\" and identifier \"\(appBundleID)\""
+        return SigningTeam.requirement(team: SigningTeam.current, identifier: appBundleID)
         #endif
     }
 
@@ -37,7 +45,7 @@ enum FanControlIdentifiers {
         }
         return "identifier \"\(helperID)\" and certificate leaf = H\"\(hash)\""
         #else
-        return "anchor apple generic and certificate leaf[subject.OU] = \"\(teamID)\" and identifier \"\(helperID)\""
+        return SigningTeam.requirement(team: SigningTeam.current, identifier: helperID)
         #endif
     }
 

@@ -56,7 +56,7 @@ The color picker also uses this permission for Nook's magnifier and keyboard con
 
 **If you say no.** The switcher falls back to app icons. Dock Preview, screenshots, copy text from screen and screen recording stay unavailable. With Microphone access, you can still record just the microphone. Select **Record the microphone**, turn off **Record the sound of the Mac** and click **Record audio**.
 
-**Optional.** Yes. Previews and text recognition stay on your Mac. You can share a screenshot through the macOS Share menu or create a temporary link. In the video editor, creating a temporary link uploads the finished video with the audio tracks you keep.
+**Optional.** Yes. Previews and text recognition stay on your Mac. You can share a screenshot or a video through the macOS Share menu.
 
 ## System Audio Recording
 
@@ -78,7 +78,7 @@ If you select both sources for an audio-only recording and only one provides aud
 
 **If you say no.** You can still record the screen without the microphone. To record just Mac sound, select **Record the sound of the Mac**, turn off **Record the microphone** and click **Record audio**.
 
-**Optional.** Yes. Nook saves audio-only recordings to a file without opening the video editor or uploading the recording. You can share the saved file yourself. Temporary recording links are available only for videos.
+**Optional.** Yes. Nook saves audio-only recordings to a file without opening the video editor or uploading the recording. You can share the saved file yourself.
 
 ## Camera
 

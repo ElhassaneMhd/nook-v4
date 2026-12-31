@@ -251,11 +251,11 @@ rm -rf "$HOME/Library/HTTPStorages/$BUNDLE" "$HOME/Library/HTTPStorages/$BUNDLE.
 # ordinary case, and prints an error over a successful uninstall.
 rm -f "$HOME/Library/Preferences/ByHost/$BUNDLE".*.plist(N)
 
-# The closed-lid rule under its current name and the two earlier ones, the
+# The closed-lid rule under its current name and the earlier one, the
 # same files the app looks for. Each path is checked on its own. zsh passes an
-# unquoted string to a command as a single word, and one `ls` over all three
-# fails as soon as any of them is missing.
-RULES=(/etc/sudoers.d/nook-clamshell /etc/sudoers.d/nook-utils-clamshell /etc/sudoers.d/vorss-clamshell)
+# unquoted string to a command as a single word, and one `ls` over both
+# fails as soon as either is missing.
+RULES=(/etc/sudoers.d/nook-clamshell /etc/sudoers.d/nook-utils-clamshell)
 found_rules=()
 for rule in "${RULES[@]}"; do
     [[ -e "$rule" ]] && found_rules+=("$rule")

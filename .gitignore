@@ -23,3 +23,4 @@ CLAUDE.md
 *.xcodeproj
 xcuserdata/
 .swiftpm/
+dist/

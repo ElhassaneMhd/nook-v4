@@ -30,4 +30,4 @@ Security fixes land on the latest released version. Before you report, please ma
 
 ## Scope
 
-Nook runs locally and ships as a signed and notarized macOS app. The reports that matter most are the ones that could affect the integrity of the app or its self update flow, or that could let the app's permissions be misused. Issues in the outside services the app merely talks to, like GitHub's releases API or the speed test endpoint, are best taken to those providers.
+Nook runs locally. Until it has an Apple Developer ID, its downloads are not notarized by Apple, and each release lists the checksum of its disk image. The reports that matter most are the ones that could affect the integrity of the app, or that could let the app's permissions be misused. Issues in the outside services the app merely talks to, like GitHub's releases API or the speed test endpoint, are best taken to those providers.

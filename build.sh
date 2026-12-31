@@ -429,6 +429,7 @@ if (( TEST )); then
         Sources/Nook/Core/FanControlStrings.swift
         Sources/Nook/Core/ConnectedDevicesStrings.swift
         Sources/Nook/Services/FanControl/FanControlSupport.swift
+        Sources/Nook/Services/FanControl/SigningTeam.swift
         Sources/Nook/Services/FanControl/FanControlResumeSupport.swift
         Sources/Nook/Services/Snippets/TextSnippetSupport.swift
         Sources/Nook/Services/RadialMenu/RadialMenuSupport.swift
@@ -716,6 +717,7 @@ echo "▸ Compiling protected fan helper…"
 swiftc -O -target "$TARGET" -sdk "$SDK" "${SDK_COMPAT_FLAGS[@]}" "${BUILD_VARIANT_FLAGS[@]}" \
     Sources/Nook/Services/FanControl/FanControlSupport.swift \
     Sources/Nook/Services/FanControl/FanControlXPC.swift \
+    Sources/Nook/Services/FanControl/SigningTeam.swift \
     Sources/Nook/Services/SystemMonitor/SMCClient.swift \
     Sources/Nook/Services/Metrics/TemperatureSensorSelector.swift \
     Sources/Nook/Services/FanControl/FanControlHardware.swift \
@@ -793,6 +795,8 @@ for lproj in Resources/FinderNewFileExtension/*.lproj(N); do
 done
 cp -R Resources/FinderNewFileTemplates "$STAGE/Contents/Resources/"
 cp CHANGELOG.md "$STAGE/Contents/Resources/CHANGELOG.md"
+# The GPL asks for its text to travel with every copy of the app.
+cp LICENSE "$STAGE/Contents/Resources/LICENSE.txt"
 for lproj in Resources/*.lproj(N); do
     cp -R "$lproj" "$STAGE/Contents/Resources/"
 done
@@ -866,8 +870,12 @@ codesign_app() {
         codesign --force --strip-disallowed-xattrs --sign "$LEGACY_IDENTITY" "$target"
     else
         sign_finder_new_file_extension "$target" -
-        codesign --force --strip-disallowed-xattrs --sign - \
-            --requirements "=designated => identifier \"$APP_BUNDLE_ID\"" "$target"
+        # On your own Mac the bundle identifier alone keeps permissions across
+        # rebuilds. Never publish that rule: any program could claim the same
+        # identifier and inherit what people granted Nook.
+        local requirement=(--requirements "=designated => identifier \"$APP_BUNDLE_ID\"")
+        [[ "${NOOK_PUBLIC_BUILD:-0}" == "1" ]] && requirement=()
+        codesign --force --strip-disallowed-xattrs --sign - "${requirement[@]}" "$target"
     fi
 }
 
