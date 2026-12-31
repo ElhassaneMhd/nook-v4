@@ -16,7 +16,7 @@
     <div class="stage">
       <header class="bar">
         <a class="name" href="#top"><img src="media/icon.png" alt="" width="26" height="26">Nook</a>
-        <a class="soon" href="#download">Coming soon</a>
+        <nav aria-label="Page"><a href="#features">Features</a><a href="#settings">Settings</a><a href="#download">Download</a></nav>
       </header>
       <div class="glow" aria-hidden="true"></div>
       <div class="scene" aria-hidden="true"></div>
@@ -93,6 +93,196 @@
     </div>
   </section>
 
+  <section class="index" id="features">
+    <div class="intro">
+      <h2>Everything Nook can do.</h2>
+      <p>Most of it is off until you ask for it, so Nook starts small and grows with you.</p>
+      <label class="find" hidden>Find a feature<input type="search" placeholder="Try “window” or “paste”" autocomplete="off" spellcheck="false"></label>
+      <p class="none" role="status"></p>
+    </div>
+    <section class="shelf" data-page="now" aria-labelledby="all-now">
+      <div class="head">
+        <h3 id="all-now">Now</h3>
+        <p>What’s happening, and what’s next.</p>
+      </div>
+      <dl>
+        <div><dt>Calendar</dt><dd>Browse the month and see what’s next, with a reminder before it starts.</dd></div>
+        <div><dt>Timer</dt><dd>A timer, a stopwatch and focus sessions.</dd></div>
+        <div><dt>AI Agents</dt><dd>Running tasks and costs for Claude, Codex, Copilot, Cursor and OpenCode.</dd></div>
+        <div><dt>Notifications</dt><dd>New system notifications, shown in the island.</dd></div>
+        <div><dt>Watch</dt><dd>Keep an eye on part of any window and hear when it changes.</dd></div>
+      </dl>
+    </section>
+    <section class="shelf" data-page="keep" aria-labelledby="all-keep">
+      <div class="head">
+        <h3 id="all-keep">Keep</h3>
+        <p>Things you’ll want again in a minute.</p>
+      </div>
+      <dl>
+        <div><dt>Clipboard history</dt><dd>Search what you copied and pin what you reuse.</dd></div>
+        <div><dt>Shelf</dt><dd>A place to leave files while you switch apps.</dd></div>
+        <div><dt>Scratchpad</dt><dd>Floating pads for short-lived notes.</dd></div>
+        <div><dt>Downloads</dt><dd>See files arrive in a folder you choose.</dd></div>
+        <div><dt>Screenshots</dt><dd>Capture an area, a window or the screen, then mark it up.</dd></div>
+        <div><dt>Screen recording</dt><dd>Record the screen, then edit before you save.</dd></div>
+        <div><dt>Copy text from screen</dt><dd>Copy text or QR codes from anything you can see.</dd></div>
+        <div><dt>Color picker</dt><dd>Pick any color on your screen.</dd></div>
+        <div><dt>Media tools</dt><dd>Make videos, images and GIFs smaller.</dd></div>
+        <div><dt>Text snippets</dt><dd>Type a short trigger and get the full text.</dd></div>
+        <div><dt>Paste as plain text</dt><dd>Paste the words without their formatting.</dd></div>
+        <div><dt>Clean links</dt><dd>Copied links lose their tracking codes.</dd></div>
+        <div><dt>Cut and paste files</dt><dd>Cut and paste in Finder, like you’d expect.</dd></div>
+        <div><dt>Rename shortcut</dt><dd>Rename the selected file with a key you choose.</dd></div>
+        <div><dt>New File</dt><dd>Create documents from templates in Finder.</dd></div>
+        <div><dt>Disk image installer</dt><dd>Install the app inside a disk image and clean up after.</dd></div>
+      </dl>
+    </section>
+    <section class="shelf" data-page="play" aria-labelledby="all-play">
+      <div class="head">
+        <h3 id="all-play">Play</h3>
+        <p>Sound, video and a small browser.</p>
+      </div>
+      <dl>
+        <div><dt>Now Playing</dt><dd>Artwork, progress and controls for the player you use.</dd></div>
+        <div><dt>Lyrics</dt><dd>Follow the words of the current song.</dd></div>
+        <div><dt>Up next</dt><dd>See the songs your player has lined up.</dd></div>
+        <div><dt>Bars follow the music</dt><dd>The island’s bars move with the sound.</dd></div>
+        <div><dt>Browser</dt><dd>Search or open a page, with its own logins.</dd></div>
+        <div><dt>Video</dt><dd>Play a file or a link, or search YouTube.</dd></div>
+        <div><dt>Volume mixer</dt><dd>A separate volume for each app.</dd></div>
+        <div><dt>Output switcher</dt><dd>Change speakers with a shortcut.</dd></div>
+        <div><dt>Preferred audio devices</dt><dd>Use the devices you like best, automatically.</dd></div>
+        <div><dt>Mute microphone</dt><dd>Mute yourself from anywhere.</dd></div>
+        <div><dt>Music app blocker</dt><dd>Stop media keys from opening a music app.</dd></div>
+        <div><dt>Camera preview</dt><dd>Check how you look before a call.</dd></div>
+      </dl>
+    </section>
+    <section class="shelf" data-page="desk" aria-labelledby="all-desk">
+      <div class="head">
+        <h3 id="all-desk">Desk</h3>
+        <p>Windows, the Dock, your mouse and your keyboard.</p>
+      </div>
+      <dl>
+        <div><dt>Window layouts</dt><dd>Arrange windows with shortcuts or at the screen’s edges.</dd></div>
+        <div><dt>Window switcher</dt><dd>Switch apps and windows with previews.</dd></div>
+        <div><dt>Maximize windows</dt><dd>The green button fills the screen without a new Space.</dd></div>
+        <div><dt>Dock previews</dt><dd>Point at the Dock to see an app’s windows.</dd></div>
+        <div><dt>Dock clicks</dt><dd>Click a Dock icon to minimize or cycle windows.</dd></div>
+        <div><dt>Fixed Spaces</dt><dd>Your Spaces stay in the order you set.</dd></div>
+        <div><dt>Quit on close</dt><dd>Quit an app when its last window closes.</dd></div>
+        <div><dt>Quit protection</dt><dd>No more closing things by accident with ⌘Q or ⌘W.</dd></div>
+        <div><dt>Super key</dt><dd>Turn one key into a set of modifiers.</dd></div>
+        <div><dt>Double key filter</dt><dd>Ignore accidental double key presses.</dd></div>
+        <div><dt>Mouse scroll direction</dt><dd>Flip the wheel and leave the trackpad alone.</dd></div>
+        <div><dt>Smooth scrolling</dt><dd>Smooth, animated scrolling for any mouse.</dd></div>
+        <div><dt>Linear scrolling</dt><dd>Every notch of the wheel moves the same distance.</dd></div>
+        <div><dt>Faster scrolling</dt><dd>Hold a key to scroll further.</dd></div>
+        <div><dt>Sideways scrolling</dt><dd>Hold a key to scroll left and right.</dd></div>
+        <div><dt>Zoom</dt><dd>Hold a key and turn the wheel to zoom.</dd></div>
+        <div><dt>Focus follows mouse</dt><dd>The window under the pointer becomes active.</dd></div>
+        <div><dt>No mouse acceleration</dt><dd>The pointer moves as far as your hand does.</dd></div>
+        <div><dt>Side buttons</dt><dd>Go back and forward with your mouse.</dd></div>
+        <div><dt>Mouse button shortcuts</dt><dd>Extra buttons press the keys you choose.</dd></div>
+        <div><dt>Extra click filter</dt><dd>Ignore double clicks from a worn mouse.</dd></div>
+        <div><dt>Trackpad middle click</dt><dd>Click with three fingers.</dd></div>
+      </dl>
+    </section>
+    <section class="shelf" data-page="mac" aria-labelledby="all-mac">
+      <div class="head">
+        <h3 id="all-mac">Mac</h3>
+        <p>Power, screens, upkeep and system readings.</p>
+      </div>
+      <dl>
+        <div><dt>Cleaner</dt><dd>Find caches and junk, then choose what goes.</dd></div>
+        <div><dt>Uninstaller</dt><dd>Remove an app with its leftovers.</dd></div>
+        <div><dt>App updates</dt><dd>Find new versions of the apps you have.</dd></div>
+        <div><dt>Homebrew</dt><dd>Keep Homebrew packages up to date.</dd></div>
+        <div><dt>Stop a process</dt><dd>Find what’s stuck and stop it.</dd></div>
+        <div><dt>Open ports</dt><dd>See which programs are listening, and on which port.</dd></div>
+        <div><dt>Quit apps</dt><dd>Quit your open apps one by one or all at once.</dd></div>
+        <div><dt>Cleaning mode</dt><dd>Lock the keyboard and screen while you wipe them.</dd></div>
+        <div><dt>Keep awake</dt><dd>Stop your Mac from sleeping, for as long as you need.</dd></div>
+        <div><dt>Displays</dt><dd>Brightness and power for every screen.</dd></div>
+        <div><dt>Extra brightness</dt><dd>Go brighter on XDR displays.</dd></div>
+        <div><dt>Bluetooth on sleep</dt><dd>Switch Bluetooth off while your Mac sleeps.</dd></div>
+        <div><dt>Accessory alerts</dt><dd>Know when a battery falls to 20%.</dd></div>
+        <div><dt>Connected devices</dt><dd>Count the USB devices plugged in.</dd></div>
+        <div><dt>Wallpaper</dt><dd>Change it without opening System Settings.</dd></div>
+        <div><dt>Radial menu</dt><dd>A wheel of your favorite actions at the pointer.</dd></div>
+        <div><dt>Quick panel</dt><dd>A floating panel with the tools you choose.</dd></div>
+        <div><dt>Quick toggles</dt><dd>One click for dark mode, the Trash and more.</dd></div>
+        <div><dt>Processor</dt><dd>How busy it is, and how warm.</dd></div>
+        <div><dt>Graphics</dt><dd>Load and temperature.</dd></div>
+        <div><dt>Memory</dt><dd>What’s used, and whether it’s under pressure.</dd></div>
+        <div><dt>Network</dt><dd>Current speed, and a speed test.</dd></div>
+        <div><dt>Disks</dt><dd>Free space and activity.</dd></div>
+        <div><dt>Power</dt><dd>Battery, power use and charging.</dd></div>
+      </dl>
+    </section>
+    <section class="shelf" data-page="all" aria-labelledby="all-all">
+      <div class="head">
+        <h3 id="all-all">Everywhere</h3>
+        <p>The parts that aren’t tied to a room.</p>
+      </div>
+      <dl>
+        <div><dt>The island</dt><dd>Opens when you point at the notch. Pin it to keep it open.</dd></div>
+        <div><dt>Halo</dt><dd>A ring of pages around your pointer.</dd></div>
+        <div><dt>Command Bar</dt><dd>One field that finds and runs what Nook can do.</dd></div>
+        <div><dt>Gestures</dt><dd>Swipe to open, close and change tracks or pages.</dd></div>
+        <div><dt>Companion</dt><dd>A little friend who says hello now and then.</dd></div>
+        <div><dt>Live progress</dt><dd>Downloads, long commands and AI tasks on the closed island.</dd></div>
+        <div><dt>Island styles</dt><dd>Dark, Light or Glass.</dd></div>
+      </dl>
+    </section>
+  </section>
+
+  <section class="settings" id="settings">
+    <h2>Set it up your way.</h2>
+    <p>Each feature has its own page, and you can search them all. Pick one to look inside.</p>
+    <div class="window">
+      <div class="sidebar">
+        <fieldset data-page="essentials">
+          <legend>Essentials</legend>
+          <input type="radio" name="settings" id="set-general" checked><label for="set-general">General</label>
+          <input type="radio" name="settings" id="set-features"><label for="set-features">Features</label>
+          <input type="radio" name="settings" id="set-notch"><label for="set-notch">Dynamic Island</label>
+          <input type="radio" name="settings" id="set-shortcuts"><label for="set-shortcuts">Shortcuts</label>
+          <input type="radio" name="settings" id="set-advanced"><label for="set-advanced">Advanced</label>
+        </fieldset>
+        <fieldset data-page="keep">
+          <legend>Keep</legend>
+          <input type="radio" name="settings" id="set-clipboard"><label for="set-clipboard">Clipboard history</label>
+          <input type="radio" name="settings" id="set-screenshot"><label for="set-screenshot">Screenshot</label>
+        </fieldset>
+        <fieldset data-page="desk">
+          <legend>Desk</legend>
+          <input type="radio" name="settings" id="set-switcher"><label for="set-switcher">Window switcher</label>
+          <input type="radio" name="settings" id="set-mouse"><label for="set-mouse">Mouse and trackpad</label>
+        </fieldset>
+        <fieldset data-page="mac">
+          <legend>Mac</legend>
+          <input type="radio" name="settings" id="set-energy"><label for="set-energy">Keep awake</label>
+          <input type="radio" name="settings" id="set-cleaner"><label for="set-cleaner">Cleaner</label>
+          <input type="radio" name="settings" id="set-radialmenu"><label for="set-radialmenu">Radial menu</label>
+        </fieldset>
+      </div>
+      <div class="panes">
+        <figure data-for="set-general"><div><img src="media/settings-general.webp" width="752" height="680" loading="lazy" alt="Nook’s General settings."></div><figcaption>Your language, light or dark, and whether Nook opens when you log in.</figcaption></figure>
+        <figure data-for="set-features"><div><img src="media/settings-features.webp" width="752" height="680" loading="lazy" alt="Nook’s Features settings."></div><figcaption>Install only what you use. Anything you uninstall disappears from Nook and stops loading.</figcaption></figure>
+        <figure data-for="set-notch"><div><img src="media/settings-notch.webp" width="752" height="680" loading="lazy" alt="Nook’s Dynamic Island settings."></div><figcaption>Choose what the island shows, how it’s laid out and when it opens.</figcaption></figure>
+        <figure data-for="set-shortcuts"><div><img src="media/settings-shortcuts.webp" width="752" height="680" loading="lazy" alt="Nook’s Shortcuts settings."></div><figcaption>Every keyboard shortcut in one list, and each one is yours to change.</figcaption></figure>
+        <figure data-for="set-advanced"><div><img src="media/settings-advanced.webp" width="752" height="680" loading="lazy" alt="Nook’s Advanced settings."></div><figcaption>Take your setup to another Mac, clear every permission or remove Nook completely.</figcaption></figure>
+        <figure data-for="set-clipboard"><div><img src="media/settings-clipboard.webp" width="752" height="680" loading="lazy" alt="Nook’s Clipboard history settings."></div><figcaption>Decide whether to save what you copy, and whether images and files count too.</figcaption></figure>
+        <figure data-for="set-screenshot"><div><img src="media/settings-screenshot.webp" width="752" height="680" loading="lazy" alt="Nook’s Screenshot settings."></div><figcaption>Set the shortcuts for each kind of capture.</figcaption></figure>
+        <figure data-for="set-switcher"><div><img src="media/settings-switcher.webp" width="752" height="680" loading="lazy" alt="Nook’s Window switcher settings."></div><figcaption>Pick previews, large icons or a simple list.</figcaption></figure>
+        <figure data-for="set-mouse"><div><img src="media/settings-mouse.webp" width="752" height="680" loading="lazy" alt="Nook’s Mouse and trackpad settings."></div><figcaption>Give the wheel, the side buttons and the trackpad new jobs.</figcaption></figure>
+        <figure data-for="set-energy"><div><img src="media/settings-energy.webp" width="752" height="680" loading="lazy" alt="Nook’s Keep awake settings."></div><figcaption>Choose how long your Mac stays awake and what starts it.</figcaption></figure>
+        <figure data-for="set-cleaner"><div><img src="media/settings-cleaner.webp" width="752" height="680" loading="lazy" alt="Nook’s Cleaner settings."></div><figcaption>Scan when you like, or let it tidy the safe part on a schedule.</figcaption></figure>
+        <figure data-for="set-radialmenu"><div><img src="media/settings-radialmenu.webp" width="752" height="680" loading="lazy" alt="Nook’s Radial menu settings."></div><figcaption>Build your own wheels, each with its color and shortcut.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
   <section class="styles" id="styles">
     <h2>Dress it for your desktop.</h2>
     <p>The bar around the camera stays black. Everything below it is yours to choose.</p>
@@ -132,10 +322,19 @@
 
   <section class="download" id="download">
     <img class="closed" src="media/bar.webp" width="326" height="38" loading="lazy" alt="The closed island, with a timer showing 24 minutes left.">
-    <h2>Almost ready to move in.</h2>
-    <p>There’s no release to download yet. When there is, you’ll find it here.</p>
-    <p class="state">Coming soon</p>
+    <h2>Ready when you are.</h2>
+    <p><a class="get" href="https://github.com/ElhassaneMhd/nook-v4/releases/latest">Download Nook</a></p>
     <p class="note">For Apple silicon Macs with macOS 14 or later.</p>
+    <div class="first">
+      <h3>The first time you open it</h3>
+      <p>Apple hasn’t checked this version, so macOS stops it once. You can allow it yourself:</p>
+      <ol>
+        <li>Drag Nook to Applications and open it. When macOS warns you, click Done.</li>
+        <li>Open System Settings, then Privacy &amp; Security, and scroll down to the note about Nook.</li>
+        <li>Click Open Anyway and confirm with your password.</li>
+      </ol>
+      <p>Prefer to check for yourself? <a href="https://github.com/ElhassaneMhd/nook-v4">Read the source code</a>.</p>
+    </div>
   </section>
 </main>
 

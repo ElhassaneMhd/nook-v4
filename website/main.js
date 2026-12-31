@@ -81,7 +81,7 @@ const soft = t => t * t * (3 - 2 * t);
 const settle = t => 1 - (1 - t) ** 3.2;
 const hex = value => [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16));
 
-const copies = [...document.querySelectorAll('[data-page]')];
+const copies = [...document.querySelectorAll('.copy[data-page]')];
 const pages = copies.map((copy, i) => ({
   copy, id: copy.id, name: copy.dataset.page, room: copy.dataset.page.split('-')[0], height: shapes[copy.dataset.page].height,
   color: hex(getComputedStyle(copy).getPropertyValue('--room').trim()), at: FIRST + i * STEP, last: i === copies.length - 1,
@@ -181,7 +181,7 @@ function draw(p, time) {
   // Pieces lean toward the pointer, nearer ones more, until the island is open.
   lean = 1 - open;
   // A narrow window leaves no room for the name and the note beside the open island.
-  show(bar, left < 130 ? 1 - open : 1);
+  show(bar, left < 290 ? 1 - open : 1);
   tabs.style.visibility = open > .95 ? 'visible' : 'hidden';
 
   island.style.width = `${mix(Math.min(300, w * .3), BODY * unit, open)}px`;
@@ -281,6 +281,43 @@ document.addEventListener('click', event => {
 plain.addEventListener('change', choose);
 choose();
 visit(location.hash.slice(1));
+
+// Every feature: typing keeps the ones that match, by name, description or room.
+const find = document.querySelector('.find');
+const none = document.querySelector('.none');
+const shelves = [...document.querySelectorAll('.shelf')].map(shelf => ({
+  shelf, name: shelf.querySelector('h3').textContent, items: [...shelf.querySelectorAll('dl > div')],
+}));
+const plainText = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'");
+find.hidden = false;
+find.addEventListener('input', event => {
+  const words = plainText(event.target.value).split(/\s+/).filter(Boolean);
+  let count = 0;
+  for (const { shelf, name, items } of shelves) {
+    let here = 0;
+    for (const item of items) {
+      const text = plainText(`${name} ${item.firstChild.textContent} ${item.lastChild.textContent}`);
+      item.hidden = !words.every(word => text.includes(word));
+      if (!item.hidden) here++;
+    }
+    shelf.hidden = !here;
+    count += here;
+  }
+  none.textContent = !words.length ? '' : count ? `${count} ${count === 1 ? 'feature' : 'features'} found.` : 'Nothing matches. Try another word.';
+});
+
+// Settings: the sidebar opens the page it names.
+const settings = document.querySelector('.settings');
+const panes = [...settings.querySelectorAll('figure')];
+const openPane = () => {
+  const chosen = settings.querySelector('input:checked').id;
+  for (const pane of panes) {
+    pane.classList.toggle('on', pane.dataset.for === chosen);
+    if (pane.dataset.for === chosen) pane.querySelector('img').loading = 'eager';
+  }
+};
+settings.addEventListener('change', openPane);
+openPane();
 
 // Halo: pointing at a page lights it, as in the app.
 const ring = document.querySelector('.ring');
