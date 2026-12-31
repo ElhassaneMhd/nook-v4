@@ -1,6 +1,6 @@
 # Website
 
-The page in `website/` presents Nook. It isn't online yet.
+The page in `website/` presents Nook. It is online at https://nook-island.vercel.app.
 
 ## Idea
 
@@ -29,7 +29,9 @@ Pieces of the real app float around a glowing notch. Scrolling pulls each one in
 
 When a feature is added to `AppFeature`, add its line to the list in `index.html`, and its icon and scene to `features.js` under the same name. The page shows the plain list when scripts are off. The settings command below also writes `features.json`, with every feature, its room and the app's own words.
 
-Before it goes online: remove the `noindex` line in `index.html`. Once a release is notarized, remove the steps for the first launch.
+Vercel publishes the `website/` folder from `main`, so every merge updates the site. Other branches get a preview. `website/.vercelignore` keeps the picture tools out.
+
+Once a release is notarized, remove the steps for the first launch.
 
 ## How it works
 
