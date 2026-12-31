@@ -31,8 +31,7 @@ Keep that identity across rebuilds: ad-hoc signatures change with the binary and
 can invalidate macOS permission grants. Check the build output for signing
 failures. For stale grants, see [troubleshooting](docs/TROUBLESHOOTING.md#resetting-permissions).
 
-Official releases use Developer ID signing and notarization. Local signing does
-not produce an official release.
+Releases are made with `Tools/release.sh`. A local build does not produce a release.
 
 ## Scope and implementation
 
@@ -113,8 +112,10 @@ chosen version. Set the release date in `CHANGELOG.md`. Use a tag such as
 `Tools/release.sh` builds, signs and notarizes the app and its disk image, checks
 them the way another Mac would and prints the checksum. It needs a Developer ID
 Application certificate in the keychain and the notarization key in the
-environment, as `Tools/notarize.sh` describes. It publishes nothing: attach the
-disk image from `dist` to a GitHub release by hand.
+environment, as `Tools/notarize.sh` describes. Until Nook has them, `--unsigned`
+makes a release macOS stops on first launch, with notes that say how to open it.
+The script publishes nothing: attach the disk image from `dist` to a GitHub
+release by hand, with the notes beside it.
 
 The license asks for the source of every version people can download, so the tag
 must be readable by anyone who can get the app. Do not move published tags or

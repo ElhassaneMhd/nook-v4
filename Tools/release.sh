@@ -8,18 +8,19 @@
 # Needs a Developer ID Application certificate in the keychain, and the
 # notarization key in the environment (see Tools/notarize.sh).
 #
-# --local stops short of Apple: an image for trying on your own Mac. Other
-# Macs will block it.
+# --unsigned makes a release without Apple. macOS stops it on first launch and
+# people have to allow it in System Settings, so the notes explain how.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-LOCAL=0
-[[ "${1:-}" == "--local" ]] && LOCAL=1
+UNSIGNED=0
+[[ "${1:-}" == "--unsigned" ]] && UNSIGNED=1
+export NOOK_PUBLIC_BUILD=1
 
-if (( ! LOCAL )); then
+if (( ! UNSIGNED )); then
     if ! security find-identity -v -p codesigning | grep -q 'Developer ID Application'; then
         print -u2 "No Developer ID Application certificate in the keychain. Other Macs would block this app."
-        print -u2 "Get one from the Apple Developer Program, or use --local to try the image yourself."
+        print -u2 "Get one from the Apple Developer Program, or use --unsigned to release without Apple."
         exit 1
     fi
     export REQUIRE_NOTARIZATION=1
@@ -36,18 +37,37 @@ if ! grep -q "^## \[$VERSION\]" CHANGELOG.md; then
 fi
 APP="build/stage/Nook.app"
 IMAGE="dist/Nook-$VERSION.dmg"
+NOTES="dist/Nook-$VERSION-notes.md"
 
 ./build.sh
-(( LOCAL )) || ./Tools/notarize.sh "$APP"
+(( UNSIGNED )) || ./Tools/notarize.sh "$APP"
 ./Tools/make-dmg.sh
 hdiutil verify -quiet "$IMAGE"
 
-if (( LOCAL )); then
-    echo "✓ $IMAGE is ready to try on this Mac. Do not share it: other Macs will block it."
-else
+codesign --verify --deep --strict "$APP"
+if codesign -d -r- "$APP" 2>&1 | grep -qE '^(# )?designated => identifier "[^"]+"$'; then
+    print -u2 "This build trusts any program that uses Nook's identifier. It cannot be published."
+    exit 1
+fi
+
+if (( ! UNSIGNED )); then
     ./Tools/notarize.sh "$IMAGE"
     spctl --assess --type execute --verbose "$APP"
     xcrun stapler validate "$IMAGE"
-    echo "✓ $IMAGE is ready to publish."
 fi
-shasum -a 256 "$IMAGE"
+
+CHECKSUM="$(shasum -a 256 "$IMAGE" | awk '{print $1}')"
+{
+    awk -v start="## [$VERSION]" 'index($0, start) == 1 { on = 1; next } /^## \[/ { on = 0 } on' CHANGELOG.md
+    if (( UNSIGNED )); then
+        print "\n### Opening Nook the first time"
+        print "Apple has not checked this download, so macOS stops it once."
+        print
+        print "1. Open the disk image and drag Nook to Applications."
+        print "2. Open Nook. macOS says it could not check the app. Click Done, not Move to Trash."
+        print "3. Open System Settings, then Privacy & Security, and scroll down to the note about Nook. Click Open Anyway and confirm with your password."
+    fi
+    print "\n### Checksum"
+    print "SHA-256 of \`${IMAGE:t}\`: \`$CHECKSUM\`"
+} > "$NOTES"
+echo "✓ $IMAGE and $NOTES are ready. Nothing was published."
