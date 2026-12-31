@@ -4,127 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nook: a home for your work, in your Mac’s notch</title>
-<meta name="description" content="Nook turns the notch on your MacBook into five small rooms for the things you keep reaching for, with a video player and a browser inside.">
+<meta name="description" content="Watch a lesson, find what you copied or check on your agents while your work stays where it is. Nook lives in the notch of your MacBook.">
 <link rel="icon" href="media/icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&display=swap">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="island.css">
+<link rel="stylesheet" href="scenes.css">
 </head>
-<body>
-<a class="skip" href="#now">Skip to the rooms</a>
+<body data-page="play">
+<a class="skip" href="#features">Skip to the features</a>
 <main>
-  <div id="top" class="track">
-    <div class="stage">
-      <header class="bar">
-        <a class="name" href="#top"><img src="media/icon.png" alt="" width="26" height="26">Nook</a>
-        <nav aria-label="Page"><a class="wide" href="#watch">Video and browser</a><a href="#features">Features</a><a href="#settings">Settings</a><a href="#download">Download</a></nav>
-      </header>
-      <div class="glow" aria-hidden="true"></div>
-      <div class="scene" aria-hidden="true"></div>
-      <nav class="tabs" aria-label="Rooms">
-        <a href="#now" aria-label="Now"></a><a href="#keep" aria-label="Keep"></a><a href="#play" aria-label="Play"></a><a href="#desk" aria-label="Desk"></a><a href="#mac" aria-label="Mac"></a>
-      </nav>
-
-      <section class="copy hero">
-        <h1><span>A home for your work.</span> <span>A shortcut to your flow.</span> <span>Closer, wherever you go.</span></h1>
-        <p>Nook turns the notch on your MacBook into five small rooms, with a video player and a browser inside.</p>
-        <p class="note">For Apple silicon Macs with macOS 14 or later.</p>
-      </section>
-
-      <section class="copy room" id="now" data-page="now-calendar">
-        <h2>See what’s next without leaving what you’re doing.</h2>
-        <p>Now keeps your calendar and a timer one glance away. While a timer runs, the time left stays beside the camera, even with the island closed.</p>
-        <img class="flat" src="media/now-calendar.webp" width="860" height="378" alt="Nook’s Now room open on Calendar, with a design review up next and a call after it.">
-      </section>
-
-      <section class="copy room" id="agents" data-page="now-agents">
-        <h2>Let the agents work. Look up when you’re curious.</h2>
-        <p>See which AI coding tasks are still running and what they’d cost at API prices. For Claude and Codex, you also see how much of your limit is left. Nook reads the session logs already on your Mac and never keeps your prompts. It’s off until you turn it on.</p>
-        <img class="flat" src="media/now-agents.webp" width="860" height="378" loading="lazy" alt="Nook’s Now room open on AI Agents, showing limits for two agents, today’s spending and two running tasks.">
-      </section>
-
-      <section class="copy room" id="keep" data-page="keep-clipboard">
-        <h2>You copied it this morning. It’s still here.</h2>
-        <p>Keep holds what you copy, so you can search it and pin the lines you paste every day. The history stays on your Mac, and it’s off until you turn it on.</p>
-        <img class="flat" src="media/keep-clipboard.webp" width="860" height="378" loading="lazy" alt="Nook’s Keep room open on Clipboard, with a pinned reply, a terminal command and a link.">
-      </section>
-
-      <section class="copy room" id="files" data-page="keep-files">
-        <h2>Set a file down. Pick it up anywhere.</h2>
-        <p>Drop files on the notch and they wait in Keep while you switch apps. Drag one back out when you know where it goes.</p>
-        <img class="flat" src="media/keep-files.webp" width="860" height="378" loading="lazy" alt="Nook’s Keep room open on Files, holding eight files with small previews.">
-      </section>
-
-      <section class="copy room" id="play" data-page="play-music">
-        <h2>Change the song, not the window.</h2>
-        <p>Play has the controls for whatever is playing and a volume slider for each app. It also has <a href="#watch">a video player and a browser</a>, right there in the island.</p>
-        <img class="flat" src="media/play-music.webp" width="860" height="260" loading="lazy" alt="Nook’s Play room open on Now Playing, with a song’s artwork, its progress and playback buttons.">
-      </section>
-
-      <section class="copy room" id="desk" data-page="desk-windows">
-        <h2>Every window, right where you want it.</h2>
-        <p>Send a window to a half, a third or the whole screen with one click. Desk also has a window switcher, Dock previews and tools for your mouse and keyboard. Turn on the ones you like.</p>
-        <img class="flat" src="media/desk-windows.webp" width="860" height="324" loading="lazy" alt="Nook’s Desk room open on Windows, with nine window layouts and switches for the window tools.">
-      </section>
-
-      <section class="copy room" id="mac" data-page="mac-upkeep">
-        <h2>Look after your Mac from the same spot.</h2>
-        <p>Clear caches, remove apps with their leftovers, install updates and stop whatever is stuck. The cleaner and uninstaller list files first, then move them to the Trash.</p>
-        <img class="flat" src="media/mac-upkeep.webp" width="860" height="330" loading="lazy" alt="Nook’s Mac room open on Upkeep, with switches for the cleaner, uninstaller, app updates and more.">
-      </section>
-    </div>
-  </div>
-
-  <section class="watch" id="watch" data-page="play">
-    <div class="lead">
-      <h2>Your notch plays video. It browses the web, too.</h2>
-      <p>Watch a lesson, check a clip or look something up while your work stays where it is. Both pages are there from the start, in Play.</p>
-    </div>
-    <div class="uses">
-      <div data-tab="video">
-        <h3>Video</h3>
-        <ul>
-          <li data-case="follow"><h4>Follow a lesson</h4><p>Search YouTube with a word or two and play the lesson above your work. The island stays open while it plays.</p></li>
-          <li data-case="drop"><h4>Check a clip</h4><p>Drop a video file on the page and it starts playing. You can also paste a link.</p></li>
-          <li data-case="listen"><h4>Keep listening</h4><p>Close the island and a video from your Mac keeps its sound, with a small sign beside the camera. YouTube pauses until you come back.</p></li>
-          <li data-case="full"><h4>Fill the screen</h4><p>One click gives the video your whole display. Press Escape and it’s back in the island.</p></li>
-        </ul>
-      </div>
-      <div data-tab="browser">
-        <h3>Browser</h3>
-        <ul>
-          <li data-case="lookup"><h4>Look something up</h4><p>Type a question or an address without switching apps. The page is still there when you open the island again.</p></li>
-          <li data-case="local"><h4>Preview your site</h4><p>Open localhost in the island and reload after each change. Your editor never moves.</p></li>
-          <li data-case="signed"><h4>Keep a web app close</h4><p>Sign in to the chat or board you check all day. Its logins stay on your Mac, separate from Safari.</p></li>
-          <li data-case="send"><h4>Send it to the player</h4><p>Found a YouTube video while browsing? One button moves it to the Video page.</p></li>
-        </ul>
+  <section class="say-it" id="top">
+    <header class="bar">
+      <a class="name" href="#top"><img src="media/icon.png" alt="" width="26" height="26">Nook</a>
+      <nav aria-label="Page"><a href="#features">Features</a><a href="#settings">Settings</a><a href="https://github.com/ElhassaneMhd/nook-v4">GitHub</a></nav>
+    </header>
+    <div class="laptop first" role="img" aria-label="Nook open in the notch, above the work on the screen.">
+      <div class="screen">
+        <div class="work"></div>
+        <div class="notch"><div class="isle"><img class="shot" src="media/now-calendar.webp" width="860" height="378" alt=""></div></div>
       </div>
     </div>
+    <h1>Let me <span class="slot" data-ask="want">watch a lesson</span> <br>while I <span class="slot" data-ask="work">write code</span>.</h1>
+    <div class="endings" role="group" aria-label="Choose an ending"></div>
+    <p class="how" aria-live="polite">Search YouTube with a word or two and play the lesson above your work.</p>
+    <div class="go"><a class="get" href="https://github.com/ElhassaneMhd/nook-v4/releases/latest">Download Nook</a><span>It lives in your MacBook’s notch. For Apple silicon, macOS 14 or later.</span></div>
   </section>
 
-  <section class="halo" id="halo">
-    <div class="words">
-      <h2>Halo brings the rooms to your pointer.</h2>
-      <p>Hold <kbd>Option</kbd> and <kbd>H</kbd>, point at a page, then let go. It opens in the island, so you never travel to the top of the screen.</p>
-      <p class="note">Try the ring here: point at a page, then click to visit its room.</p>
-    </div>
-    <div class="ring">
-      <img src="media/halo-rest.webp" width="300" height="300" loading="lazy" alt="">
-      <a href="#keep" aria-label="Clipboard, in Keep"></a>
-      <a href="#files" aria-label="Files, in Keep"></a>
-      <a href="#now" aria-label="Timer, in Now"></a>
-      <a href="#play" aria-label="Now Playing, in Play"></a>
-      <a href="#agents" aria-label="AI Agents, in Now"></a>
-      <a href="#now" aria-label="Calendar, in Now"></a>
-      <a href="#mac" aria-label="System, in Mac"></a>
-      <a href="#desk" aria-label="Windows, in Desk"></a>
-    </div>
-  </section>
-
-  <section class="index" id="features">
-    <div class="intro">
-      <h2>Everything Nook can do.</h2>
-      <p>Most of it is off until you ask for it, so Nook starts small and grows with you.<span class="how" hidden> Scroll to walk through every feature, or pick one.</span></p>
-      <label class="find" hidden>Find a feature<input type="search" placeholder="Try “window” or “paste”" autocomplete="off" spellcheck="false"></label>
-    </div>
+  <section class="all" id="features">
+    <h2>It does 86 things. Name yours.</h2>
+    <label class="find" hidden>I want help with<input type="search" placeholder="windows, paste, battery" autocomplete="off" spellcheck="false"></label>
+    <div class="plain">
     <section class="shelf" data-page="now" aria-labelledby="all-now">
       <div class="head">
         <h3 id="all-now">Now</h3>
@@ -259,11 +170,12 @@
         <div><dt>Island styles</dt><dd>Dark, Light or Glass.</dd></div>
       </dl>
     </section>
+    </div>
   </section>
 
   <section class="settings" id="settings">
     <h2>Set it up your way.</h2>
-    <p>Each feature has its own page, and you can search them all. Pick one to look inside.</p>
+    <p>Most of Nook is off until you ask for it. Pick a page to look inside.</p>
     <div class="window">
       <div class="sidebar">
         <fieldset data-page="essentials">
@@ -308,10 +220,26 @@
     </div>
   </section>
 
-  <section class="styles" id="styles">
-    <h2>Dress it for your desktop.</h2>
-    <p>The bar around the camera stays black. Everything below it is yours to choose.</p>
-    <fieldset>
+  <section class="yours">
+    <div class="halo" id="halo">
+      <h2>Bring it to your pointer.</h2>
+      <p>Hold <kbd>Option</kbd> and <kbd>H</kbd>, point at a page, then let go. This is Halo, and you can try it here.</p>
+      <div class="ring">
+        <img src="media/halo-rest.webp" width="300" height="300" loading="lazy" alt="">
+        <a href="#top" data-want="clipboard" aria-label="Clipboard"></a>
+        <a href="#top" data-want="files" aria-label="Files"></a>
+        <a href="#features" data-feature="Timer" aria-label="Timer"></a>
+        <a href="#top" data-want="music" aria-label="Now Playing"></a>
+        <a href="#top" data-want="agents" aria-label="AI Agents"></a>
+        <a href="#top" data-want="calendar" aria-label="Calendar"></a>
+        <a href="#features" data-feature="Processor" aria-label="System"></a>
+        <a href="#top" data-want="windows" aria-label="Windows"></a>
+      </div>
+    </div>
+    <div class="styles" id="styles">
+      <h2>Dress it for your desktop.</h2>
+      <p>The bar around the camera stays black. Everything below it is yours to choose.</p>
+      <fieldset>
       <legend>Island style</legend>
       <input type="radio" name="style" id="dark" checked><label for="dark">Dark</label>
       <input type="radio" name="style" id="light"><label for="light">Light</label>
@@ -323,42 +251,29 @@
       <img class="light" src="media/style-light.webp" width="860" height="260" loading="lazy" alt="The island in the Light style.">
       <img class="glass" src="media/style-glass.webp" width="860" height="260" loading="lazy" alt="The island in the Glass style, with the desktop showing softly through it.">
     </div>
-  </section>
-
-  <section class="privacy" id="privacy">
-    <h2>What’s yours stays on your Mac.</h2>
-    <div class="facts">
-      <p><strong>Nobody is watching.</strong> Nook has no account, no analytics and no server of its own.</p>
-      <p><strong>You open each door.</strong> The clipboard history and the tools that change your Mac are off until you turn them on.</p>
-      <p><strong>Permissions wait their turn.</strong> Nook asks for one only when a feature needs it. Say no and only that feature stays off.</p>
     </div>
   </section>
 
-  <section class="questions" id="questions">
-    <h2>Questions</h2>
+  <section class="download" id="download">
     <div>
+      <h2><span>A home for your work.</span> <span>A shortcut to your flow.</span> <span>Closer, wherever you go.</span></h2>
+      <p><a class="get" href="https://github.com/ElhassaneMhd/nook-v4/releases/latest">Download Nook</a></p>
+      <p>What’s yours stays on your Mac. Nook has no account, no analytics and no server of its own, and it asks for a permission only when a feature needs it.</p>
+    </div>
+    <div class="questions">
+      <details open><summary>How do I open it the first time?</summary>
+        <p>Apple hasn’t checked this version, so macOS stops it once. You can allow it yourself:</p>
+        <ol>
+          <li>Drag Nook to Applications and open it. When macOS warns you, click Done.</li>
+          <li>Open System Settings, then Privacy &amp; Security, and scroll down to the note about Nook.</li>
+          <li>Click Open Anyway and confirm with your password.</li>
+        </ol>
+        <p>Prefer to check for yourself? <a href="https://github.com/ElhassaneMhd/nook-v4">Read the source code</a>.</p></details>
       <details><summary>Which Macs does it run on?</summary><p>Macs with Apple silicon and macOS 14 or later.</p></details>
       <details><summary>What if my screen has no notch?</summary><p>The island can float at the top of that screen as a small black capsule. It opens the same way.</p></details>
       <details><summary>Does Nook connect to the internet?</summary><p>Only for features that need it. The browser and video pages load what you open, searches go to DuckDuckGo, and some tools check online for things like app updates or lyrics.</p></details>
       <details><summary>Can the cleaner delete something I need?</summary><p>It lists what it found before you choose anything, and what you pick goes to the Trash, so you can put it back.</p></details>
       <details><summary>Which languages does it speak?</summary><p>Eighteen, including English, French, Spanish, German, Italian, Japanese, Korean and Chinese.</p></details>
-    </div>
-  </section>
-
-  <section class="download" id="download">
-    <img class="closed" src="media/bar.webp" width="326" height="38" loading="lazy" alt="The closed island, with a timer showing 24 minutes left.">
-    <h2>Ready when you are.</h2>
-    <p><a class="get" href="https://github.com/ElhassaneMhd/nook-v4/releases/latest">Download Nook</a></p>
-    <p class="note">For Apple silicon Macs with macOS 14 or later.</p>
-    <div class="first">
-      <h3>The first time you open it</h3>
-      <p>Apple hasn’t checked this version, so macOS stops it once. You can allow it yourself:</p>
-      <ol>
-        <li>Drag Nook to Applications and open it. When macOS warns you, click Done.</li>
-        <li>Open System Settings, then Privacy &amp; Security, and scroll down to the note about Nook.</li>
-        <li>Click Open Anyway and confirm with your password.</li>
-      </ol>
-      <p>Prefer to check for yourself? <a href="https://github.com/ElhassaneMhd/nook-v4">Read the source code</a>.</p>
     </div>
   </section>
 </main>

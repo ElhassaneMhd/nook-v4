@@ -1,292 +1,110 @@
-// Pieces of the real app float around the notch, then fly in as the page
-// scrolls. Each room opens in turn: its pieces land in their exact places,
-// wait while you read, and make way for the next. Everything follows the
-// scroll position, so it also runs backwards. Phones and people who prefer
-// less motion get the plain page.
-import './watch.js';
-import './explorer.js';
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Elhassane Mehdioui
 
-const { pages: shapes, pieces: places } = await fetch('media/pieces.json').then(reply => reply.json());
+// The sentence: choose what you want and what you're doing, and the screen
+// above it shows both. Without this script the page keeps its first sentence.
+import { drawn } from './island.js';
+import { openFeature } from './explorer.js';
 
-const root = document.documentElement;
-const track = document.querySelector('.track');
-const scene = document.querySelector('.scene');
-const stage = document.querySelector('.stage');
-const glow = document.querySelector('.glow');
-const tabs = document.querySelector('.tabs');
-const bar = document.querySelector('.bar');
-const hero = document.querySelector('.hero');
-const plain = matchMedia('(max-width: 760px), (max-height: 580px), (prefers-reduced-motion: reduce)');
-
-const PAGE = 860;            // the island picture's width, in points
-const BODY = 832;            // the island itself, without the small curves
-const TALLEST = 378;
-const TABS = { now: 63, keep: 115, play: 166, desk: 218, mac: 269 };
-const DUSK = [44, 58, 134];
-
-// Time is counted in windows scrolled. A page has landed at FIRST, then one every STEP.
-const FIRST = 1.95, STEP = 1.7;
-
-// Where each piece floats: x and y from the middle, in halves of the window.
-const OPENING = [
-  { id: 'event', x: -.78, y: -.42, z: 40, w: 290, turn: [10, 26, -7], room: 'now', at: .1 },
-  { id: 'timer', x: .78, y: -.5, z: -40, w: 270, turn: [12, -26, 6], room: 'now', at: .26 },
-  { id: 'music', x: .8, y: .14, z: 90, w: 300, turn: [-4, -32, 5], room: 'play', at: 0 },
-  { id: 'windows', x: -.86, y: .16, z: -60, w: 240, turn: [-6, 34, 4], room: 'desk', at: .36 },
-  { id: 'cpu', x: .36, y: -.74, z: -260, w: 240, turn: [22, -12, -5], room: 'mac', at: .31 },
-  { id: 'cleaner', x: .56, y: .8, z: 60, w: 400, turn: [-20, -16, -4], room: 'mac', at: .15 },
-  { id: 'poster', x: -.42, y: -.66, z: -240, w: 96, turn: [18, 16, 9], room: 'keep', at: .41 },
-  { id: 'note', x: -.62, y: .84, z: 20, w: 330, turn: [-22, 20, 6], room: 'keep', at: .2 },
-];
-
-// How each page's pieces come and go. A pose is [x, y, z, turnX, turnY, turnZ],
-// with x and y in halves of the window from the middle.
-const MOVES = {
-  // Days and events swing up from under the desk.
-  'now-calendar': {
-    from: i => [[-.1, 1.25, -300, -50, 10, 0], [.15, 1.4, -60, -44, -14, 4], [-.1, 1.7, 80, -40, 10, -4]][i],
-    away: i => [[0, -1.6, 200, 50, 0, 0], [-.2, -1.9, 260, 50, 14, -6], [.2, -2.1, 320, 50, -14, 6]][i],
-  },
-  // Cards close in from the corners.
-  'now-agents': {
-    from: i => [[-1.4, -.5, 200, 20, 60, -14], [1.4, -.4, 120, 20, -60, 12], [-1.3, 1, -160, -30, 50, 12], [1.3, 1.1, -60, -30, -50, -12], [0, 1.6, -300, -60, 0, 0]][i],
-    away: i => [[-1.6, .2, 420, 0, 60, 8], [1.6, .1, 420, 0, -60, -8], [-1.4, 1.3, 380, -30, 40, -14], [1.4, 1.3, 380, -30, -40, 14], [0, 1.8, 200, -60, 0, 0]][i],
-  },
-  // Copied lines slide in like paper.
-  'keep-clipboard': {
-    from: i => [[-1.5, .5, 60, -24, 40, 10], [1.5, .8, -80, -30, -36, -8], [0, 1.7, -300, -50, 0, 0]][i],
-    away: i => [[-1.4, -.2, 480, 30, 60, -18], [1.5, .7, 440, -20, -65, 14], [-.2, 1.6, 400, -70, 10, 6]][i],
-  },
-  // Files tumble in from every side.
-  'keep-files': {
-    from: i => [Math.cos(i * 2.4) * 1.3, .35 + Math.sin(i * 2.4), 260 - (i % 3) * 330, 50 - i * 17, i * 21 - 70, i * 13 - 45],
-    away: i => [(i % 4 - 1.5) * 1.1, i < 4 ? -1.4 : 1.5, 300, i < 4 ? 50 : -50, 30 - i * 8, i * 9 - 30],
-  },
-  // The record spins in and the buttons follow.
-  'play-music': {
-    from: i => [[-1.2, .9, 200, 10, -40, -260], [-1.3, .3, -100, 0, 60, 0], [0, 1.3, 60, -60, 0, 0], [-.7, 1.4, 100, -40, 40, -60], [0, 1.6, 200, -40, 0, 90], [.7, 1.4, 100, -40, -40, 60]][i],
-    away: i => [[-1.4, 0, 300, 0, 40, -200], [-1.5, .4, 260, 0, 60, 0], [1.9, 0, 200, 0, -40, 0], [-1, 1.5, 200, -30, 30, -80], [0, 1.6, 200, -30, 0, -90], [1, 1.5, 200, -30, -30, 80]][i],
-  },
-  // Layouts are dealt like cards, switches close in from both sides.
-  'desk-windows': {
-    from: i => i < 9 ? [.15, 1.5, 160 - i * 40, -40, (4 - i) * 9, (i - 4) * 16] : [i % 2 ? 1.6 : -1.6, .2 + (i - 9) * .12, 100, 0, i % 2 ? 50 : -50, 0].map((v, n) => n === 0 || n === 4 ? -v : v),
-    away: i => i < 9 ? [(i - 4) * .42, -1.4, 260, 50, (4 - i) * 6, (i - 4) * 8] : [i % 2 ? -1.7 : 1.7, .6, 300, -10, i % 2 ? 50 : -50, 0],
-  },
-  // A stack of rows fans down into the list. This page stays until the scene ends.
-  'mac-upkeep': {
-    from: i => [i % 2 ? .75 : -.75, 1.5 + (i >> 1) * .14, -120 - (i >> 1) * 90, -62, i % 2 ? -24 : 24, i % 2 ? -5 : 5],
-  },
+// Each want: its words, its room, its picture (or a drawn scene) and what Nook does.
+const wants = {
+  follow: { say: 'watch a lesson', room: 'play', tab: 'video', how: 'Search YouTube with a word or two and play the lesson above your work.' },
+  drop: { say: 'check a clip', room: 'play', tab: 'video', how: 'Drop a video file on the island and it starts playing. You can also paste a link.' },
+  lookup: { say: 'look something up', room: 'play', tab: 'browser', how: 'Type a question or an address. The page is still there when you open the island again.' },
+  local: { say: 'preview my site', room: 'play', tab: 'browser', how: 'Open localhost in the island and reload after each change.' },
+  signed: { say: 'keep a chat open', room: 'play', tab: 'browser', how: 'Sign in to a web app you check all day. Its logins stay on your Mac.' },
+  music: { say: 'change the song', room: 'play', shot: 'play-music', tall: 260, how: 'Play has the controls for whatever is playing, and a volume slider for each app.' },
+  clipboard: { say: 'find what I copied', room: 'keep', shot: 'keep-clipboard', tall: 378, how: 'Search your clipboard history and pin the lines you paste every day.' },
+  files: { say: 'set some files down', room: 'keep', shot: 'keep-files', tall: 378, how: 'Drop files on the notch, then drag them out when you know where they go.' },
+  calendar: { say: 'see what’s next', room: 'now', shot: 'now-calendar', tall: 378, how: 'Your calendar is one glance away, with a reminder before each event.' },
+  agents: { say: 'check on my agents', room: 'now', shot: 'now-agents', tall: 378, how: 'See which AI coding tasks are running and how much of your limit is left.' },
+  windows: { say: 'line up my windows', room: 'desk', shot: 'desk-windows', tall: 324, how: 'Send a window to a half, a third or the whole screen with one click.' },
+  upkeep: { say: 'tidy my Mac', room: 'mac', shot: 'mac-upkeep', tall: 330, how: 'Clear caches, remove apps with their leftovers and install updates.' },
 };
 
-const mix = (a, b, t) => a + (b - a) * t;
-const part = (p, a, b) => Math.min(1, Math.max(0, (p - a) / (b - a)));
-const soft = t => t * t * (3 - 2 * t);
-const settle = t => 1 - (1 - t) ** 3.2;
-const hex = value => [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16));
+const lines = (widths, colors) => `<div class="lines">${widths.map((width, i) => `<i style="--l:${width}%;--c:${colors[i % colors.length]}"></i>`).join('')}</div>`;
+const works = {
+  code: { say: 'write code', draw: () => `<div class="code">${lines([80, 60, 72, 50, 66, 58, 70, 64, 78, 52, 60], ['#4a5282'])}${lines([38, 52, 30, 64, 46, 70, 34, 56, 48, 60, 28, 44, 66, 40, 52, 36, 58], ['#8ea2ff', '#ffb36b', '#77d6c3', '#c9d0ea'])}</div>` },
+  essay: { say: 'write an essay', draw: () => `<div class="essay">${lines([55, 100, 96, 99, 92, 60, 100, 97, 94, 99, 45, 100, 96, 98, 90], ['#b9bfd0'])}</div>` },
+  poster: { say: 'draw a poster', draw: () => '<div class="poster"><svg viewBox="0 0 900 380" preserveAspectRatio="xMidYMax slice"><path fill="#fff" d="M30 14h840v352H30z"/><path fill="#ffb36b" d="M30 14h840v210H30z"/><circle cx="110" cy="170" r="62" fill="#ec5a4d"/><path fill="#1b7276" d="M30 230q200-80 420-10t420-20v166H30z"/><path fill="#fff" d="M560 316h230v16H560zM560 340h160v11H560z"/><path fill="none" stroke="#3f6bff" stroke-width="3" d="M550 306h250v54H550z"/></svg></div>' },
+  mail: { say: 'answer email', draw: () => `<div class="mail">${lines([70, 95, 60, 90, 75, 92, 55, 88, 68, 94, 62, 85], ['#2b3150', '#b9bfd0'])}${lines([40, 100, 96, 92, 58, 99, 94, 97, 35, 28, 90, 97, 60], ['#b9bfd0'])}</div>` },
+};
 
-const copies = [...document.querySelectorAll('.copy[data-page]')];
-const pages = copies.map((copy, i) => ({
-  copy, id: copy.id, name: copy.dataset.page, room: copy.dataset.page.split('-')[0], height: shapes[copy.dataset.page].height,
-  color: hex(getComputedStyle(copy).getPropertyValue('--room').trim()), at: FIRST + i * STEP, last: i === copies.length - 1,
+const part = name => document.querySelector(name);
+const [laptop, notch, work, endings] = ['.laptop', '.notch', '.work', '.endings'].map(part);
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const state = { want: 'follow', work: 'code', ask: 'want' };
+
+// The two endings become buttons.
+const slots = Object.fromEntries([...document.querySelectorAll('.slot')].map(slot => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'slot';
+  button.textContent = slot.textContent;
+  button.addEventListener('click', () => { state.ask = slot.dataset.ask; list(); });
+  slot.replaceWith(button);
+  return [slot.dataset.ask, button];
 }));
-const LENGTH = pages.at(-1).at + .55;
 
-let world, island, opening = [], size, last = -1, lastTime = 0, eased = 0, lean = 1, lookX = 0, lookY = 0, aimX = 0, aimY = 0, frame = 0;
-
-function picture(name) {
-  const image = new Image();
-  image.src = `media/${name}.webp`;
-  image.alt = '';
-  image.decode().catch(() => {});
-  return image;
+function list() {
+  const options = state.ask === 'want' ? wants : works;
+  endings.innerHTML = Object.entries(options).map(([id, { say }]) => `<button type="button" data-id="${id}" aria-pressed="${id === state[state.ask]}">${say}</button>`).join('');
+  endings.scrollLeft = 0;
+  for (const [ask, slot] of Object.entries(slots)) slot.setAttribute('aria-pressed', ask === state.ask);
 }
 
-function make(id, slab) {
-  const element = document.createElement('div');
-  element.className = 'piece';
-  element.style.display = 'none';
-  for (let i = 0; i < slab; i++) {
-    const layer = document.createElement('i');
-    layer.style.transform = `translateZ(${(i - slab) * 1.4}px)`;
-    element.append(layer);
-  }
-  element.append(picture(id));
-  world.append(element);
-  return { id, element, layers: [...element.querySelectorAll('i')], ratio: places[id].ratio, shown: false };
+function show() {
+  const want = wants[state.want];
+  document.body.dataset.page = want.room;
+  slots.want.textContent = want.say;
+  part('.how').textContent = want.how;
+  laptop.setAttribute('aria-label', `Nook open in the notch to ${want.say.replace(/\bmy\b/g, 'your').replace('what I', 'what you')}, above the work on the screen.`);
+  const isle = notch.firstElementChild;
+  isle.style.setProperty('--tall', want.tall ?? 378);
+  isle.dataset.case = state.want;
+  isle.dataset.tab = want.tab ?? '';
+  isle.classList.remove('moving', 'fresh');
+  isle.innerHTML = want.shot ? `<img class="shot" src="media/${want.shot}.webp" width="860" height="${want.tall}" alt="">` : drawn(state.want);
+  if (calm.matches) return;
+  // Starts the movement from its first picture.
+  void isle.offsetWidth;
+  isle.classList.add('moving');
+  if (!laptop.classList.contains('first')) isle.classList.add('fresh');
 }
 
-function build() {
-  // The island stays flat behind the pieces, so none can cut through it.
-  scene.innerHTML = '<div class="base"><div class="island"></div></div><div class="world"></div>';
-  const [base] = scene.children;
-  world = scene.lastChild;
-  island = base.firstChild;
-  opening = OPENING.map(spec => ({ ...spec, ...make(spec.id, 7) }));
-  for (const page of pages) {
-    page.shell = picture(`${page.name}-empty`);
-    page.shell.className = 'shell';
-    base.append(page.shell);
-    page.pieces = shapes[page.name].pieces.map(id => make(id, 4));
-  }
+function showWork() {
+  slots.work.textContent = works[state.work].say;
+  work.innerHTML = works[state.work].draw();
 }
 
-function measure() {
-  const w = stage.clientWidth, h = innerHeight;
-  const width = Math.min(1240, w * .9, h * .6 * PAGE / TALLEST), unit = width / PAGE;
-  size = { w, h, width, unit, left: (w - width) / 2, scale: Math.min(1.15, Math.max(.62, w / 1440)) };
-  root.style.setProperty('--island', `${width}px`);
-  root.style.setProperty('--unit', unit);
-  root.style.setProperty('--body', `${BODY * unit}px`);
-  root.style.setProperty('--ear', `${14 * unit}px`);
-  root.style.setProperty('--track', `${(LENGTH + 1) * 100}vh`);
-  for (const page of pages) page.copy.style.setProperty('--under', `${page.height * unit + Math.max(26, h * .05)}px`);
-  [...tabs.children].forEach((link, i) => { link.style.left = `${Object.values(TABS)[i] * unit}px`; });
-  last = -1;
+function choose(ask, id) {
+  laptop.classList.remove('first');
+  state[ask] = id;
+  if (ask === 'want') show(); else showWork();
+  for (const button of endings.children) button.setAttribute('aria-pressed', button.dataset.id === state[state.ask]);
 }
 
-/** Puts a piece at a pose: middle x and y in pixels, depth, turns, width. */
-function put(piece, x, y, z, rx, ry, rz, width, opacity, flat = 0) {
-  const { element, ratio } = piece, height = width / ratio, shown = opacity > .001;
-  if (shown !== piece.shown) { element.style.display = shown ? '' : 'none'; piece.shown = shown; }
-  if (!shown) return;
-  element.style.width = `${width}px`;
-  element.style.height = `${height}px`;
-  element.style.setProperty('--r', `${Math.min(16, height * .16)}px`);
-  element.style.opacity = opacity;
-  // Each piece is its own layer, so two tilted ones pass without cutting each other.
-  element.style.zIndex = Math.round(z) + 1000;
-  const depth = (z + 400) / 22 * lean;
-  x -= lookX * depth; y -= lookY * depth; rx -= lookY * 5 * lean; ry += lookX * 7 * lean;
-  element.style.transform = `translate3d(${x - width / 2}px, ${y - height / 2}px, ${z}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`;
-  for (const layer of piece.layers) layer.style.opacity = 1 - flat;
-}
-
-function show(element, opacity) {
-  element.style.opacity = opacity;
-  element.style.visibility = opacity ? 'visible' : 'hidden';
-}
-
-function draw(p, time) {
-  const { w, h, unit, width, left, scale } = size;
-  const cx = w / 2, cy = h / 2, open = soft(part(p, .62, 1.5));
-
-  // The room's color fills the page and the island takes the open page's height.
-  let color = DUSK, height = pages[0].height, arrived = 0;
-  pages.forEach((page, i) => {
-    const t = i ? soft(part(p, page.at - 1, page.at - .55)) : soft(part(p, .75, 1.7));
-    color = color.map((c, n) => mix(c, page.color[n], t));
-    if (i) height = mix(height, page.height, t);
-    if (!i) arrived = t;
-  });
-  stage.style.backgroundColor = `rgb(${color.map(Math.round)})`;
-  glow.style.opacity = mix(1, .5, open);
-  glow.style.setProperty('--evening', 1 - arrived);
-  // Pieces lean toward the pointer, nearer ones more, until the island is open.
-  lean = 1 - open;
-  // A narrow window leaves no room for the name and the note beside the open island.
-  show(bar, left < 290 ? 1 - open : 1);
-  tabs.style.visibility = open > .95 ? 'visible' : 'hidden';
-
-  island.style.width = `${mix(Math.min(300, w * .3), BODY * unit, open)}px`;
-  island.style.height = `${mix(36, height * unit, open)}px`;
-  const corner = mix(14, 28 * unit, open);
-  island.style.borderRadius = `0 0 ${corner}px ${corner}px`;
-
-  const drift = 1 - part(p, .26, .83);
-  opening.forEach((piece, i) => {
-    const t = part(p, .36 + piece.at, 1.25 + piece.at), move = soft(t);
-    const x = cx + piece.x * cx * .92 + Math.sin(time / 2600 + i * 1.7) * 7 * drift;
-    const y = cy + piece.y * cy * .92 + Math.cos(time / 3100 + i * 2.1) * 10 * drift;
-    // The path bows outward, so pieces swing in instead of sliding.
-    const bow = Math.sin(Math.PI * move) * 120 * scale;
-    put(piece, mix(x, left + TABS[piece.room] * unit, move) + bow * Math.sign(piece.x) * .5, mix(y, 23 * unit, move) + bow * .5,
-        mix(piece.z, 4, move) + bow, mix(piece.turn[0], 0, move), mix(piece.turn[1], 0, move) * (1 - t * .2), mix(piece.turn[2], 0, move),
-        mix(piece.w * scale, 34 * unit, move), 1 - part(t, .86, 1));
-  });
-
-  pages.forEach((page, i) => {
-    const { at, copy, pieces, shell } = page, moves = MOVES[page.name], next = at + STEP;
-    // Each picture covers the one before it, so the island never blinks through.
-    show(shell, part(p, i ? at - .9 : 1.46, i ? at - .62 : 1.66) * (page.last ? 1 : p < next - .6 ? 1 : 0));
-
-    const spread = .3 / pieces.length;
-    pieces.forEach((piece, n) => {
-      const late = n * spread;
-      const t = settle(part(p, at - 1.15 + late, at - .3 + late));
-      const off = page.last ? 0 : part(p, at + .6 + late * .4, at + 1.08 + late * .4) ** 1.7;
-      if (p < at - 1.2 || off >= 1) return put(piece, 0, 0, 0, 0, 0, 0, 0, 0);
-      const { x, y, w: wide } = places[piece.id];
-      const home = [left + x * unit, y * unit, 0, 0, 0, 0];
-      const real = ([a, b, ...rest]) => [cx + a * cx, cy + b * cy, ...rest];
-      let pose = real(moves.from(n)).map((v, k) => mix(v, home[k], t));
-      pose[2] += Math.sin(Math.PI * t) * 90;
-      if (off) pose = pose.map((v, k) => mix(v, real(moves.away(n))[k], off));
-      put(piece, ...pose, wide * unit, part(t, 0, .2) * (1 - part(off, .6, 1)), off ? 1 - part(off, 0, .06) : part(t, .985, 1));
-    });
-
-    const rise = part(p, at - .2, at), fall = page.last ? 0 : part(p, at + .58, at + .75);
-    show(copy, rise * (1 - fall));
-    copy.style.transform = `translateY(${(1 - rise) * 26 - fall * 26}px)`;
-  });
-
-  const gone = part(p, .5, .68);
-  show(hero, 1 - gone);
-  hero.style.transform = `translateY(${-gone * 26}px)`;
-}
-
-const live = () => root.classList.contains('live');
-const progress = () => Math.min(LENGTH, Math.max(0, -track.getBoundingClientRect().top / innerHeight));
-
-function tick(time) {
-  frame = requestAnimationFrame(tick);
-  const target = progress();
-  // By elapsed time, so the feel is the same at 60 and 120 frames a second.
-  const follow = 1 - Math.exp(-Math.min(200, time - lastTime) / 95);
-  lastTime = time;
-  eased = last < 0 ? target : Math.abs(target - eased) < .001 ? target : mix(eased, target, follow);
-  lookX = mix(lookX, aimX, follow * .4); lookY = mix(lookY, aimY, follow * .4);
-  const still = eased === last && eased > 1.6;
-  if (still || (last >= 0 && eased === last && track.getBoundingClientRect().bottom < 0)) return;
-  draw(eased, time);
-  last = eased;
-}
-
-function choose() {
-  cancelAnimationFrame(frame);
-  if (plain.matches) {
-    root.classList.remove('live');
-    scene.innerHTML = '';
-    for (const element of [...copies, hero, stage, bar, glow, tabs]) element.removeAttribute('style');
-    return;
-  }
-  root.classList.add('live');
-  build();
-  measure();
-  frame = requestAnimationFrame(tick);
-}
-
-/** In the scene the rooms share one spot on the page, so their links scroll to a moment instead. */
-function visit(id) {
-  const page = live() && pages.find(page => page.id === id);
-  if (page) scrollTo(0, track.offsetTop + page.at * innerHeight + 2);
-  return Boolean(page);
-}
-
-addEventListener('resize', () => { if (live()) measure(); });
-addEventListener('pointermove', event => {
-  aimX = event.clientX / innerWidth * 2 - 1;
-  aimY = event.clientY / innerHeight * 2 - 1;
+endings.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (button) choose(state.ask, button.dataset.id);
 });
-document.addEventListener('click', event => {
-  const link = event.target.closest?.('a[href^="#"]');
-  if (link && !event.metaKey && visit(link.hash.slice(1))) event.preventDefault();
+// Arrows move through the endings, as in the app.
+endings.addEventListener('keydown', event => {
+  const move = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  const next = move && endings.children[[...endings.children].indexOf(event.target) + move];
+  if (!next) return;
+  event.preventDefault();
+  next.focus();
+  next.click();
 });
-plain.addEventListener('change', choose);
-choose();
-visit(location.hash.slice(1));
+list();
+show();
+showWork();
+// The other pictures come in once the page is ready, so choosing one is instant.
+addEventListener('load', () => { for (const { shot } of Object.values(wants)) if (shot) new Image().src = `media/${shot}.webp`; });
 
 // Settings: the sidebar opens the page it names.
-const settings = document.querySelector('.settings');
+const settings = part('.settings');
 const panes = [...settings.querySelectorAll('figure')];
 const openPane = () => {
   const chosen = settings.querySelector('input:checked').id;
@@ -298,11 +116,17 @@ const openPane = () => {
 settings.addEventListener('change', openPane);
 openPane();
 
-// Halo: pointing at a page lights it, as in the app.
-const ring = document.querySelector('.ring');
+// Halo: pointing at a page lights it, as in the app, and choosing it opens it on this page.
+const ring = part('.ring');
 const orbs = [...ring.querySelectorAll('a')];
 const lit = orbs.map((orb, i) => {
   orb.style.setProperty('--i', i);
+  orb.addEventListener('click', () => {
+    if (orb.dataset.feature) return openFeature(orb.dataset.feature);
+    state.ask = 'want';
+    list();
+    choose('want', orb.dataset.want);
+  });
   const image = new Image(300, 300);
   image.loading = 'lazy';
   image.src = `media/halo-${i}.webp`;

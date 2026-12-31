@@ -4,29 +4,29 @@ The page in `website/` presents Nook. It is online at https://nook.mehdioui.com,
 
 ## Idea
 
-Pieces of the real app float around a glowing notch. Scrolling pulls each one into the tab of its room, the island opens, and the pieces that belong to the open page land in their exact places. The page takes the color of the room, then makes way for the next one.
+One sentence: "Let me watch a lesson while I write code." Visitors change either half, and the island and the work behind it change with it. It shows what Nook is for: doing a second thing without leaving the first.
 
-- **Goal:** someone who has never heard of Nook understands the five rooms and wants to try it.
-- **Headline:** "A home for your work. A shortcut to your flow. Closer, wherever you go."
-- **Not on the page:** a drawn or rendered MacBook. Apple's rules for its products don't allow 3D renders.
-- **Pictures:** the Dark style, taken from the running app with made-up content.
+- **Goal:** someone who has never heard of Nook gets it on the first screen and can download it there.
+- **Line:** "A home for your work. A shortcut to your flow. Closer, wherever you go." closes the page.
+- **Length:** about five screens. Keep it short.
+- **Pictures:** the Dark style, taken from the running app with made-up content. The video player and the browser are drawn. The screen behind the island is a plain frame, not a render of a MacBook.
 
 ## Approaches considered
 
 | Approach | Why or why not |
 | --- | --- |
-| Rooms assembly (chosen) | Shows how much Nook does, and the text stays sharp. |
-| Fly into the notch | The strongest opening, but features are hard to read while the camera moves. |
-| Liquid island | The most artistic, but it shows the least of the app. |
+| The sentence (chosen) | Shows why the notch matters, and one click is enough to understand it. |
+| The desktop | The whole site as a Mac screen. Playful, but there is little room to explain. |
+| The short page | Clear and safe, but close to what other notch apps have. |
+| Rooms assembly (the first version) | Pieces of the app flew in as you scrolled. It was 36 screens long, with the download at the end. |
 
 ## What is on it
 
-1. The opening, then seven pages in the app's order: Calendar and AI Agents in Now, Clipboard and Files in Keep, Now Playing in Play, Windows in Desk, Upkeep in Mac.
-2. The video player and the browser: one island acts out eight uses, by scrolling or picking. `watch.js` has the scenes and `index.html` their words.
-3. Halo, with a ring to try. Its pages and the island's own tabs lead to their rooms.
-4. Everything Nook can do: scroll through all of them while the panel stays in view, or pick a room and a feature. A small scene shows each one working. There is a search field. The scenes are drawn, with made-up content. Fan control is left out because it needs a version signed with an Apple team.
-5. The settings: a sidebar that opens pictures of twelve real pages.
-6. The three styles, privacy, questions and the download, which links to the latest release on GitHub and explains the first launch.
+1. The sentence, with twelve things to do and four kinds of work, and the download.
+2. All 86 features. Sixteen show at first; search, or show them all by room. The picture beside the list acts out the feature you pick or scroll to. The scenes are drawn, with made-up content. Fan control is left out because it needs a version signed with an Apple team.
+3. The settings: a sidebar that opens pictures of twelve real pages.
+4. Halo, with a ring to try, and the three styles. A page on the ring opens in the sentence or in the feature list.
+5. The download again, privacy, how to open it the first time, and questions.
 
 When a feature is added to `AppFeature`, add its line to the list in `index.html`, and its icon and scene to `features.js` under the same name. The page shows the plain list when scripts are off. The settings command below also writes `features.json`, with every feature, its room and the app's own words.
 
@@ -36,10 +36,11 @@ Once a release is notarized, remove the steps for the first launch.
 
 ## How it works
 
-- Plain HTML, CSS and one script. There is nothing to install or build.
-- `main.js` places every piece from the scroll position, so the scene also runs backwards.
-- To add a page, give `pieces.py` its boxes, `main.js` its moves and `index.html` its words. The scene grows by itself.
-- Phones, short windows and people who prefer less motion get the same words with still pictures.
+- Plain HTML, CSS and scripts. There is nothing to install or build. The typeface, Gabarito, comes from Google Fonts.
+- `main.js` has the endings of the sentence. To add one, give it its words, its room, a line about it and a picture (`shot`) or a scene.
+- `island.js` and `island.css` draw the video player and the browser.
+- `explorer.js` is the feature list. `features.js` and `scenes.css` are its icons and scenes.
+- Without scripts, the page keeps its first sentence and a plain list of features. People who prefer less motion see each scene's last picture.
 
 To see it, run this and open http://127.0.0.1:5180:
 
@@ -47,11 +48,11 @@ To see it, run this and open http://127.0.0.1:5180:
 python3 -m http.server 5180 --bind 127.0.0.1 --directory website
 ```
 
-To take the pictures again, use a development build, then cut the pieces. `pieces.py` says which extra pictures it needs. Add `pages=music` at the end to take only some pages:
+To take the pictures again, use a development build, then prepare them:
 
 ```bash
 Nook --site-pictures <folder> <sample files folder>
-python3 website/tools/pieces.py <folder> website/media
+python3 website/tools/pictures.py <folder> website/media
 ```
 
 The settings pictures have their own command. Run it with a throwaway home folder, so your own setup stays out of the pictures:

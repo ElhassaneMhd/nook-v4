@@ -2,157 +2,124 @@
 // Copyright (C) 2026 Elhassane Mehdioui
 import { icon, playScene } from './features.js';
 
-// Every feature: the plain list in the page becomes a browser. Pick a room,
-// pick a feature, watch it work. Without this script the list stays.
-const index = document.querySelector('.index');
-const rooms = [...index.querySelectorAll('.shelf')].map(shelf => ({
-  id: shelf.dataset.page,
-  name: shelf.querySelector('h3').textContent,
-  line: shelf.querySelector('.head p').textContent,
-  features: [...shelf.querySelectorAll('dl > div')].map(item => ({
-    room: shelf.dataset.page, name: item.firstChild.textContent, text: item.lastChild.textContent,
-  })),
+// Every feature: the plain list in the page becomes one you can search. Scroll
+// through it or pick a feature, and the picture beside it acts that one out.
+const all = document.querySelector('.all');
+const plain = all.querySelector('.plain');
+const rooms = [...plain.querySelectorAll('.shelf')].map(shelf => ({ id: shelf.dataset.page, name: shelf.querySelector('h3').textContent }));
+const features = [...plain.querySelectorAll('dl > div')].map(item => ({
+  room: item.closest('.shelf').dataset.page, name: item.firstChild.textContent, text: item.lastChild.textContent,
 }));
-const every = rooms.flatMap(room => room.features.map(feature => ({ ...feature, where: room.name })));
-const explorer = document.createElement('div');
-explorer.className = 'explorer';
-explorer.innerHTML = `<div class="top"><div class="rooms" role="group" aria-label="Rooms">${rooms.map(room =>
-  `<button type="button" data-room="${room.id}">${room.name}</button>`).join('')}</div></div>
-  <div class="inside"><div class="choose"><p class="count" role="status"></p><div class="list"></div></div>
-  <div class="show"><div class="frame"><div class="art" aria-hidden="true"></div></div>
-  <div class="say" aria-live="polite"><h3></h3><p></p></div>
-  <p class="at"><span></span><a href="#settings">Skip to the settings</a></p></div></div>`;
-// The panel stays in view while the space around it scrolls by.
-const walk = document.createElement('div');
-walk.className = 'walk';
-walk.append(explorer);
-index.append(walk);
-index.classList.add('ready');
-const part = name => explorer.querySelector(name);
-const find = index.querySelector('.find');
+// What the short list starts with: something from every room.
+const FEW = ['Video', 'Browser', 'Clipboard history', 'Shelf', 'AI Agents', 'Calendar', 'Now Playing', 'Volume mixer',
+  'Window layouts', 'Window switcher', 'Screenshots', 'Halo', 'Cleaner', 'Uninstaller', 'Keep awake', 'Command Bar'];
+
+const finder = document.createElement('div');
+finder.className = 'finder';
+finder.innerHTML = `<p class="status" role="status"></p><div class="stand"><div class="frame"><div class="art" aria-hidden="true"></div></div><h3></h3><p></p></div>
+  <div class="items"></div><button type="button" class="more">Show all ${features.length}</button>`;
+plain.replaceWith(finder);
+const part = name => finder.querySelector(name);
+const [items, more, stand] = ['.items', '.more', '.stand'].map(part);
+const find = all.querySelector('.find');
 const search = find.querySelector('input');
-part('.top').append(find);
+find.hidden = false;
+
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let shown = null;
-let inView = false;
+const phone = matchMedia('(max-width: 760px)');
+let shown = null, inView = false, whole = false, pickedAt = null;
+
 const play = () => shown && playScene(part('.art'), shown.name, inView && !calm.matches);
-const pick = feature => {
+function pick(feature) {
+  for (const button of items.querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.name === feature.name);
   if (feature === shown) return;
   shown = feature;
-  index.dataset.page = feature.room;
-  part('.say h3').textContent = feature.name;
-  part('.say p').textContent = feature.text;
-  const list = part('.list');
-  for (const button of list.children) {
-    const chosen = button.dataset.name === feature.name;
-    button.setAttribute('aria-pressed', chosen);
-    // When the list is taller than its space, it follows along.
-    if (chosen) list.scrollTop = button.offsetTop - (list.clientHeight - button.offsetHeight) / 2;
-  }
-  const number = every.indexOf(feature);
-  part('.at span').textContent = `${number + 1} of ${every.length}`;
-  const room = rooms.find(room => room.id === feature.room);
-  const first = every.findIndex(other => other.room === feature.room);
-  part('.rooms').style.setProperty('--done', (number - first + 1) / room.features.length);
+  stand.dataset.page = feature.room;
+  stand.querySelector('h3').textContent = feature.name;
+  stand.querySelector('p').textContent = feature.text;
   play();
-};
-const fill = (features, status) => {
-  part('.count').textContent = status;
-  part('.list').classList.toggle('few', features.length < 8);
-  part('.list').innerHTML = features.map(({ name, text, room }) => `<button type="button" data-name="${name}" data-page="${room}">
-    <span class="ic">${icon(name)}</span><span>${name}<small>${text}</small></span></button>`).join('');
-  for (const button of explorer.querySelectorAll('.rooms button')) button.setAttribute('aria-pressed', !search.value.trim() && features[0]?.room === button.dataset.room);
-  explorer.classList.toggle('empty', !features.length);
-};
-// Opens a feature together with its room.
-const open = feature => {
-  if (search.value || part('.list').dataset.room !== feature.room) {
-    search.value = '';
-    fill(every.filter(other => other.room === feature.room), rooms.find(room => room.id === feature.room).line);
-    part('.list').dataset.room = feature.room;
-    const tab = part(`[data-room="${feature.room}"]`);
-    part('.rooms').scrollLeft = tab.offsetLeft - 20;
-    shown = null;
-  }
-  pick(feature);
-};
+}
 
-// Scrolling and picking share one position, so each always follows the other.
-let linked = false;
-let step = 130;
-let rest = 0;
-const measure = () => {
-  linked = innerHeight >= 600;
-  step = innerWidth <= 760 ? 90 : 130;
-  explorer.classList.toggle('linked', linked);
-  index.querySelector('.how').hidden = !linked;
-  rest = Math.max(8, (innerHeight - explorer.offsetHeight) / 2);
-  explorer.style.top = `${rest}px`;
-  walk.style.height = linked ? `${explorer.offsetHeight + step * every.length}px` : '';
-};
-const start = () => walk.getBoundingClientRect().top + scrollY - rest;
-const follow = () => {
-  if (!linked || search.value.trim()) return;
-  const number = Math.floor((scrollY - start()) / step);
-  open(every[Math.min(every.length - 1, Math.max(0, number))]);
-};
-const goTo = feature => {
-  open(feature);
-  if (!linked) return;
-  const before = explorer.getBoundingClientRect().top;
-  scrollTo({ top: start() + (every.indexOf(feature) + .5) * step, behavior: 'instant' });
-  const moved = before - explorer.getBoundingClientRect().top;
-  if (Math.abs(moved) > 1 && !calm.matches) {
-    explorer.animate([{ transform: `translateY(${moved}px)` }, { transform: 'none' }], { duration: 350, easing: 'cubic-bezier(.3,.7,.2,1)' });
+const row = ({ name, text, room }) => `<button type="button" class="item" data-name="${name}" data-page="${room}" aria-pressed="false">
+  <span class="ic">${icon(name)}</span><span><b>${name}</b><small>${text}</small></span></button>`;
+const simple = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'");
+
+function fill() {
+  const typed = simple(search.value).split(/\s+/).filter(Boolean);
+  const found = typed.length
+    ? features.filter(({ name, text, room }) => {
+      const words = simple(`${name} ${text} ${rooms.find(one => one.id === room).name}`);
+      return typed.every(word => words.includes(word));
+    })
+    : whole ? features : FEW.map(name => features.find(feature => feature.name === name));
+  items.innerHTML = whole && !typed.length
+    ? rooms.map(({ id, name }) => `<h3>${name}</h3>${found.filter(({ room }) => room === id).map(row).join('')}`).join('')
+    : found.map(row).join('');
+  part('.status').textContent = !typed.length ? (whole ? `All ${features.length}, room by room` : `Showing ${found.length} of ${features.length}`)
+    : found.length ? `${found.length} ${found.length === 1 ? 'feature' : 'features'}` : 'Nothing by that name. Try a shorter word.';
+  stand.style.visibility = found.length ? '' : 'hidden';
+  more.hidden = typed.length > 0;
+  more.textContent = whole ? 'Show fewer' : `Show all ${features.length}`;
+  // What you were looking at stays, if it's still in the list.
+  if (found.length) pick(!typed.length && found.includes(shown) ? shown : found[0]);
+  pickedAt = scrollY;
+}
+
+// The feature in the middle of the window plays as the list goes by. Two on
+// one row take turns, left then right.
+function follow() {
+  if (!inView || (pickedAt !== null && Math.abs(scrollY - pickedAt) < 70)) return;
+  pickedAt = null;
+  const top = phone.matches ? stand.getBoundingClientRect().bottom : 0;
+  const middle = top + (innerHeight - top) / 2;
+  let best = null, least = Infinity;
+  for (const button of items.querySelectorAll('button')) {
+    const box = button.getBoundingClientRect();
+    const side = items.clientWidth < box.width * 1.5 ? 0 : button.offsetLeft > items.offsetLeft + box.width / 2 ? 1 : -1;
+    const far = Math.abs(box.top + box.height / 2 + side * box.height / 4 - middle);
+    if (far < least) { least = far; best = button; }
   }
-};
-const plainText = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'");
-find.hidden = false;
-search.addEventListener('input', () => {
-  const typed = plainText(search.value).split(/\s+/).filter(Boolean);
-  if (!typed.length) {
-    part('.list').dataset.room = '';
-    return goTo(shown);
-  }
-  const found = every.filter(({ name, text, where }) => {
-    const all = plainText(`${name} ${text} ${where}`);
-    return typed.every(word => all.includes(word));
-  });
-  fill(found, found.length ? `${found.length} ${found.length === 1 ? 'feature' : 'features'} found` : 'Nothing matches. Try another word.');
-  part('.list').dataset.room = '';
-  shown = found.length ? null : shown;
-  if (found.length) pick(every.find(feature => feature.name === found[0].name));
-});
-explorer.addEventListener('click', event => {
+  if (best && best.dataset.name !== shown?.name) pick(features.find(({ name }) => name === best.dataset.name));
+}
+
+items.addEventListener('click', event => {
   const button = event.target.closest('button');
-  if (button?.dataset.room) goTo(every.find(feature => feature.room === button.dataset.room));
-  else if (button) {
-    const feature = every.find(feature => feature.name === button.dataset.name);
-    if (search.value.trim()) pick(feature);
-    else goTo(feature);
-  }
+  if (!button) return;
+  pickedAt = scrollY;
+  pick(features.find(({ name }) => name === button.dataset.name));
 });
 // Arrows move through the list, as in the app.
-explorer.addEventListener('keydown', event => {
-  const group = event.target.closest('.list, .rooms');
-  if (!group || !event.key.startsWith('Arrow')) return;
-  const buttons = [...group.children];
-  const here = buttons.indexOf(event.target.closest('button'));
-  const columns = getComputedStyle(group).gridTemplateColumns.split(' ').length;
-  const down = group.matches('.list') ? columns : 1;
-  const next = buttons[here + { ArrowRight: 1, ArrowLeft: -1, ArrowDown: down, ArrowUp: -down }[event.key]];
+items.addEventListener('keydown', event => {
+  const buttons = [...items.querySelectorAll('button')];
+  const move = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  const next = move && buttons[buttons.indexOf(event.target) + move];
   if (!next) return;
   event.preventDefault();
-  next.focus({ preventScroll: true });
+  next.focus();
   next.click();
 });
+search.addEventListener('input', fill);
+more.addEventListener('click', () => {
+  whole = !whole;
+  fill();
+  if (!whole) all.scrollIntoView({ behavior: 'instant' });
+});
+
+/** Shows one feature, for links elsewhere on the page. */
+export function openFeature(name) {
+  search.value = name;
+  fill();
+}
+
 new ResizeObserver(([{ contentRect }]) => part('.art').style.setProperty('--fit', contentRect.width / 540)).observe(part('.frame'));
-new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; if (inView) play(); }, { threshold: .4 }).observe(part('.frame'));
-open(every[0]);
-measure();
-follow();
-addEventListener('resize', () => { measure(); follow(); });
-addEventListener('scroll', follow, { passive: true });
+new IntersectionObserver(([entry]) => {
+  const was = inView;
+  inView = entry.isIntersecting;
+  if (inView && !was) { follow(); play(); }
+}, { threshold: .4 }).observe(part('.frame'));
+let waiting = 0;
+addEventListener('scroll', () => { waiting ||= requestAnimationFrame(() => { waiting = 0; follow(); }); }, { passive: true });
+fill();
 
 // The settings sidebar borrows the same icons.
 const pageIcons = {
