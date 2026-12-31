@@ -41,7 +41,15 @@ Nook turns the dark area around the notch into a small, live surface. It stays o
 
 ## Install
 
-Nook runs on macOS 14 or later on Apple Silicon. There is no published release yet, so build it from source for now.
+Nook runs on macOS 14 or later on Apple Silicon. Download the disk image from the [latest release](https://github.com/ElhassaneMhd/nook-v4/releases/latest).
+
+Nook does not have an Apple Developer ID yet, so Apple has not checked this download and macOS stops it the first time:
+
+1. Open the disk image and drag Nook to Applications.
+2. Open Nook. macOS says it could not check the app. Click Done, not Move to Trash.
+3. Open System Settings, then Privacy & Security, and scroll down to the note about Nook. Click Open Anyway and confirm with your password.
+
+You only do this once for each version. After an update, macOS may also ask you to grant Nook's permissions again. If you would rather not, [build it from source](#build-from-source).
 
 ## Privacy
 

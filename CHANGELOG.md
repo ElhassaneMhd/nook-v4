@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [4.0.0] - 2026-12-30
+## [4.0.0] - 2026-12-31
 
 ### Summary
 Nook is a home for the things you keep reaching for, in your MacBook's notch. Five rooms hold your day, your files and clipboard, your music, your windows and the care of your Mac. This is the first public version.
@@ -32,4 +32,6 @@ Nook is a home for the things you keep reaching for, in your MacBook's notch. Fi
 - Nook needs an Apple silicon Mac with macOS 14 or later. On a screen without a notch, the island floats at the top.
 - The helpers and the tools in Desk and Upkeep are off until you turn them on.
 - The cleaner and uninstaller list files first and move them to the Trash. The cleaner asks before it empties the Trash, which cannot be undone.
+- Apple has not checked this version, so macOS stops it the first time you open it. The download page shows how to open it.
+- Fan control is not available in this version. It needs an Apple Developer ID.
 - Nook does not update itself yet. New versions appear on its GitHub page.
